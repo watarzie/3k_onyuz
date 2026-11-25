@@ -1875,3 +1875,17 @@ td small.audit-hint {
   button:disabled { pointer-events: none; opacity: .45; }
 }
 .ic-tip-edit-note { margin-top: 0; font-size: 11px; }
+
+// ===== Üretim planı > proje sandığı altındaki iç sandıklar =====
+// Alt satır üst satıra bağlı görünür; içerik plan-ic-sandiklari bileşenindedir. Hücreye flex verilmez.
+.ic-sandik-ekle-alani { margin-top: 8px; }
+.ic-sandik-ekle.is-open {
+  border-color: color-mix(in srgb, var(--primaryColor) 35%, transparent);
+  background: color-mix(in srgb, var(--primaryColor) 6%, var(--whiteColor));
+  color: var(--primaryColor);
+}
+.crate-table tbody tr:has(+ tr.ic-sandik-alt-satir) > td { border-bottom-color: transparent; }
+.crate-table tbody tr.ic-sandik-alt-satir > td { padding-top: 0; background: var(--whiteColor); }
+.crate-table tbody tr.ic-sandik-alt-satir:hover { background: transparent; }
+// Alt satır içeriği dar ekranda kaydırma alanına göre boyutlanır (plan-ic-sandiklari @container ic-plan-tablo).
+.plan-drawer .crate-table-wrap { container: ic-plan-tablo / inline-size; }

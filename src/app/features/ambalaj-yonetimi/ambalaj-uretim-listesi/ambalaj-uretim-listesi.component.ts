@@ -14,6 +14,11 @@ import { AmbalajService } from '../../../core/services/ambalaj.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { UretimYasamDongusuComponent } from '../uretim-yasam-dongusu/uretim-yasam-dongusu.component';
+import { PlanIcSandiklariComponent } from '../plan-ic-sandiklari/plan-ic-sandiklari.component';
+import {
+  icSandikEklenebilirMi,
+  ustSandigaGoreIcSandiklar,
+} from '../plan-ic-sandiklari/plan-ic-sandiklari';
 import { CanWriteDirective } from '../../../shared/directives/can-write.directive';
 import { CanAccessDirective } from '../../../shared/directives/can-access.directive';
 import {
@@ -57,7 +62,8 @@ import {
 @Component({
   selector: 'app-ambalaj-uretim-listesi',
   standalone: true,
-  imports: [BreadcrumbComponent, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, ServerPagerComponent, StatCardComponent, StatusBadgeComponent, UretimYasamDongusuComponent, CanWriteDirective, CanAccessDirective, IslemlerMenusuComponent],
+  imports: [BreadcrumbComponent, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, ServerPagerComponent, StatCardComponent, StatusBadgeComponent, UretimYasamDongusuComponent, CanWriteDirective, CanAccessDirective, IslemlerMenusuComponent,
+    PlanIcSandiklariComponent],
   templateUrl: './ambalaj-uretim-listesi.component.html',
   styleUrl: './ambalaj-uretim-listesi.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -83,6 +89,10 @@ export class AmbalajUretimListesiComponent implements OnInit {
     this.sunucuPlani = plan;
     this.plan.set(plan);
     this.giderilenEngelleriDusur(plan);
+    // Plandaki iç sandıktan açılan finans paneli güncel kayıtla yenilenir.
+    const yasam = this.bagimsizYasam();
+    const guncel = yasam && plan.icSandiklar?.find(sandik => sandik.id === yasam.id);
+    if (guncel) this.bagimsizYasam.set(guncel);
   }
   /**
    * Üretim formu öncesi adım (A2): fırın parti numarası değiştirilip plan kaydedilmediyse, planın kayıtlı seçimi
@@ -266,6 +276,32 @@ export class AmbalajUretimListesiComponent implements OnInit {
   cekmeceEngelleri = computed(() => {
     const engel = this.tamamlamaEngelleri();
     return engel && engel.projeId === this.plan()?.projeId ? engel.engeller : [];
+  });
+  /** İç sandık ekleme formu açık olan proje sandığı (kaynak sandık kimliği); aynı anda tek form açılır. */
+  icFormKaynakSandikId = signal<number | null>(null);
+  /**
+   * "İç sandık ekle" yalnız Normal Projeler sekmesinde, yeni özel sandık ucunun istediği kayıt ekleme yazma izni ve
+   * ölçü görme izni varken gösterilir (sunucu ölçüsüz kaydı reddeder). Gizlemek yalnız deneyimdir; kural sunucudadır.
+   */
+  private icSandikEklemeBaglami = computed(() => ({
+    normalSekme: this.aktifKuyruk() === 'normal',
+    kayitEkleYazma: this.permissions.canWrite(AMBALAJ_YETKI.KayitEkle),
+    olcuGorunur: this.permissions.hasAccess(AMBALAJ_YETKI.OlcuGoruntule),
+  }));
+  /** Proje sandıkları tablosunun satır modeli: kaynak satırı, altındaki iç sandıklar ve ekleme durumu. */
+  kaynakSatirlari = computed(() => {
+    const gruplar = ustSandigaGoreIcSandiklar(this.plan()?.icSandiklar);
+    const baglam = this.icSandikEklemeBaglami();
+    const acikForm = this.icFormKaynakSandikId();
+    return this.kaynakKalemler().map(kalem => {
+      const icEklenebilir = icSandikEklenebilirMi(kalem, baglam);
+      return {
+        kalem,
+        icSandiklar: gruplar.get(kalem.kaynakSandikId!) ?? [],
+        icEklenebilir,
+        icFormAcik: icEklenebilir && acikForm === kalem.kaynakSandikId,
+      };
+    });
   });
   ilaveKalemSayisi = computed(() => this.plan()?.kalemler.filter(k => k.tur === 2).length ?? 0);
   icKalemSayisi = computed(() => this.plan()?.kalemler.filter(k => k.tur === 3).length ?? 0);
@@ -1021,6 +1057,7 @@ export class AmbalajUretimListesiComponent implements OnInit {
     this.plan.set(null);
     this.sunucuPlani = null;
     this.kalemFormOpen.set(false);
+    this.icFormKaynakSandikId.set(null);
     this.ambalajService.getPlan(proje.projeId, this.kaynakProjeTipiId(), this.planGrup())
       .pipe(finalize(() => this.planLoading.set(false)))
       .subscribe(result => {
@@ -1038,6 +1075,52 @@ export class AmbalajUretimListesiComponent implements OnInit {
     this.plan.set(null);
     this.sunucuPlani = null;
     this.kalemFormOpen.set(false);
+    this.icFormKaynakSandikId.set(null);
+  }
+
+  /** Satırdaki "İç sandık ekle": formu açar/kapatır; talep eden listesi yoksa yeniden yüklenir. */
+  icSandikFormunuAcKapat(kalem: AmbalajUretimKalemDto): void {
+    if (!kalem.kaynakSandikId) return;
+    if (this.icFormKaynakSandikId() === kalem.kaynakSandikId) {
+      this.icFormKaynakSandikId.set(null);
+      return;
+    }
+    if (!this.talepEdenKullanicilariLoading()
+      && (this.talepEdenKullanicilariHatasi() || this.talepEdenKullanicilari().length === 0)) {
+      this.talepEdenKullanicilariniYukle();
+    }
+    this.icFormKaynakSandikId.set(kalem.kaynakSandikId);
+  }
+
+  /** İç sandık kaydı uygulandı (202 değil): plan, proje sayaçları ve sonraki Özel Sandıklar listesi yenilenir. */
+  icSandikEklendi(): void {
+    const plan = this.plan();
+    this.icFormKaynakSandikId.set(null);
+    this.bagimsizListeYuklendi = false;
+    if (plan) this.planYenile(plan.projeId);
+    this.loadProjects();
+  }
+
+  /**
+   * Plandaki iç sandığın Özel Sandıklar finans panelini (finansa aktar / finanstan geri al) plan penceresinin üstünde
+   * açar. Sekme, arama kutusu ve Özel Sandıklar filtreleri değişmez; kayıt plan yanıtındaki iç sandıktır.
+   */
+  icSandikFinansPaneliniAc(sandik: AmbalajBagimsizSandikDto): void {
+    this.bagimsizYasam.set(sandik);
+  }
+
+  /**
+   * Finans panelinde işlem uygulandı: Özel Sandıklar sekmesindeyse liste, plan penceresi açıksa plan ve proje
+   * sayaçları yenilenir; diğer durumda Özel Sandıklar listesi sonraki açılışta yeniden yüklenir.
+   */
+  bagimsizYasamDegisti(): void {
+    if (this.bagimsizKuyruk()) this.bagimsizSandiklariYukle();
+    else this.bagimsizListeYuklendi = false;
+    const plan = this.plan();
+    if (this.planOpen() && plan) {
+      this.planYenile(plan.projeId);
+      this.loadProjects();
+    }
   }
 
   firinPartiDegistir(value: string): void {

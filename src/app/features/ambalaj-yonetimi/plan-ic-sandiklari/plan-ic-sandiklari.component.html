@@ -1,0 +1,79 @@
+<div class="ic-alt">
+  @if (icSandiklar().length) {
+    <ul class="ic-alt__liste" [attr.aria-label]="listeEtiketi()">
+      @for (sandik of icSandiklar(); track sandik.id) {
+        <li class="ic-alt__satir" [attr.data-ic-sandik-id]="sandik.id">
+          <i class="ri-corner-down-right-line ic-alt__ok" aria-hidden="true"></i>
+          <div class="ic-alt__bilgi">
+            <strong class="ic-alt__no">{{ sandik.sandikNo }}</strong>
+            <span class="ic-alt__ad">{{ sandik.ad }}</span>
+            <small class="ic-alt__tip">{{ sandik.sandikTipi }} · {{ sandik.adet }} {{ t('IC_PIECES') }}</small>
+          </div>
+          @if (sandik.uretimeAlindi) {
+            <span class="ic-alt__rozet is-finansta">{{ t('IC_IN_FINANCE') }}</span>
+          } @else {
+            <span class="ic-alt__rozet is-bekliyor" [title]="t('IC_NOT_TRANSFERRED_HELP')">{{ t('IC_NOT_TRANSFERRED') }}</span>
+          }
+          <button type="button" class="tz-btn tz-btn--sm ic-alt__ac" (click)="finansPaneliAc.emit(sandik)">
+            <i class="ri-money-euro-circle-line tz-ico-primary" aria-hidden="true"></i>{{ t('IC_OPEN_FINANCE') }}
+          </button>
+        </li>
+      }
+    </ul>
+    @if (aktarilmayanVar()) {
+      <p class="ic-alt__not"><i class="ri-information-line" aria-hidden="true"></i>{{ t('IC_NOT_TRANSFERRED_HELP') }}</p>
+    }
+  }
+
+  @if (formAcik()) {
+    <form class="ic-alt__form" [attr.aria-label]="baslik()" (ngSubmit)="ekle()">
+      <header class="ic-alt__form-baslik">
+        <span class="ic-alt__form-ikon"><i class="ri-inbox-archive-line" aria-hidden="true"></i></span>
+        <div><strong>{{ baslik() }}</strong><small>{{ t('IC_ADD_HELP') }}</small></div>
+      </header>
+      @if (sablonSecenekleri().length === 0) {
+        <p class="ic-alt__bos"><i class="ri-bookmark-line" aria-hidden="true"></i>{{ t('IC_ADD_NO_TEMPLATE') }}</p>
+      }
+      <div class="ic-alt__alanlar">
+        <label class="tz-field ic-alt__sablon">
+          <span>{{ t('IC_ADD_TEMPLATE') }} <b>*</b></span>
+          <select class="form-select" name="icSablon" [ngModel]="sablonId()" (ngModelChange)="sablonId.set($event)" [disabled]="kaydediliyor()">
+            <option [ngValue]="undefined">{{ t('IC_ADD_TEMPLATE_PLACEHOLDER') }}</option>
+            @for (secenek of sablonSecenekleri(); track secenek.id) {
+              <option [ngValue]="secenek.id">{{ secenek.etiket }}</option>
+            }
+          </select>
+        </label>
+        <label class="tz-field ic-alt__adet">
+          <span>{{ t('IC_ADD_QUANTITY') }} <b>*</b></span>
+          <input class="form-control" type="number" min="1" step="1" name="icAdet" [ngModel]="adet()" (ngModelChange)="adet.set($event)" [disabled]="kaydediliyor()" />
+        </label>
+        <div class="tz-field ic-alt__isteyen">
+          <span>{{ t('IC_ADD_REQUESTER') }} <b>*</b></span>
+          @if (elleGiris()) {
+            <input class="form-control" maxlength="200" name="icTalimatVeren" autocomplete="off" [attr.aria-label]="t('IC_ADD_REQUESTER')" [placeholder]="t('IC_ADD_REQUESTER_PLACEHOLDER')" [ngModel]="talimatVeren()" (ngModelChange)="talimatVeren.set($event)" [disabled]="kaydediliyor()" />
+          } @else {
+            <select class="form-select" name="icTalepEden" [attr.aria-label]="t('IC_ADD_REQUESTER')" [ngModel]="talepEdenId()" (ngModelChange)="talepEdenSecildi($event)" [disabled]="kaydediliyor() || talepEdenlerYukleniyor()">
+              <option [ngValue]="undefined">{{ talepEdenlerYukleniyor() ? t('IC_ADD_REQUESTER_LOADING') : t('IC_ADD_REQUESTER_SELECT') }}</option>
+              @for (kullanici of talepEdenler(); track kullanici.id) {
+                <option [ngValue]="kullanici.id">{{ kullanici.adSoyad }}</option>
+              }
+            </select>
+          }
+          @if (talepEdenler().length > 0) {
+            <label class="form-check ic-alt__manuel">
+              <input class="form-check-input" type="checkbox" name="icTalepEdenManuel" [ngModel]="talepEdenManuel()" (ngModelChange)="talepEdenManuelDegisti($event)" [disabled]="kaydediliyor()" />
+              <span class="form-check-label">{{ t('IC_ADD_REQUESTER_MANUAL') }}</span>
+            </label>
+          }
+        </div>
+      </div>
+      <div class="ic-alt__islemler">
+        <button type="button" class="tz-btn tz-btn--sm" [disabled]="kaydediliyor()" (click)="vazgec()">{{ t('CANCEL') }}</button>
+        <button type="submit" class="tz-btn tz-btn--sm tz-btn--primary ic-alt__ekle" [disabled]="kaydediliyor() || sablonSecenekleri().length === 0" [attr.aria-busy]="kaydediliyor()">
+          @if (kaydediliyor()) { <i class="ri-loader-4-line tz-spin" aria-hidden="true"></i>{{ t('SAVING') }} } @else { <i class="ri-add-line" aria-hidden="true"></i>{{ t('IC_ADD_SUBMIT') }} }
+        </button>
+      </div>
+    </form>
+  }
+</div>

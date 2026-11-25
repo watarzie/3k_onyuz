@@ -115,6 +115,11 @@ export interface AmbalajUretimPlanDto {
   kalemler: AmbalajUretimKalemDto[];
   seciliSandikAdedi: number;
   seciliHacimM3: number | null;
+  /**
+   * Özel Sandıklar'daki iptal edilmemiş iç sandıklar; plan kalemi ve form seçimi değildir. Üst sandık eşleşmesi:
+   * `ustKaynakSandikId` ↔ plan kalemindeki `kaynakSandikId`. Ölçü/m³ izne göre maskeli gelebilir.
+   */
+  icSandiklar?: AmbalajBagimsizSandikDto[] | null;
 }
 
 export interface AmbalajUretimKalemDto {

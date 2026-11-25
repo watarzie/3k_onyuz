@@ -327,24 +327,6 @@
             </form>
           }
 
-          @if (bagimsizYasam(); as yasam) {
-            <!-- Özel sandığın üretim adımları satıra bağlı pencerede açılır (tablonun altında kaybolmaz). -->
-            <div class="tz-modal-backdrop" (click)="bagimsizYasam.set(null)"></div>
-            <div class="tz-modal tz-modal--lg ozel-uretim-modal" role="dialog" aria-modal="true" aria-labelledby="ozel-uretim-baslik" (keydown.escape)="bagimsizYasam.set(null)">
-              <header class="tz-modal__header">
-                <span class="tz-modal__icon"><i class="ri-route-line"></i></span>
-                <div class="tz-modal__title">
-                  <h5 id="ozel-uretim-baslik">{{ yasam.turMetni }} · {{ yasam.sandikNo }} — Finans</h5>
-                  <p>{{ yasam.projeNo || 'Proje seçilmemiş' }} · {{ yasam.ad }} · {{ yasam.sandikTipi }} · {{ yasam.adet }} adet</p>
-                </div>
-                <button type="button" class="tz-modal__close" aria-label="Kapat" (click)="bagimsizYasam.set(null)"><i class="ri-close-line"></i></button>
-              </header>
-              <div class="tz-modal__body">
-                <app-uretim-yasam-dongusu [bagimsiz]="yasam" (degisti)="bagimsizSandiklariYukle()" />
-              </div>
-            </div>
-          }
-
           <div class="crate-table-wrap">
             <table class="crate-table table table-hover align-middle mb-0">
               <thead><tr><th>Tür / Sandık</th><th>Proje / Kaynak</th><th>Yapı</th><th>Adet</th><th>Ölçüler (mm)</th><th>Hacim</th><th>İsteyen</th><th>Durum</th><th class="actions-column">İşlemler</th></tr></thead>
@@ -541,7 +523,8 @@
             <table class="crate-table">
               <thead><tr><th></th><th>Sandık</th><th>Adet</th><th>Ölçüler (mm)</th><th>Hacim</th><th>Ambalaj kararı</th><th>{{ t('STATUS_ACTION') }}</th></tr></thead>
               <tbody>
-                @for (kalem of kaynakKalemler(); track kalem.kaynakSandikId) {
+                @for (satir of kaynakSatirlari(); track satir.kalem.kaynakSandikId) {
+                  @let kalem = satir.kalem;
                   <tr [class.selected]="yasam.secim().includes(yasam.secimKimligi(kalem))" [class.packaging-excluded]="kalem.ambalajaDahilMi === false" [class.blocking-row]="!!kalemEngeli(kalem)">
                     <td><input type="checkbox" [attr.aria-label]="kalem.sandikNo + ' ' + t('SELECT')" [checked]="yasam.secim().includes(yasam.secimKimligi(kalem))" [disabled]="kalem.ambalajaDahilMi === false || yasam.islemde() || !yasam.secimYetkili()" (change)="yasam.sec(yasam.secimKimligi(kalem), $any($event.target).checked)" /></td>
                     <td><strong>{{ kalem.sandikNo }}</strong>@if (tumGruplar() && kalem.tur !== 1) { <span class="group-badge">{{ kalem.turMetni }}</span> }<small>{{ kalem.ad || '-' }}</small>@if (kalemEngeli(kalem); as engel) { <small class="blocking-reason"><i class="ri-error-warning-line" aria-hidden="true"></i>{{ engelNedeni(engel) }}</small> }</td>
@@ -559,8 +542,20 @@
                         </div>
                       } @else { <span class="decision-default">Varsayılan dahil</span> }
                     </td>
-                    <td class="production-state-cell"><ng-container *ngTemplateOutlet="durumAksiyonlari; context: { $implicit: kalem }" /></td>
+                    <td class="production-state-cell">
+                      <ng-container *ngTemplateOutlet="durumAksiyonlari; context: { $implicit: kalem }" />
+                      @if (satir.icEklenebilir) {
+                        <div class="ic-sandik-ekle-alani"><button type="button" class="tz-btn tz-btn--sm ic-sandik-ekle" [class.is-open]="satir.icFormAcik" [attr.aria-expanded]="satir.icFormAcik" (click)="icSandikFormunuAcKapat(kalem)"><i class="ri-add-line tz-ico-primary" aria-hidden="true"></i>{{ t('IC_ADD') }}</button></div>
+                      }
+                    </td>
                   </tr>
+                  @if (satir.icSandiklar.length || satir.icFormAcik) {
+                    <tr class="ic-sandik-alt-satir">
+                      <td colspan="7">
+                        <app-plan-ic-sandiklari [projeId]="plan()!.projeId" [kalem]="kalem" [icSandiklar]="satir.icSandiklar" [sablonlar]="aktifIcSandikSablonlari()" [talepEdenler]="talepEdenKullanicilari()" [talepEdenlerYukleniyor]="talepEdenKullanicilariLoading()" [formAcik]="satir.icFormAcik" (eklendi)="icSandikEklendi()" (kapat)="icFormKaynakSandikId.set(null)" (finansPaneliAc)="icSandikFinansPaneliniAc($event)" />
+                      </td>
+                    </tr>
+                  }
                 }
               </tbody>
             </table>
@@ -655,6 +650,25 @@
       </div>
     }
   </aside>
+}
+
+@if (bagimsizYasam(); as yasam) {
+  <!-- Özel sandığın finans/üretim adımları: Özel Sandıklar satırından veya üretim planındaki iç sandıktan açılır.
+     Plan penceresinin üstünde görünsün diye pencereden sonra yer alır. -->
+  <div class="tz-modal-backdrop" (click)="bagimsizYasam.set(null)"></div>
+  <div class="tz-modal tz-modal--lg ozel-uretim-modal" role="dialog" aria-modal="true" aria-labelledby="ozel-uretim-baslik" (keydown.escape)="bagimsizYasam.set(null)">
+    <header class="tz-modal__header">
+      <span class="tz-modal__icon"><i class="ri-route-line"></i></span>
+      <div class="tz-modal__title">
+        <h5 id="ozel-uretim-baslik">{{ yasam.turMetni }} · {{ yasam.sandikNo }} — Finans</h5>
+        <p>{{ yasam.projeNo || 'Proje seçilmemiş' }} · {{ yasam.ad }} · {{ yasam.sandikTipi }} · {{ yasam.adet }} adet</p>
+      </div>
+      <button type="button" class="tz-modal__close" aria-label="Kapat" (click)="bagimsizYasam.set(null)"><i class="ri-close-line"></i></button>
+    </header>
+    <div class="tz-modal__body">
+      <app-uretim-yasam-dongusu [bagimsiz]="yasam" (degisti)="bagimsizYasamDegisti()" />
+    </div>
+  </div>
 }
 
 @if (pdfUyari(); as uyari) {
