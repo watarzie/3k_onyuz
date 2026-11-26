@@ -9,10 +9,12 @@ import { PermissionService } from '../../../core/services/permission.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { FINANS_YETKI } from '../../../core/constants/yetki-kodlari';
+import { ApiResult } from '../../../shared/models/common.model';
 import { FinansIsKategorisi, FinansKarsilanma, FinansOdemeFiltresi } from '../../../core/constants/enums';
 import {
   FinansAylikIs,
   FinansAylikProjeOzeti,
+  FinansIsKaydi,
   FinansGider,
   FinansProjeSandikKirilimi,
   FinansSandikKirilimKalemi,
@@ -86,7 +88,7 @@ describe('Finans aylık görünüm PO/fatura akışı', () => {
   beforeEach(() => {
     reads.set(new Set([FINANS_YETKI.Modul, ...aylikYazma, ...poFaturaYazma, FINANS_YETKI.VadeUyarisi]));
     writes.set(new Set([...aylikYazma, ...poFaturaYazma]));
-    api = jasmine.createSpyObj('FinansService', ['aylikIsler', 'giderKategorileri', 'giderKalemleri', 'giderGuncelle', 'giderler', 'paraBirimleri', 'vadeUyarilari', 'faturalar', 'ozelIsAylikDegerGuncelle', 'genelArama', 'projeSandikKirilimi', 'siparisler']);
+    api = jasmine.createSpyObj('FinansService', ['aylikIsler', 'giderKategorileri', 'giderKalemleri', 'giderGuncelle', 'giderler', 'paraBirimleri', 'vadeUyarilari', 'faturalar', 'ozelIsAylikDegerGuncelle', 'genelArama', 'projeSandikKirilimi', 'siparisler', 'ozelIsOlustur', 'ozelIsSandikBilgisiGuncelle']);
     api.ozelIsAylikDegerGuncelle.and.returnValue(of({ isSuccess: true }));
     api.vadeUyarilari.and.returnValue(of({ isSuccess: true, value: { vadeUyariGunu: 7, vadesiGecenAdet: 0, yaklasanAdet: 0, kalemler: [] } }));
     api.paraBirimleri.and.returnValue(of({ isSuccess: true, value: [
@@ -464,5 +466,179 @@ describe('Finans aylık görünüm PO/fatura akışı', () => {
       kdvTutari: 20, toplamTutar: 120, projeNo: '', iptalEdildi: false, belgeSayisi: 0, finansSiparisId: 9, poNumarasi: 'PO-9' } as FinansGider);
     c.giderKaydet();
     expect(api.giderGuncelle).toHaveBeenCalledOnceWith(4, jasmine.objectContaining({ finansSiparisId: 9 }));
+  });
+
+  describe('tek seferlik iş sandık bilgisi ve açıklama', () => {
+    const aciklama = 'Vinçle yüklenir; üstüne istif yapılmaz, nem almaması için naylonla sarılır.';
+    const bagimsiz = satir({ kaynakTuru: 'OzelIs', ozelIsId: 70, projeId: null, projeBirimAnahtari: 'M:BAĞIMSIZ', projeNo: '',
+      musteri: 'GE', isGrubu: 'Özel İş', isAdi: 'Vinç kasası', isTuru: 8, kategori: FinansIsKategorisi.OzelIs,
+      isKaydiIds: [70], sandikAdedi: 0, boy: 1200, en: 800, yukseklik: 900, netKg: 85, grossKg: 95, talepEden: 'Halit Kaplan',
+      aciklama });
+    const sayfaIle = (items: FinansAylikIs[], projeOzelIsleri: FinansAylikIs[] = []) => of({ isSuccess: true, value: {
+      pageNumber: 1, pageSize: 25, totalCount: items.length, totalPages: 1, hasPreviousPage: false, hasNextPage: false,
+      items, projeler: [ozet], projeOzelIsleri, finansOzeti: [], grupToplamlari: [],
+    } });
+    const satirBul = (el: HTMLElement, metin: string) =>
+      Array.from(el.querySelectorAll('tr')).find((x) => x.querySelector('.work-name')?.textContent?.includes(metin)) as HTMLElement;
+
+    it('listede ve proje panelinde ölçü · net/brüt kg · talep eden ile açıklama ayrı satırda görünür', () => {
+      const projeOzel = satir({ kaynakTuru: 'OzelIs', ozelIsId: 60, isGrubu: 'Özel İş', isAdi: 'Özel kasa', isTuru: 8,
+        kategori: FinansIsKategorisi.OzelIs, isKaydiIds: [60], grossKg: 40, aciklama: 'Panel notu' });
+      api.aylikIsler.and.returnValue(sayfaIle([ana, bagimsiz, projeOzel], [projeOzel]));
+      api.projeSandikKirilimi.and.returnValue(of({ isSuccess: true, value: kirilim() }));
+      const { fixture, c, el } = setup();
+      const tr = satirBul(el, 'Vinç kasası');
+      const metinler = Array.from(tr.querySelectorAll('.work-name small')).map((x) => x.textContent?.trim() ?? '');
+      expect(metinler).toContain('1.200 × 800 × 900 mm · Net 85 / Brüt 95 kg · Talep eden: Halit Kaplan');
+      expect(tr.querySelector('.work-note')?.textContent?.trim()).toBe(aciklama);
+      expect(tr.querySelector('.work-name')?.textContent).not.toContain('m³');
+
+      c.projePaneliniAc(c.aylikProjeBloklari()[0]);
+      fixture.detectChanges();
+      const panelSatiri = Array.from(el.querySelectorAll('.project-drawer tr.project-detail-row'))
+        .find((x) => x.textContent?.includes('Özel kasa')) as HTMLElement;
+      expect(panelSatiri.textContent).toContain('Brüt 40 kg');
+      expect(panelSatiri.querySelector('.work-note')?.textContent?.trim()).toBe('Panel notu');
+      // Proje satırında açıklama ve net/brüt kg yoktur.
+      const anaSatiri = Array.from(el.querySelectorAll('.project-drawer tr.project-detail-row'))
+        .find((x) => x.textContent?.includes('Ana Ambalaj')) as HTMLElement;
+      expect(anaSatiri.querySelector('.work-note')).toBeNull();
+      expect(anaSatiri.textContent).not.toContain(' kg');
+    });
+
+    it('işlem menüsü: iptal edilmemiş özel işte iş düzenleme W ile açılır; pencere kayıtlı değerlerle dolar, kaydedince liste yenilenir', () => {
+      const iptal = { ...bagimsiz, ozelIsId: 71, isAdi: 'İptal kasa', iptalEdildi: true, isKaydiIds: [71] };
+      api.aylikIsler.and.returnValue(sayfaIle([ana, bagimsiz, iptal]));
+      api.ozelIsSandikBilgisiGuncelle.and.returnValue(of({ isSuccess: true, value: { id: 70 } as FinansIsKaydi }));
+      const { fixture, c, el } = setup();
+      expect(satirBul(el, 'Vinç kasası').querySelector('.sandik-bilgisi-ac')).not.toBeNull();
+      expect(satirBul(el, 'İptal kasa').querySelector('.sandik-bilgisi-ac')).toBeNull();
+      expect(c.sandikBilgisiDuzenlenebilir(ana)).toBeFalse();
+
+      (satirBul(el, 'Vinç kasası').querySelector('.sandik-bilgisi-ac') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(c.sandikBilgisiPenceresi()).toEqual({ isId: 70, isAdi: 'Vinç kasası', altBaslik: 'GE',
+        bilgi: { boy: 1200, en: 800, yukseklik: 900, netKg: 85, grossKg: 95, aciklama } });
+      const pencere = el.querySelector('app-finans-sandik-bilgisi-penceresi') as HTMLElement;
+      expect(pencere).not.toBeNull();
+      const oncekiCagri = api.aylikIsler.calls.count();
+      (pencere.querySelector('.sandik-bilgisi-kaydet') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(api.ozelIsSandikBilgisiGuncelle).toHaveBeenCalledOnceWith(70,
+        { boy: 1200, en: 800, yukseklik: 900, netKg: 85, grossKg: 95, aciklama });
+      expect(c.sandikBilgisiSatiri()).toBeNull();
+      expect(el.querySelector('app-finans-sandik-bilgisi-penceresi')).toBeNull();
+      expect(api.aylikIsler.calls.count()).toBe(oncekiCagri + 1);
+
+      // İş düzenleme sekmelerinin W'si yoksa (yalnız PO/Fatura W) düğme gösterilmez ve pencere açılmaz.
+      writes.set(new Set(poFaturaYazma));
+      fixture.detectChanges();
+      expect(satirBul(el, 'Vinç kasası').querySelector('.sandik-bilgisi-ac')).toBeNull();
+      c.sandikBilgisiAc(bagimsiz);
+      expect(c.sandikBilgisiSatiri()).toBeNull();
+    });
+
+    it('Tek Seferlik İş formu: sandık bilgisi katlanır ve isteğe bağlıdır; boşsa null, doluysa değerler gider, eksik ölçü durdurulur', () => {
+      api.ozelIsOlustur.and.returnValue(of({ isSuccess: true, value: { id: 90 } as FinansIsKaydi }));
+      const { fixture, c, el } = setup();
+      c.yeniOzelIs();
+      fixture.detectChanges();
+      const toggle = () => el.querySelector('.ozel-sandik-toggle') as HTMLButtonElement;
+      const alanlar = () => el.querySelector('.ozel-sandik-alanlari') as HTMLElement;
+      expect(toggle().getAttribute('aria-expanded')).toBe('false');
+      // Kapalı bölüm DOM'da gizli kalır; aria-controls yalnız açıkken verilir.
+      expect(alanlar().hidden).toBeTrue();
+      expect(toggle().hasAttribute('aria-controls')).toBeFalse();
+      c.ozelIsForm.isAdi = 'Vinç kasası';
+      c.ozelIsTuruSecildi('Diğer');
+      c.ozelIsKaydet();
+      expect(api.ozelIsOlustur.calls.mostRecent().args[0]).toEqual(
+        jasmine.objectContaining({ boy: null, en: null, yukseklik: null, netKg: null, grossKg: null }));
+
+      c.yeniOzelIs();
+      fixture.detectChanges();
+      toggle().click();
+      fixture.detectChanges();
+      expect(alanlar().hidden).toBeFalse();
+      expect(toggle().getAttribute('aria-controls')).toBe('ozel-sandik-alanlari');
+      c.ozelIsForm.isAdi = 'Vinç kasası';
+      c.ozelIsTuruSecildi('Diğer');
+      c.ozelIsForm.boy = 1200;
+      c.ozelIsForm.en = 800;
+      c.ozelIsKaydet();
+      expect(api.ozelIsOlustur).toHaveBeenCalledTimes(1);
+      expect(c.ozelIsHatasi()).toContain('boy, en ve yükseklik birlikte');
+
+      c.ozelIsForm.yukseklik = 900;
+      c.ozelIsForm.netKg = 85;
+      c.ozelIsForm.grossKg = 95;
+      c.ozelSandikAcik.set(false);
+      fixture.detectChanges();
+      // Kapalı bölüm girilen bilgiyi özetler; bilgi yine gönderilir.
+      expect(el.querySelector('.ozel-sandik-ozet')?.textContent?.trim())
+        .toBe('1.200 × 800 × 900 mm · Net 85 / Brüt 95 kg');
+      c.ozelIsKaydet();
+      expect(api.ozelIsOlustur.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
+        boy: 1200, en: 800, yukseklik: 900, netKg: 85, grossKg: 95, hesaplamaYontemi: 3, birimFiyat: 0,
+      }));
+
+      // Form yeniden açılınca sandık alanları ve bölüm sıfırlanır.
+      c.yeniOzelIs();
+      expect(c.ozelSandikAcik()).toBeFalse();
+      expect(c.ozelIsForm).toEqual(
+        jasmine.objectContaining({ boy: null, en: null, yukseklik: null, netKg: null, grossKg: null }));
+    });
+
+    it('Tek Seferlik İş formu: geçersiz sayı yazımı (badInput) ve fazla ondalık kaydı durdurur; istek gitmez', () => {
+      api.ozelIsOlustur.and.returnValue(of({ isSuccess: true, value: { id: 90 } as FinansIsKaydi }));
+      const { fixture, c, el } = setup();
+      c.yeniOzelIs();
+      fixture.detectChanges();
+      c.ozelIsForm.isAdi = 'Vinç kasası';
+      c.ozelIsTuruSecildi('Diğer');
+      // "1e" yazıldı (bölüm kapalı olsa da kutu DOM'dadır): model null, kutu badInput taşır.
+      Object.defineProperty(el.querySelector('.ozel-gross-kg') as HTMLInputElement, 'validity', { value: { badInput: true } });
+      c.ozelIsKaydet();
+      expect(api.ozelIsOlustur).not.toHaveBeenCalled();
+      expect(c.ozelIsHatasi()).toContain('Net ve brüt kg');
+      // Formda net ve brüt kg ayrı kutulardır; tek "kilo" kutusu yoktur.
+      expect(el.querySelector('.ozel-net-kg')).not.toBeNull();
+      expect(el.querySelector('.ozel-kilo')).toBeNull();
+      expect(c.ozelSandikAcik()).toBeTrue();
+
+      c.yeniOzelIs();
+      fixture.detectChanges();
+      c.ozelIsForm.isAdi = 'Vinç kasası';
+      c.ozelIsTuruSecildi('Diğer');
+      c.ozelIsForm.boy = 1200.12345;
+      c.ozelIsForm.en = 800;
+      c.ozelIsForm.yukseklik = 900;
+      c.ozelIsKaydet();
+      expect(api.ozelIsOlustur).not.toHaveBeenCalled();
+      expect(c.ozelIsHatasi()).toContain('en çok 4 ondalık');
+    });
+
+    it('pencerede PUT 404/409 dönünce hata pencerede kalır, aylık liste yenilenir', () => {
+      api.aylikIsler.and.returnValue(sayfaIle([ana, bagimsiz]));
+      api.ozelIsSandikBilgisiGuncelle.and.returnValue(of({
+        isSuccess: false, statusCode: 404, error: 'Özel iş kaydı bulunamadı.',
+      } as ApiResult<FinansIsKaydi>));
+      const { fixture, c, el } = setup();
+      c.sandikBilgisiAc(bagimsiz);
+      fixture.detectChanges();
+      const oncekiCagri = api.aylikIsler.calls.count();
+      (el.querySelector('app-finans-sandik-bilgisi-penceresi .sandik-bilgisi-kaydet') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(api.aylikIsler.calls.count()).toBe(oncekiCagri + 1);
+      expect(c.sandikBilgisiSatiri()).not.toBeNull();
+      expect(el.querySelector('app-finans-sandik-bilgisi-penceresi .sandik-bilgisi-hata')?.textContent)
+        .toContain('Özel iş kaydı bulunamadı.');
+    });
+
+    it('pencere alt başlığında tekrar eden proje no / müşteri bir kez yazılır', () => {
+      const { c } = setup();
+      c.sandikBilgisiAc({ ...bagimsiz, projeNo: 'PA-3', musteri: 'PA-3' });
+      expect(c.sandikBilgisiPenceresi()?.altBaslik).toBe('PA-3');
+    });
   });
 });

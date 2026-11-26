@@ -53,6 +53,12 @@
               <td>
                 <strong>{{ row.isAdi }}</strong>
                 <small>{{ row.projeNo }}@if (row.musteri && row.musteri !== row.projeNo) { · {{ row.musteri }} }@if (row.ozelIsTuru) { · {{ row.ozelIsTuru }} }</small>
+                @if (olcuAgirlikMetni(row); as olcu) {
+                  <small class="adhoc-size">{{ olcu }}</small>
+                }
+                @if (row.aciklama) {
+                  <small class="adhoc-note">{{ row.aciklama }}</small>
+                }
                 @if (row.iptalEdildi) {
                   <span class="v2-status is-danger">{{ t('FLOW_CANCELLED') }}</span>
                 }
@@ -70,6 +76,7 @@
                     <button type="button" (click)="poAc(row)"><i class="ri-file-add-line" aria-hidden="true"></i>{{ t('ADHOC_OPEN_PO') }}</button>
                   }
                   @if (iptalEdebilir() && !row.iptalEdildi) {
+                    <button type="button" class="adhoc-crate-info" (click)="sandikBilgisiAc(row)"><i class="ri-ruler-2-line" aria-hidden="true"></i>{{ t('CRATE_INFO_EDIT') }}</button>
                     <button type="button" class="danger" (click)="iptal(row)"><i class="ri-close-circle-line" aria-hidden="true"></i>{{ t('ADHOC_CANCEL') }}</button>
                   }
                   @if (iptalEdebilir() && row.iptalEdildi) {
@@ -104,6 +111,20 @@
     }
   }
 </article>
+
+@if (sandikBilgisiKaydi(); as kayit) {
+  @if (sandikBilgisiDegeri(); as deger) {
+    <app-finans-sandik-bilgisi-penceresi
+      [isId]="kayit.id"
+      [isAdi]="kayit.isAdi ?? ''"
+      [altBaslik]="sandikBilgisiAltBasligi(kayit)"
+      [bilgi]="deger"
+      (kaydedildi)="sandikBilgisiKaydedildi()"
+      (kapandi)="sandikBilgisiKaydi.set(null)"
+      (kayitDegisti)="sandikBilgisiKaydiDegisti()"
+    />
+  }
+}
 
 @if (formAcik()) {
   <div class="tz-modal-backdrop" (click)="formAcik.set(false)"></div>

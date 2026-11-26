@@ -74,7 +74,10 @@ function altSekmeMi(dugum: FinansYetkiDugumu): dugum is FinansAltSekme {
 export const FINANS_KAYIT_SEKMELERI: readonly FinansYetkiDugumu[] = ['akis', 'panel', 'belgeler', 'munferit', 'raporlar'];
 /** Kayıt sekmeleri ve Giderler: belgeler ve değişiklik geçmişi (FinansSekmeleri.KayitVeGider). */
 export const FINANS_KAYIT_VE_GIDER_SEKMELERI: readonly FinansYetkiDugumu[] = [...FINANS_KAYIT_SEKMELERI, 'giderler'];
-/** İş kaydını değiştiren işlemler: fiyatlandırma, hacim, finans tarihi, iptal/geri alma (FinansSekmeleri.IsDuzenleme). */
+/**
+ * İş kaydını değiştiren işlemler: fiyatlandırma, hacim, finans tarihi, iptal/geri alma, özel iş sandık bilgisi /
+ * açıklama (FinansSekmeleri.IsDuzenleme).
+ */
 export const FINANS_IS_DUZENLEME_SEKMELERI: readonly FinansYetkiDugumu[] = ['akis', 'munferit'];
 /** PO açma ve PO'ya kalem ekleme (FinansSekmeleri.SiparisAcma): PO'lar alt sekmesi, İş Takibi veya Münferit İşler. */
 export const FINANS_SIPARIS_ACMA_SEKMELERI: readonly FinansYetkiDugumu[] = ['po', 'akis', 'munferit'];
@@ -161,7 +164,10 @@ export function finansBelgeOkunabilir(izinler: Izinler): boolean {
   return finansHerhangiSekmeAcik(izinler, FINANS_KAYIT_VE_GIDER_SEKMELERI);
 }
 
-/** İş kaydı değiştirilebilir mi (fiyatlandırma, hacim, finans tarihi, iptal/geri alma). */
+/**
+ * İş kaydı değiştirilebilir mi (fiyatlandırma, hacim, finans tarihi, iptal/geri alma, özel iş sandık bilgisi /
+ * açıklama).
+ */
 export function finansIsDuzenlenebilir(izinler: Izinler): boolean {
   return finansHerhangiSekmeYazilabilir(izinler, FINANS_IS_DUZENLEME_SEKMELERI);
 }

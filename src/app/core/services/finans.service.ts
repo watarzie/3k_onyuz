@@ -22,6 +22,7 @@ import {
   FinansIsKaydi,
   FinansListelemeRequest,
   FinansOzelIsKaydetRequest,
+  FinansOzelIsSandikBilgisiRequest,
   FinansHacimGirRequest,
   FinansProjeSandikKirilimi,
   FinansMunferitIsKaydetRequest,
@@ -307,6 +308,10 @@ export class FinansService {
   }
   ozelIsGeriAl(id: number) {
     return this.api.post<void>(API.FINANS.OZEL_IS_GERI_AL(id), {});
+  }
+  /** Tek seferlik işin sandık ölçüsü, net/brüt kg'si ve açıklaması; tutarı değiştirmez, güncel iş kaydını döner. */
+  ozelIsSandikBilgisiGuncelle(id: number, request: FinansOzelIsSandikBilgisiRequest) {
+    return this.api.put<FinansIsKaydi>(API.FINANS.OZEL_IS_SANDIK_BILGISI(id), request);
   }
   duzenliIsler(request: FinansDuzenliIsListelemeRequest = { pageNumber: 1, pageSize: 25 }) {
     let params = new HttpParams()

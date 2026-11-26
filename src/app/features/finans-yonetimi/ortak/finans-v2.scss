@@ -840,6 +840,13 @@ dd {
   display: block;
   color: var(--v2-muted, #64748b);
 }
+/* Özel iş açıklaması: uzun metin satır kırar, sütunu genişletmez. */
+.adhoc-row td .adhoc-note {
+  max-width: min(360px, 70vw);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
 .adhoc-row.is-cancelled td {
   opacity: 0.65;
 }

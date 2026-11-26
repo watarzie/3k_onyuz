@@ -129,6 +129,7 @@ export const API = {
     OZEL_IS_AYLIK_DEGER: (ozelIsId: number) => `${BASE}/finans/ozel-isler/${ozelIsId}/aylik-deger`,
     OZEL_IS_IPTAL: (ozelIsId: number) => `${BASE}/finans/ozel-isler/${ozelIsId}/iptal`,
     OZEL_IS_GERI_AL: (ozelIsId: number) => `${BASE}/finans/ozel-isler/${ozelIsId}/geri-al`,
+    OZEL_IS_SANDIK_BILGISI: (ozelIsId: number) => `${BASE}/finans/ozel-isler/${ozelIsId}/sandik-bilgisi`,
     DUZENLI_ISLER: `${BASE}/finans/duzenli-isler`,
     DUZENLI_IS: (duzenliIsId: number) => `${BASE}/finans/duzenli-isler/${duzenliIsId}`,
     DUZENLI_IS_DONEMLER: (duzenliIsId: number) => `${BASE}/finans/duzenli-isler/${duzenliIsId}/donemler`,

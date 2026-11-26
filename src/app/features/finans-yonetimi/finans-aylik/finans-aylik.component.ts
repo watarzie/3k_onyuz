@@ -10,7 +10,27 @@ import {
   sarfKaydi,
 } from '../ortak/finans-kirilim';
 import { FinansProjeBelgeleriComponent } from '../ortak/finans-proje-belgeleri.component';
-import { Component, DestroyRef, OnInit, WritableSignal, computed, effect, inject, signal, untracked } from '@angular/core';
+import { FinansSandikBilgisiPenceresiComponent } from '../ortak/finans-sandik-bilgisi-penceresi.component';
+import {
+  finansIsAltBasligi,
+  finansSandikBilgisiHatasi,
+  finansSandikBilgisiNormal,
+  finansSandikOlcuAgirlikMetni,
+  finansSayiGirisi,
+} from '../ortak/finans-sandik-bilgisi';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  WritableSignal,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { EMPTY, Subject, debounceTime, distinctUntilChanged, finalize, forkJoin, of, switchMap } from 'rxjs';
@@ -87,6 +107,7 @@ import {
   FinansGiderKalemi,
   FinansGiderKaydetRequest,
   FinansOzelIsKaydetRequest,
+  FinansOzelIsSandikBilgisiRequest,
   FinansUrun,
   FinansUrunKaydetRequest,
   FinansParaToplami,
@@ -142,7 +163,8 @@ type RaporFormati = 'pdf' | 'excel' | 'ayri';
   imports: [BreadcrumbComponent, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, ServerPagerComponent,
     FinansPanelComponent, FinansKayitAramaComponent, FinansDagitimComponent, FinansKayitDetayComponent, FinansBelgelerListesiComponent,
     FinansRaporlarComponent, FinansKategorilerComponent, FinansProjeSeciciComponent, FinansMunferitIslerComponent,
-    FinansParametrelerComponent, FinansProjeDetayComponent, IslemlerMenusuComponent, FinansProjeBelgeleriComponent],
+    FinansParametrelerComponent, FinansProjeDetayComponent, IslemlerMenusuComponent, FinansProjeBelgeleriComponent,
+    FinansSandikBilgisiPenceresiComponent],
   templateUrl: './finans-aylik.component.html',
   styleUrls: ['./finans-aylik.component.scss', '../ortak/finans-proje-paneli.scss'],
 })
@@ -318,6 +340,34 @@ export class FinansYonetimiComponent implements OnInit {
   ozelIsHatasi = signal('');
   ozelIsForm = this.bosOzelIsFormu();
   ozelRaporGrubu = 'Diğer';
+  /** Tek Seferlik İş formunun katlanır "Sandık bilgisi" bölümü (isteğe bağlı ölçü, net ve brüt kg). */
+  ozelSandikAcik = signal(false);
+  private readonly ozelBoyGiris = viewChild<ElementRef<HTMLInputElement>>('ozelBoyGiris');
+  private readonly ozelEnGiris = viewChild<ElementRef<HTMLInputElement>>('ozelEnGiris');
+  private readonly ozelYukseklikGiris = viewChild<ElementRef<HTMLInputElement>>('ozelYukseklikGiris');
+  private readonly ozelNetKgGiris = viewChild<ElementRef<HTMLInputElement>>('ozelNetKgGiris');
+  private readonly ozelGrossKgGiris = viewChild<ElementRef<HTMLInputElement>>('ozelGrossKgGiris');
+
+  /** "Sandık bilgisi / açıklama" penceresinin açıldığı özel iş satırı ve penceredeki kayıtlı değerler. */
+  sandikBilgisiSatiri = signal<FinansAylikIs | null>(null);
+  readonly sandikBilgisiPenceresi = computed<{
+    isId: number;
+    isAdi: string;
+    altBaslik: string;
+    bilgi: FinansOzelIsSandikBilgisiRequest;
+  } | null>(() => {
+    const satir = this.sandikBilgisiSatiri();
+    if (!satir?.ozelIsId) return null;
+    return {
+      isId: satir.ozelIsId,
+      isAdi: satir.isAdi,
+      altBaslik: finansIsAltBasligi(satir.projeNo, satir.musteri),
+      bilgi: {
+        boy: satir.boy, en: satir.en, yukseklik: satir.yukseklik, netKg: satir.netKg ?? null, grossKg: satir.grossKg ?? null,
+        aciklama: satir.aciklama ?? null,
+      },
+    };
+  });
 
 
   giderAcik = signal(false);
@@ -785,12 +835,15 @@ export class FinansYonetimiComponent implements OnInit {
     const kategori = this.t(kategoriAnahtari(satir.kategori));
     return satir.isAdi && satir.isAdi.toLocaleLowerCase('tr-TR') !== kategori.toLocaleLowerCase('tr-TR') ? `${kategori} · ${satir.isAdi}` : kategori;
   }
-  /** "B × E × Y mm"; sunucu yalnız İlave/Saha/Yedek ve Özel İş satırına ölçü yazar, üçü dolu değilse boş. */
+  /**
+   * "B × E × Y mm · Net N / Brüt G kg"; sunucu yalnız İlave/Saha/Yedek ve Özel İş satırına ölçü, yalnız Özel İş
+   * satırına net/brüt kg yazar. Ölçünün üçü dolu değilse ölçü yazılmaz; hiçbiri yoksa boş.
+   */
   olcuMetni(satir: FinansAylikIs): string | null {
-    const { boy, en, yukseklik } = satir;
-    if (!boy || !en || !yukseklik) return null;
-    const sayi = (deger: number) => deger.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
-    return `${sayi(boy)} × ${sayi(en)} × ${sayi(yukseklik)} mm`;
+    return finansSandikOlcuAgirlikMetni(satir, this.agirlikEtiketleri());
+  }
+  private agirlikEtiketleri() {
+    return { net: this.t('CRATE_INFO_NET'), brut: this.t('CRATE_INFO_GROSS') };
   }
   /** Sandık dökümü olan kategori satırı (projeden gelen kayıtlar). */
   sandikliSatir(satir: FinansAylikIs): boolean {
@@ -1036,6 +1089,7 @@ export class FinansYonetimiComponent implements OnInit {
     this.ozelProjeEtiketi = '';
     this.ozelIsForm = this.bosOzelIsFormu();
     this.ozelRaporGrubu = 'Diğer';
+    this.ozelSandikAcik.set(false);
     this.ozelIsHatasi.set('');
     this.ozelIsAcik.set(true);
   }
@@ -1061,8 +1115,24 @@ export class FinansYonetimiComponent implements OnInit {
       this.ozelIsHatasi.set(this.t('VOLUME_INVALID'));
       return;
     }
+    // İsteğe bağlı sandık bilgisi: boş alan null gider; hatalıysa bölüm açılıp sunucu kuralının mesajı gösterilir.
+    // Tarayıcının çözemediği yazım ("1e", "-") modele null gelir; boş sayılıp sessizce atılmasın diye hata sayılır.
+    const sandik = finansSandikBilgisiNormal({
+      boy: finansSayiGirisi(form.boy, this.ozelBoyGiris()?.nativeElement),
+      en: finansSayiGirisi(form.en, this.ozelEnGiris()?.nativeElement),
+      yukseklik: finansSayiGirisi(form.yukseklik, this.ozelYukseklikGiris()?.nativeElement),
+      netKg: finansSayiGirisi(form.netKg, this.ozelNetKgGiris()?.nativeElement),
+      grossKg: finansSayiGirisi(form.grossKg, this.ozelGrossKgGiris()?.nativeElement),
+    });
+    const sandikHatasi = finansSandikBilgisiHatasi(sandik);
+    if (sandikHatasi) {
+      this.ozelSandikAcik.set(true);
+      this.ozelIsHatasi.set(this.t(sandikHatasi));
+      return;
+    }
     const request: FinansOzelIsKaydetRequest = {
       ...form,
+      ...sandik,
       ahsapM3: m3Yontemi ? Number(form.ahsapM3) || 0 : null,
       kontraM3: m3Yontemi ? Number(form.kontraM3) || 0 : null,
       isAdi: form.isAdi.trim(),
@@ -1112,6 +1182,29 @@ export class FinansYonetimiComponent implements OnInit {
   isDuzenlenebilir(): boolean { return finansIsDuzenlenebilir(this.permissions); }
   /** Kayıt (fatura) detayı: kayıt sekmelerinden biri; vade uyarısındaki fatura bağlantısı buna bağlıdır. */
   kayitOkunabilir(): boolean { return finansKayitOkunabilir(this.permissions); }
+
+  /**
+   * Özel işin sandık bilgisi / açıklaması: iptal edilmemiş özel iş ve iş düzenleme izni (İş Takibi veya Münferit İşler
+   * W; sunucudaki FinansSekmeleri.IsDuzenleme, iptal/geri al ile aynı). PO açılmış işte de düzeltilir.
+   */
+  sandikBilgisiDuzenlenebilir(satir: FinansAylikIs): boolean {
+    return !!satir.ozelIsId && !satir.iptalEdildi && this.isDuzenlenebilir();
+  }
+  sandikBilgisiAc(satir: FinansAylikIs): void {
+    if (this.sandikBilgisiDuzenlenebilir(satir)) this.sandikBilgisiSatiri.set(satir);
+  }
+  sandikBilgisiKaydedildi(): void {
+    this.sandikBilgisiSatiri.set(null);
+    this.aylikListeyiYukle();
+  }
+  /** Tek Seferlik İş formunda kapalı "Sandık bilgisi" bölümünün özeti (girilmişse). */
+  ozelSandikOzeti(): string | null {
+    const f = this.ozelIsForm;
+    const bilgi = finansSandikBilgisiNormal({
+      boy: f.boy, en: f.en, yukseklik: f.yukseklik, netKg: f.netKg, grossKg: f.grossKg,
+    });
+    return finansSandikOlcuAgirlikMetni(bilgi, this.agirlikEtiketleri());
+  }
 
   siparisFormunuAc(satir: FinansAylikIs): void {
     this.topluSiparisAc(satir.isKaydiIds);
@@ -1939,7 +2032,7 @@ export class FinansYonetimiComponent implements OnInit {
   }
 
   private bosOzelIsFormu(): FinansOzelIsKaydetRequest {
-    return { isTuru: '', musteri: this.finansMusterisi, projeId: null, isAdi: '', aciklama: null, miktar: 1, birim: 'Adet', isTarihi: this.tarihMetni(this.seciliDonem()), hesaplamaYontemi: 3, raporGrubu: 'Diğer', birimFiyat: 0, paraBirimi: 'EUR', kdvOrani: 20 };
+    return { isTuru: '', musteri: this.finansMusterisi, projeId: null, isAdi: '', aciklama: null, miktar: 1, birim: 'Adet', isTarihi: this.tarihMetni(this.seciliDonem()), hesaplamaYontemi: 3, raporGrubu: 'Diğer', birimFiyat: 0, paraBirimi: 'EUR', kdvOrani: 20, boy: null, en: null, yukseklik: null, netKg: null, grossKg: null };
   }
   private bosGiderFormu(): FinansGiderKaydetRequest { return { finansSiparisId: null, tarih: this.tarihMetni(new Date()), finansTarihi: this.tarihMetni(new Date()), miktar: 1, birim: 'Adet', birimFiyat: 0, belgeNo: null, avansMi: false, mahsupEdilenAvansId: null, kategoriId: 0, giderKalemiId: null, altKategori: null, firmaVeyaKisi: null, aciklama: '', tutar: 0, paraBirimi: 'TRY', kdvDahil: false, kdvOrani: 20, projeId: null, isTuru: null }; }
   private bosDuzenliIsFormu(): FinansDuzenliIsKaydetRequest { return { projeId: null, isAdi: '', isTuru: '', musteri: this.finansMusterisi, aciklama: null, tekrarSikligi: 'Aylık', baslangicTarihi: this.tarihMetni(new Date()), bitisTarihi: null, olusturmaGunu: 1, miktar: 1, birim: 'Hizmet', birimFiyat: 0, paraBirimi: 'EUR', kdvOrani: 20, aktif: true }; }

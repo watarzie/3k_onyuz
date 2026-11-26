@@ -84,8 +84,12 @@
         <div class="work-name detail-name">
           <strong>{{ t(kategoriAnahtari(satir.kategori)) }}</strong>
           <small>{{ satir.isAdi }}</small>
-          @if (olcuMetni(satir) || satir.talepEden) {
-            <small>{{ olcuMetni(satir) }}@if (olcuMetni(satir) && satir.talepEden) { · }@if (satir.talepEden) {<span>{{ t('REQUESTER') }}: {{ satir.talepEden }}</span>}</small>
+          @let olcu = olcuMetni(satir);
+          @if (olcu || satir.talepEden) {
+            <small>{{ olcu }}@if (olcu && satir.talepEden) { · }@if (satir.talepEden) {<span>{{ t('REQUESTER') }}: {{ satir.talepEden }}</span>}</small>
+          }
+          @if (satir.aciklama) {
+            <small class="work-note">{{ satir.aciklama }}</small>
           }
           @if (satir.sandikAdedi) {
             <small>{{ satir.sandikAdedi }} sandık@if (satir.ahsapM3) { · {{ t('WOOD_M3') }} {{ satir.ahsapM3 | number: '1.0-3' }} }@if (satir.kontraM3) { · {{ t('PLYWOOD_M3') }} {{ satir.kontraM3 | number: '1.0-3' }} }</small>
@@ -104,8 +108,12 @@
           @if (satir.sandikTipi) {
             <small><strong>{{ satir.sandikTipi }}</strong></small>
           }
-          @if (olcuMetni(satir) || satir.talepEden) {
-            <small>{{ olcuMetni(satir) }}@if (olcuMetni(satir) && satir.talepEden) { · }@if (satir.talepEden) {<span>{{ t('REQUESTER') }}: {{ satir.talepEden }}</span>}</small>
+          @let olcu = olcuMetni(satir);
+          @if (olcu || satir.talepEden) {
+            <small>{{ olcu }}@if (olcu && satir.talepEden) { · }@if (satir.talepEden) {<span>{{ t('REQUESTER') }}: {{ satir.talepEden }}</span>}</small>
+          }
+          @if (satir.aciklama) {
+            <small class="work-note">{{ satir.aciklama }}</small>
           }
           <small>{{ t(kategoriAnahtari(satir.kategori)) }}</small>
         </div>
@@ -212,6 +220,11 @@
         @if (faturaIzni() && faturaGirilebilir(satir)) {
           <button type="button" (click)="satiriFaturalandir(satir)">
             <i class="ri-check-double-line"></i><span>Fatura gir</span>
+          </button>
+        }
+        @if (sandikBilgisiDuzenlenebilir(satir)) {
+          <button type="button" class="sandik-bilgisi-ac" (click)="sandikBilgisiAc(satir)">
+            <i class="ri-ruler-2-line"></i><span>{{ t('CRATE_INFO_EDIT') }}</span>
           </button>
         }
         @if (satir.ozelIsId && !satir.iptalEdildi && isDuzenlenebilir()) {
@@ -1409,6 +1422,42 @@
         ><span>Açıklama</span
         ><textarea class="form-control" rows="3" [(ngModel)]="ozelIsForm.aciklama"></textarea>
       </label>
+      <!-- İsteğe bağlı sandık bilgisi: bilgi amaçlıdır, tutara ve m³ hesabına girmez. -->
+      <div class="wide ozel-sandik">
+        <button
+          type="button"
+          class="ozel-sandik-toggle"
+          [attr.aria-expanded]="ozelSandikAcik()"
+          [attr.aria-controls]="ozelSandikAcik() ? 'ozel-sandik-alanlari' : null"
+          (click)="ozelSandikAcik.set(!ozelSandikAcik())"
+        >
+          <i [class]="ozelSandikAcik() ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'" aria-hidden="true"></i>
+          <i class="ri-ruler-2-line" aria-hidden="true"></i>{{ t('CRATE_INFO') }}
+          <small>({{ t('CRATE_INFO_OPTIONAL') }})</small>
+          @if (!ozelSandikAcik() && ozelSandikOzeti(); as ozetMetni) {
+            <span class="ozel-sandik-ozet">{{ ozetMetni }}</span>
+          }
+        </button>
+        <!-- Kapalıyken de DOM'da kalır: yazılan geçersiz giriş ("1e") bölüm kapatılınca kaybolup boş sayılmasın. -->
+        <div class="ozel-sandik-alanlari" id="ozel-sandik-alanlari" [hidden]="!ozelSandikAcik()">
+          <label class="field"
+            ><span>{{ t('CRATE_INFO_LENGTH') }} (mm)</span
+            ><input #ozelBoyGiris class="form-control ozel-boy" type="number" inputmode="decimal" min="0" step="any" [(ngModel)]="ozelIsForm.boy" /></label
+          ><label class="field"
+            ><span>{{ t('CRATE_INFO_WIDTH') }} (mm)</span
+            ><input #ozelEnGiris class="form-control ozel-en" type="number" inputmode="decimal" min="0" step="any" [(ngModel)]="ozelIsForm.en" /></label
+          ><label class="field"
+            ><span>{{ t('CRATE_INFO_HEIGHT') }} (mm)</span
+            ><input #ozelYukseklikGiris class="form-control ozel-yukseklik" type="number" inputmode="decimal" min="0" step="any" [(ngModel)]="ozelIsForm.yukseklik" /></label
+          ><label class="field"
+            ><span>{{ t('CRATE_INFO_NET_KG') }}</span
+            ><input #ozelNetKgGiris class="form-control ozel-net-kg" type="number" inputmode="decimal" min="0" step="any" [(ngModel)]="ozelIsForm.netKg" /></label
+          ><label class="field"
+            ><span>{{ t('CRATE_INFO_GROSS_KG') }}</span
+            ><input #ozelGrossKgGiris class="form-control ozel-gross-kg" type="number" inputmode="decimal" min="0" step="any" [(ngModel)]="ozelIsForm.grossKg" /></label>
+          <small class="ozel-sandik-not">{{ t('CRATE_INFO_HINT') }}</small>
+        </div>
+      </div>
       @if (ozelIsHatasi()) {
         <div class="form-error wide">{{ ozelIsHatasi() }}</div>
       }
@@ -1425,6 +1474,18 @@
       </button>
     </footer>
   </section>
+}
+
+@if (sandikBilgisiPenceresi(); as pencere) {
+  <app-finans-sandik-bilgisi-penceresi
+    [isId]="pencere.isId"
+    [isAdi]="pencere.isAdi"
+    [altBaslik]="pencere.altBaslik"
+    [bilgi]="pencere.bilgi"
+    (kaydedildi)="sandikBilgisiKaydedildi()"
+    (kapandi)="sandikBilgisiSatiri.set(null)"
+    (kayitDegisti)="aylikListeyiYukle()"
+  />
 }
 
 
