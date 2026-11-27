@@ -1,0 +1,116 @@
+<div class="tl-arac-cubugu">
+  <div class="tl-arama-kutu">
+    <label class="tl-arama">
+      <i class="ri-search-line" aria-hidden="true"></i>
+      <!-- Arama yalnız ad soyadda: yazılan rakamlar kutudan silinir, istek parametresine girmez. -->
+      <input #arama type="search" autocomplete="off" [attr.maxlength]="SINIR.arama" [placeholder]="'ARAC_SOFOR.SOFOR_ARA' | translate"
+             [attr.aria-label]="'ARAC_SOFOR.SOFOR_ARA' | translate" [attr.aria-describedby]="rakamYazildi() ? 'sofor-arama-ipucu' : null"
+             [value]="liste.arama()" (input)="aramaYazildi(arama)" />
+    </label>
+    @if (rakamYazildi()) {
+      <small id="sofor-arama-ipucu" class="tl-arama-ipucu" role="status" data-arama-ipucu>
+        <i class="ri-information-line" aria-hidden="true"></i>{{ 'ARAC_SOFOR.SOFOR_ARAMA_RAKAM' | translate }}
+      </small>
+    }
+  </div>
+  <label class="tl-pasif form-check form-switch">
+    <input #pasif type="checkbox" role="switch" class="form-check-input" data-pasifleri-goster [checked]="liste.pasifleriGoster()"
+           (change)="liste.pasifleriGosterDegisti(pasif.checked)" />
+    <span>{{ 'ARAC_SOFOR.PASIFLERI_GOSTER' | translate }}</span>
+  </label>
+  <span class="tl-bosluk"></span>
+  @if (yazabilir()) {
+    <button type="button" class="tz-btn tz-btn--primary tl-yeni" data-yeni (click)="yeni()">
+      <i class="ri-user-add-line" aria-hidden="true"></i>{{ 'ARAC_SOFOR.YENI_SOFOR' | translate }}
+    </button>
+  }
+</div>
+
+@if (liste.hata() !== null) {
+  <div class="tl-durum tl-durum--hata" role="alert">
+    <i class="ri-error-warning-line" aria-hidden="true"></i>
+    <span data-liste-hatasi>{{ liste.hata() || ('ARAC_SOFOR.SOFOR_LISTE_HATASI' | translate) }}</span>
+    <button type="button" class="tz-btn tz-btn--sm" (click)="liste.yukle()">
+      <i class="ri-refresh-line" aria-hidden="true"></i>{{ 'ARAC_SOFOR.TEKRAR_DENE' | translate }}
+    </button>
+  </div>
+} @else if (liste.sonuc(); as sonuc) {
+  @if (sonuc.items.length) {
+    <div class="tl-tablo-sarmal" [attr.aria-busy]="liste.yukleniyor()">
+      <table class="tl-tablo">
+        <thead>
+          <tr>
+            <th>{{ 'ARAC_SOFOR.KOLON_AD_SOYAD' | translate }}</th>
+            <th>{{ 'ARAC_SOFOR.KOLON_TC' | translate }}</th>
+            <th>{{ 'ARAC_SOFOR.KOLON_ACIKLAMA' | translate }}</th>
+            <th>{{ 'ARAC_SOFOR.KOLON_DURUM' | translate }}</th>
+            @if (yazabilir()) { <th class="tl-islem">{{ 'ARAC_SOFOR.KOLON_ISLEM' | translate }}</th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (sofor of satirlar(); track sofor.id) {
+            <tr [class.tl-satir--pasif]="!sofor.aktif">
+              <td class="tl-ana">{{ sofor.adSoyad }}</td>
+              <!-- Yalnız sunucunun maskelediği değer gösterilir; tam numara istemciye hiç gelmez. "Kimlik yok"
+                   kimliğin kayıtlı olmadığını söyleyen `kimlikVar` alanından gelir, maskeli değerin boşluğundan değil. -->
+              <td class="tl-tc" data-tc>
+                @if (!sofor.kimlikVar) {
+                  <span class="tl-hap" data-ton="warning">{{ 'ARAC_SOFOR.KIMLIK_YOK' | translate }}</span>
+                } @else if (sofor.tcKimlikNoMaskeli) {
+                  {{ sofor.tcKimlikNoMaskeli }}
+                } @else {
+                  <span class="tl-yok">—</span>
+                }
+              </td>
+              <td class="tl-aciklama">@if (sofor.aciklama) { {{ sofor.aciklama }} } @else { <span class="tl-yok">—</span> }</td>
+              <td>
+                <span class="tl-hap" [attr.data-ton]="sofor.aktif ? 'success' : null">
+                  {{ (sofor.aktif ? 'ARAC_SOFOR.AKTIF' : 'ARAC_SOFOR.PASIF') | translate }}
+                </span>
+              </td>
+              @if (yazabilir()) {
+                <td class="tl-islem">
+                  <app-islemler-menusu [etiket]="'ARAC_SOFOR.ISLEMLER' | translate" [disabled]="kimlikSilinen() !== null"
+                                       [ikon]="kimlikSilinen() === sofor.id ? 'ri-loader-4-line tz-spin' : 'ri-more-2-fill'">
+                    <button type="button" data-duzenle (click)="duzenle(sofor)">
+                      <i class="ri-edit-line" aria-hidden="true"></i>{{ 'ARAC_SOFOR.DUZENLE' | translate }}
+                    </button>
+                    @if (sofor.kimlikSilinebilir) {
+                      <button type="button" class="danger" data-kimlik-sil (click)="kimlikSil(sofor)">
+                        <i class="ri-shield-cross-line" aria-hidden="true"></i>{{ 'ARAC_SOFOR.KIMLIGI_SIL' | translate }}
+                      </button>
+                    }
+                  </app-islemler-menusu>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-server-pager [pageNumber]="sonuc.pageNumber" [pageSize]="sonuc.pageSize" [totalCount]="sonuc.totalCount"
+      [totalPages]="sonuc.totalPages" [hasPreviousPage]="sonuc.hasPreviousPage" [hasNextPage]="sonuc.hasNextPage"
+      [pageSizeOptions]="SAYFA_BOYUTLARI" (pageChange)="liste.sayfaDegisti($event)" (pageSizeChange)="liste.boyutDegisti($event)" />
+  } @else {
+    <div class="tl-bos">
+      <span class="tl-bos__ikon" aria-hidden="true"><i class="ri-steering-2-line"></i></span>
+      <h4>{{ 'ARAC_SOFOR.SOFOR_BOS_BASLIK' | translate }}</h4>
+      <p>
+        @switch (liste.bosNedeni()) {
+          @case ('arama') { {{ 'ARAC_SOFOR.BOS_ARAMA' | translate }} }
+          @case ('pasif-gizli') { {{ 'ARAC_SOFOR.BOS_PASIF_GIZLI' | translate }} }
+          @default { {{ 'ARAC_SOFOR.BOS_KAYIT_YOK' | translate }} }
+        }
+      </p>
+    </div>
+  }
+} @else {
+  <div class="tl-durum" role="status">
+    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>{{ 'ARAC_SOFOR.YUKLENIYOR' | translate }}
+  </div>
+}
+
+@if (duzenleme(); as pencere) {
+  <app-sofor-duzenle [kayit]="pencere.kayit" [listedekiSurum]="acikKaydinSurumu()" (kaydedildi)="kaydedildi()"
+                     (cakisma)="liste.yukle()" (kapandi)="duzenleme.set(null)" />
+}

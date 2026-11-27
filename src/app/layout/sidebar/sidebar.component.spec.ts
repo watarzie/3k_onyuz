@@ -167,6 +167,25 @@ describe('SidebarComponent grupları', () => {
     expect(etiketler(2)).toEqual([YETKI.KULLANICILAR, YETKI.ONAY.MERKEZI]);
   });
 
+  it('Grid Nakliye rotasız grup olarak Lojistik başlığında çizilir; alt öğesi Araç ve Şoför Tanımları sayfasına gider', () => {
+    const { el } = kur([
+      dugum(1, YETKI.DASHBOARD),
+      dugum(2, YETKI.KULLANICILAR),
+      dugum(3, YETKI.YUKLEME_PLANLAMA.MODUL),
+      dugum(4, YETKI.GRID_NAKLIYE.MODUL, [dugum(5, YETKI.GRID_NAKLIYE.ARAC_SOFOR_TANIMLARI, [], '/arac-sofor')], null),
+    ]);
+    const basliklar = Array.from(el.querySelectorAll('.km-bolum__baslik')).map(baslik => baslik.textContent?.trim());
+    expect(basliklar).toEqual(['SIDEBAR.GRUP_OPERASYON', 'SIDEBAR.GRUP_LOJISTIK', 'SIDEBAR.GRUP_YONETIM']);
+    const lojistik = el.querySelectorAll('.km-bolum')[1];
+    expect(Array.from(lojistik.querySelectorAll('.km-etiket')).map(etiket => etiket.textContent?.trim()))
+      .toEqual([YETKI.YUKLEME_PLANLAMA.MODUL, YETKI.GRID_NAKLIYE.MODUL]);
+    const grup = lojistik.querySelector<HTMLButtonElement>('button.km-link--grup');
+    expect(grup?.textContent).withContext('rotasız grup başlığı düğmedir').toContain(YETKI.GRID_NAKLIYE.MODUL);
+    const altBaglanti = lojistik.querySelector<HTMLAnchorElement>('a.km-alt-link');
+    expect([altBaglanti?.getAttribute('href'), altBaglanti?.textContent?.trim()])
+      .toEqual(['/arac-sofor', YETKI.GRID_NAKLIYE.ARAC_SOFOR_TANIMLARI]);
+  });
+
   it('aktif rotanın grubu açık başlar; kullanıcı kapatırsa aynı grupta gezinirken kapalı kalır', async () => {
     const { fixture, el } = kur(
       [dugum(9, YETKI.DASHBOARD), projelerGrubu()],

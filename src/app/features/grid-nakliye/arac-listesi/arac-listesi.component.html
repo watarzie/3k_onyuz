@@ -1,0 +1,100 @@
+<div class="tl-arac-cubugu">
+  <div class="tl-arama-kutu">
+    <label class="tl-arama">
+      <i class="ri-search-line" aria-hidden="true"></i>
+      <input #arama type="search" [attr.maxlength]="SINIR.arama" [placeholder]="'ARAC_SOFOR.ARAC_ARA' | translate"
+             [attr.aria-label]="'ARAC_SOFOR.ARAC_ARA' | translate" [value]="liste.arama()"
+             (input)="liste.aramaDegisti(arama.value)" />
+    </label>
+  </div>
+  <label class="tl-pasif form-check form-switch">
+    <input #pasif type="checkbox" role="switch" class="form-check-input" data-pasifleri-goster [checked]="liste.pasifleriGoster()"
+           (change)="liste.pasifleriGosterDegisti(pasif.checked)" />
+    <span>{{ 'ARAC_SOFOR.PASIFLERI_GOSTER' | translate }}</span>
+  </label>
+  <span class="tl-bosluk"></span>
+  @if (yazabilir()) {
+    <button type="button" class="tz-btn tz-btn--primary tl-yeni" data-yeni (click)="yeni()">
+      <i class="ri-add-line" aria-hidden="true"></i>{{ 'ARAC_SOFOR.YENI_ARAC' | translate }}
+    </button>
+  }
+</div>
+
+@if (liste.hata() !== null) {
+  <div class="tl-durum tl-durum--hata" role="alert">
+    <i class="ri-error-warning-line" aria-hidden="true"></i>
+    <span data-liste-hatasi>{{ liste.hata() || ('ARAC_SOFOR.ARAC_LISTE_HATASI' | translate) }}</span>
+    <button type="button" class="tz-btn tz-btn--sm" (click)="liste.yukle()">
+      <i class="ri-refresh-line" aria-hidden="true"></i>{{ 'ARAC_SOFOR.TEKRAR_DENE' | translate }}
+    </button>
+  </div>
+} @else if (liste.sonuc(); as sonuc) {
+  @if (sonuc.items.length) {
+    <div class="tl-tablo-sarmal" [attr.aria-busy]="liste.yukleniyor()">
+      <table class="tl-tablo">
+        <thead>
+          <tr>
+            <th>{{ 'ARAC_SOFOR.KOLON_PLAKA' | translate }}</th>
+            <th>{{ 'ARAC_SOFOR.KOLON_TIP' | translate }}</th>
+            <th>{{ 'ARAC_SOFOR.KOLON_MARKA_MODEL' | translate }}</th>
+            <th class="tl-sayi">{{ 'ARAC_SOFOR.KOLON_AZAMI_YUK' | translate }}</th>
+            <th>{{ 'ARAC_SOFOR.KOLON_ACIKLAMA' | translate }}</th>
+            <th>{{ 'ARAC_SOFOR.KOLON_DURUM' | translate }}</th>
+            @if (yazabilir()) { <th class="tl-islem">{{ 'ARAC_SOFOR.KOLON_ISLEM' | translate }}</th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (arac of satirlar(); track arac.id) {
+            <tr [class.tl-satir--pasif]="!arac.aktif">
+              <td class="tl-ana">{{ arac.plakaGosterim }}</td>
+              <td>{{ arac.tipAnahtari | translate }}</td>
+              <td>@if (arac.markaModel) { {{ arac.markaModel }} } @else { <span class="tl-yok">—</span> }</td>
+              <td class="tl-sayi">
+                @if (arac.azamiYukMetni !== null) { {{ arac.azamiYukMetni }} } @else { <span class="tl-yok">—</span> }
+              </td>
+              <td class="tl-aciklama">@if (arac.aciklama) { {{ arac.aciklama }} } @else { <span class="tl-yok">—</span> }</td>
+              <td>
+                <span class="tl-hap" [attr.data-ton]="arac.aktif ? 'success' : null">
+                  {{ (arac.aktif ? 'ARAC_SOFOR.AKTIF' : 'ARAC_SOFOR.PASIF') | translate }}
+                </span>
+              </td>
+              @if (yazabilir()) {
+                <td class="tl-islem">
+                  <app-islemler-menusu [etiket]="'ARAC_SOFOR.ISLEMLER' | translate">
+                    <button type="button" data-duzenle (click)="duzenle(arac)">
+                      <i class="ri-edit-line" aria-hidden="true"></i>{{ 'ARAC_SOFOR.DUZENLE' | translate }}
+                    </button>
+                  </app-islemler-menusu>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-server-pager [pageNumber]="sonuc.pageNumber" [pageSize]="sonuc.pageSize" [totalCount]="sonuc.totalCount"
+      [totalPages]="sonuc.totalPages" [hasPreviousPage]="sonuc.hasPreviousPage" [hasNextPage]="sonuc.hasNextPage"
+      [pageSizeOptions]="SAYFA_BOYUTLARI" (pageChange)="liste.sayfaDegisti($event)" (pageSizeChange)="liste.boyutDegisti($event)" />
+  } @else {
+    <div class="tl-bos">
+      <span class="tl-bos__ikon" aria-hidden="true"><i class="ri-truck-line"></i></span>
+      <h4>{{ 'ARAC_SOFOR.ARAC_BOS_BASLIK' | translate }}</h4>
+      <p>
+        @switch (liste.bosNedeni()) {
+          @case ('arama') { {{ 'ARAC_SOFOR.BOS_ARAMA' | translate }} }
+          @case ('pasif-gizli') { {{ 'ARAC_SOFOR.BOS_PASIF_GIZLI' | translate }} }
+          @default { {{ 'ARAC_SOFOR.BOS_KAYIT_YOK' | translate }} }
+        }
+      </p>
+    </div>
+  }
+} @else {
+  <div class="tl-durum" role="status">
+    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>{{ 'ARAC_SOFOR.YUKLENIYOR' | translate }}
+  </div>
+}
+
+@if (duzenleme(); as pencere) {
+  <app-arac-duzenle [kayit]="pencere.kayit" [listedekiSurum]="acikKaydinSurumu()" (kaydedildi)="kaydedildi()"
+                    (cakisma)="liste.yukle()" (kapandi)="duzenleme.set(null)" />
+}

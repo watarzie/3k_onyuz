@@ -196,6 +196,17 @@ export const routes: Routes = [
         data: { menuKod: YETKI.YUKLEME_PLANLAMA.EKIPMAN_KITAPLIGI },
       },
       {
+        // Grid Nakliye → Araç ve Şoför Tanımları (kenar menüde rotasız "Grid Nakliye" grubunun alt öğesi): R listeleri
+        // görür, W ekler/düzenler.
+        path: 'arac-sofor',
+        canActivate: [menuGuard],
+        loadComponent: () =>
+          import('./features/grid-nakliye/arac-sofor-tanimlari/arac-sofor-tanimlari.component').then(
+            m => m.AracSoforTanimlariComponent,
+          ),
+        data: { menuKod: YETKI.GRID_NAKLIYE.ARAC_SOFOR_TANIMLARI },
+      },
+      {
         // Sandık açılış/kapanış istatistiği: kenar menüde yok; Projeler ve 3K sandık listesindeki "Diğer" menüsünden açılır.
         path: 'sandik-acilis-istatistigi',
         canActivate: [menuGuard],

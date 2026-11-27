@@ -379,4 +379,24 @@ export const API = {
     ICE_AKTAR_ONIZLE: `${BASE}/ekipman-kitapligi/ice-aktar/onizle`,
     ICE_AKTAR: `${BASE}/ekipman-kitapligi/ice-aktar`,
   },
+  /** Araç tanımları (arac-sofor-tanimlari: R liste, W ekleme ve güncelleme). */
+  ARAC: {
+    /** GET: sayfalı liste (arama, pasifleriGoster, sayfa, boyut). */
+    LISTE: `${BASE}/araclar`,
+    /** POST: yeni araç; aynı plaka varsa 409. */
+    EKLE: `${BASE}/araclar`,
+    /** PUT: güncelleme (aktif ve version ile); kayıt arada değiştiyse 409. */
+    GUNCELLE: (id: number) => `${BASE}/araclar/${id}`,
+  },
+  /** Şoför tanımları (arac-sofor-tanimlari: R liste, W ekleme, güncelleme ve kimlik silme). */
+  SOFOR: {
+    /** GET: sayfalı liste (arama yalnız ad soyadda). */
+    LISTE: `${BASE}/soforler`,
+    /** POST: yeni şoför; aynı TC kimlik no varsa 409. */
+    EKLE: `${BASE}/soforler`,
+    /** PUT: güncelleme; gövdede tcKimlikNo yoksa kayıtlı kimlik değişmez. */
+    GUNCELLE: (id: number) => `${BASE}/soforler/${id}`,
+    /** POST: pasif şoförün TC kimlik numarasını kalıcı siler; aktif şoförde 409. */
+    KIMLIK_SIL: (id: number) => `${BASE}/soforler/${id}/kimlik-sil`,
+  },
 } as const;

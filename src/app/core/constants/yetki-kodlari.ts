@@ -90,6 +90,12 @@ export const YETKI = {
     /** Araç yükleme (saha): R oturumu ve ilerlemeyi görür; W oturum başlatır/kapatır, yükü işaretler, işareti geri alır. */
     ARAC_YUKLEME: 'arac-yukleme',
   },
+  /** Grid nakliye (sunucudaki Grid Nakliye kodları). Modül kenar menüde rotasız grup düğümüdür. */
+  GRID_NAKLIYE: {
+    MODUL: 'grid-nakliye',
+    /** Araç ve şoför tanımları: R ekranı ve listeleri görür; W ekler, düzenler, pasife alır/aktif eder, şoför kimliğini siler. */
+    ARAC_SOFOR_TANIMLARI: 'arac-sofor-tanimlari',
+  },
 } as const;
 
 /** Sistem yöneticisi rolü kimliğiyle tanınır (backend SistemRolleri.AdminId). */

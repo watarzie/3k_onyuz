@@ -26,3 +26,4 @@ export * from './genel-arama.model';
 export * from './sandik-durum.model';
 export * from './yukleme-planlama.model';
 export * from './arac-yukleme.model';
+export * from './arac-sofor.model';

@@ -36,11 +36,13 @@ const YONETIM_KODLARI: ReadonlySet<string> = new Set<string>([
 ]);
 
 /**
- * Lojistik başlığındaki kök menü kodları (yükleme simülasyonu, ekipman kitaplığı, araç yükleme). Sunucu sırasında
- * nerede olurlarsa olsunlar bu başlığa alınır; başlık Operasyon ile Yönetim arasında çizilir.
+ * Lojistik başlığındaki kök menü kodları (yükleme simülasyonu, ekipman kitaplığı, araç yükleme; Grid Nakliye grubu:
+ * araç ve şoför tanımları). Sunucu sırasında nerede olurlarsa olsunlar bu başlığa alınır; başlık Operasyon ile Yönetim
+ * arasında çizilir.
  */
 const LOJISTIK_KODLARI: ReadonlySet<string> = new Set<string>([
   YETKI.YUKLEME_PLANLAMA.MODUL,
+  YETKI.GRID_NAKLIYE.MODUL,
 ]);
 
 /** SCSS'teki masaüstü kırılımıyla aynı: masaüstünde "toggled" menüyü kapatmaz, daraltır. */

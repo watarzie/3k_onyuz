@@ -1,0 +1,70 @@
+// Araç ve Şoför Tanımları: sekmeli tek kart. Liste ve pencere stilleri ../ortak altındadır.
+:host {
+  display: block;
+}
+
+.ast-kart {
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.ast-kart__baslik {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--borderColor);
+}
+
+.ast-kart__metin {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+
+  h3 {
+    margin: 0;
+    color: var(--blackColor);
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 3px 0 0;
+    color: var(--bodyColor);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+}
+
+.ast-kart__ikon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--primaryColor) 9%, var(--whiteColor));
+  color: var(--primaryColor);
+  font-size: 20px;
+}
+
+.ast-sekmeler {
+  flex-wrap: nowrap;
+
+  button { white-space: nowrap; }
+}
+
+@media (max-width: 767.98px) {
+  .ast-kart__baslik { padding-inline: 16px; }
+  .ast-sekmeler {
+    width: 100%;
+
+    button {
+      flex: 1 1 0;
+      justify-content: center;
+    }
+  }
+}
