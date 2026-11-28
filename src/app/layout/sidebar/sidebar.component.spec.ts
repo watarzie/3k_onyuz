@@ -191,12 +191,14 @@ describe('SidebarComponent grupları', () => {
       dugum(1, YETKI.DASHBOARD),
       dugum(4, YETKI.GRID_NAKLIYE.MODUL, [
         dugum(5, YETKI.GRID_NAKLIYE.ARAC_SOFOR_TANIMLARI, [], '/arac-sofor'),
-        dugum(6, YETKI.GRID_NAKLIYE.GRID_SEFERLERI, [], '/grid-seferleri'),
+        // Sefer İrsaliyesi (5272) rotasız işlem iznidir: menüde ayrı öğe çizilmez, Grid Seferleri bağlantı kalır.
+        dugum(6, YETKI.GRID_NAKLIYE.GRID_SEFERLERI, [dugum(7, YETKI.GRID_NAKLIYE.GRID_SEFER_IRSALIYE, [], null)], '/grid-seferleri'),
       ], null),
     ], [{ path: '**', component: BosSayfaComponent }]);
     const lojistik = el.querySelectorAll('.km-bolum')[1];
     expect(Array.from(lojistik.querySelectorAll<HTMLAnchorElement>('a.km-alt-link')).map(a => a.getAttribute('href')))
       .toEqual(['/arac-sofor', '/grid-seferleri']);
+    expect(lojistik.textContent).not.toContain(YETKI.GRID_NAKLIYE.GRID_SEFER_IRSALIYE);
 
     await TestBed.inject(Router).navigateByUrl('/grid-seferleri/45');
     fixture.detectChanges();

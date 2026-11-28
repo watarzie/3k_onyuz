@@ -1,17 +1,22 @@
-import { HttpParams } from '@angular/common/http';
+import { HttpParams, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API } from '../constants/api-endpoints';
 import {
   ApiResult,
+  GridSeferBaglanabilirSuzgeci,
   GridSeferDetayi,
   GridSeferGuncelleIstegi,
+  GridSeferKayitBaglaIstegi,
   GridSeferListeSuzgeci,
   GridSeferOlusturIstegi,
   GridSeferOzeti,
+  GridSeferRaporBicimi,
+  GridSeferRaporSuzgeci,
   GridSeferSecenegi,
   GridSeferSecenekleri,
   GridSeferYolaCiktiIstegi,
+  GridSevkKaydi,
   PaginatedList,
 } from '../../shared/models/index';
 import { SessionManager } from '../managers/session.manager';
@@ -28,7 +33,23 @@ export const SON_GRID_SEFERI_ANAHTARI = '3k_grid_son_sefer';
  * yalnız doluysa eklenir.
  */
 export function gridSeferListeParametreleri(suzgec: GridSeferListeSuzgeci): HttpParams {
-  let params = new HttpParams().set('sayfa', suzgec.sayfa ?? 1).set('boyut', suzgec.boyut ?? 25);
+  const params = new HttpParams().set('sayfa', suzgec.sayfa ?? 1).set('boyut', suzgec.boyut ?? 25);
+  return suzgecParametreleri(params, suzgec);
+}
+
+/** GET api/grid-seferleri/rapor/{format} sorgusu: listenin süzgeçleri (yalnız doluysa), sayfa ve boyut yok. */
+export function gridSeferRaporParametreleri(suzgec: GridSeferRaporSuzgeci): HttpParams {
+  return suzgecParametreleri(new HttpParams(), suzgec);
+}
+
+/** GET api/grid-seferleri/{id}/baglanabilir-kayitlar sorgusu: sayfa ve boyut her istekte, arama yalnız doluysa. */
+export function gridSeferBaglanabilirParametreleri(suzgec: GridSeferBaglanabilirSuzgeci): HttpParams {
+  const params = new HttpParams().set('sayfa', suzgec.sayfa ?? 1).set('boyut', suzgec.boyut ?? 25);
+  const arama = suzgec.arama?.trim();
+  return arama ? params.set('arama', arama) : params;
+}
+
+function suzgecParametreleri(params: HttpParams, suzgec: GridSeferRaporSuzgeci): HttpParams {
   if (suzgec.durum) params = params.set('durum', suzgec.durum);
   if (suzgec.baslangic) params = params.set('baslangic', suzgec.baslangic);
   if (suzgec.bitis) params = params.set('bitis', suzgec.bitis);
@@ -38,9 +59,11 @@ export function gridSeferListeParametreleri(suzgec: GridSeferListeSuzgeci): Http
 }
 
 /**
- * Grid seferlerinin API istemcisi. Liste ve detay grid-seferleri R, sefer komutları ve seçenekler W ister; açık sefer
- * listesi (sevk penceresi) Grid modüllerinden birinin W'si ya da grid-seferleri R ile okunur. Sefer komutları onaya bağlı
- * değildir (202 yok); sürüm uyuşmazlığı ve durum kuralları 409 döner.
+ * Grid seferlerinin API istemcisi. Liste, detay, sefer raporu ve dönem raporu grid-seferleri R; sefer komutları, kayıt
+ * bağlama ve seçenekler W; irsaliye PDF'i grid-sefer-irsaliye R ister. Açık sefer listesi (sevk penceresi) Grid
+ * modüllerinden birinin W'si ya da grid-seferleri R ile okunur. Sefer komutları onaya bağlı değildir (202 yok); sürüm
+ * uyuşmazlığı ve durum kuralları 409 döner. Dosya uçları `HttpResponse<Blob>` döndürür: dosya adı `Content-Disposition`
+ * başlığındadır, hata gövdesi Blob içindedir (`downloadErrorMessage`).
  */
 @Injectable({ providedIn: 'root' })
 export class GridSeferService extends BaseApiService {
@@ -50,7 +73,7 @@ export class GridSeferService extends BaseApiService {
     return this.get<PaginatedList<GridSeferOzeti>>(API.GRID_SEFER.LISTE, { params: gridSeferListeParametreleri(suzgec) });
   }
 
-  /** Sevke açık (Yukleniyor) seferler; en yeni önce, en çok 100. */
+  /** Sevkte seçilebilen seferler: Yukleniyor (en yeni önce), ardından çıkışı son 30 gün içindeki Yolda seferler. */
   acikSeferler(): Observable<ApiResult<GridSeferSecenegi[]>> {
     return this.get<GridSeferSecenegi[]>(API.GRID_SEFER.ACIK);
   }
@@ -79,6 +102,33 @@ export class GridSeferService extends BaseApiService {
 
   iptal(id: number, gerekce: string, version: number): Observable<ApiResult<GridSeferDetayi>> {
     return this.post<GridSeferDetayi>(API.GRID_SEFER.IPTAL(id), { gerekce, version });
+  }
+
+  /** Sefere bağlanabilecek sefersiz, geri alınmamış kayıtlar (en yeni sevk önce; sunucu sayfalı). */
+  baglanabilirKayitlar(id: number, suzgec: GridSeferBaglanabilirSuzgeci): Observable<ApiResult<PaginatedList<GridSevkKaydi>>> {
+    return this.get<PaginatedList<GridSevkKaydi>>(API.GRID_SEFER.BAGLANABILIR_KAYITLAR(id), {
+      params: gridSeferBaglanabilirParametreleri(suzgec),
+    });
+  }
+
+  /** Seçilen sefersiz kayıtları sefere bağlar; miktar, durum ve teslim değişmez. Sürüm ya da kayıt uymazsa 409. */
+  kayitBagla(id: number, istek: GridSeferKayitBaglaIstegi): Observable<ApiResult<GridSeferDetayi>> {
+    return this.post<GridSeferDetayi>(API.GRID_SEFER.KAYIT_BAGLA(id), istek);
+  }
+
+  /** İrsaliye PDF'i (yalnız Yolda seferde; tam TC içerir, grid-sefer-irsaliye R). */
+  irsaliye(id: number): Observable<HttpResponse<Blob>> {
+    return this.downloadFileResponse(API.GRID_SEFER.IRSALIYE(id));
+  }
+
+  /** Tek sefer raporu PDF'i (TC'siz; her durumda). */
+  seferRaporu(id: number): Observable<HttpResponse<Blob>> {
+    return this.downloadFileResponse(API.GRID_SEFER.RAPOR(id));
+  }
+
+  /** Dönem raporu (PDF ya da Excel), listenin süzgeçleriyle. */
+  donemRaporu(bicim: GridSeferRaporBicimi, suzgec: GridSeferRaporSuzgeci): Observable<HttpResponse<Blob>> {
+    return this.downloadFileResponse(API.GRID_SEFER.DONEM_RAPORU(bicim), { params: gridSeferRaporParametreleri(suzgec) });
   }
 
   /**

@@ -79,6 +79,45 @@ describe('GridSeferService sözleşmesi', () => {
     iptal.flush({});
   });
 
+  it('bağlanabilir kayıtlar sayfa/boyutu her zaman, aramayı yalnız doluysa gönderir; bağlama gövdesi kimlikler ve sürümdür', () => {
+    service.baglanabilirKayitlar(45, { arama: '  BRK-1 ', sayfa: 2, boyut: 50 }).subscribe();
+    const dolu = http.expectOne((r) => r.url === API.GRID_SEFER.BAGLANABILIR_KAYITLAR(45));
+    expect([dolu.request.method, dolu.request.url.endsWith('/grid-seferleri/45/baglanabilir-kayitlar')]).toEqual(['GET', true]);
+    expect(['sayfa', 'boyut', 'arama'].map((p) => dolu.request.params.get(p))).toEqual(['2', '50', 'BRK-1']);
+    dolu.flush({ items: [] });
+    service.baglanabilirKayitlar(45, { arama: '  ' }).subscribe();
+    const bos = http.expectOne((r) => r.url === API.GRID_SEFER.BAGLANABILIR_KAYITLAR(45));
+    expect(bos.request.params.keys().sort()).toEqual(['boyut', 'sayfa']);
+    bos.flush({ items: [] });
+
+    service.kayitBagla(45, { kayitIdler: [1, 3, 12], version: 11 }).subscribe();
+    const bagla = http.expectOne(API.GRID_SEFER.KAYIT_BAGLA(45));
+    expect([bagla.request.method, bagla.request.url.endsWith('/grid-seferleri/45/kayit-bagla'), bagla.request.body])
+      .toEqual(['POST', true, { kayitIdler: [1, 3, 12], version: 11 }]);
+    bagla.flush({});
+  });
+
+  it('irsaliye, sefer raporu ve dönem raporu Blob olarak, dönem raporu yalnız dolu süzgeçlerle (sayfasız) istenir', () => {
+    service.irsaliye(45).subscribe();
+    const irsaliye = http.expectOne(API.GRID_SEFER.IRSALIYE(45));
+    expect([irsaliye.request.method, irsaliye.request.responseType, irsaliye.request.url.endsWith('/grid-seferleri/45/irsaliye')])
+      .toEqual(['GET', 'blob', true]);
+    irsaliye.flush(new Blob(['%PDF']));
+
+    service.seferRaporu(45).subscribe();
+    const rapor = http.expectOne(API.GRID_SEFER.RAPOR(45));
+    expect([rapor.request.responseType, rapor.request.url.endsWith('/grid-seferleri/45/rapor')]).toEqual(['blob', true]);
+    rapor.flush(new Blob(['%PDF']));
+
+    service.donemRaporu('excel', { durum: GridSeferDurum.Yolda, baslangic: '2026-11-01', bitis: null, arama: ' 34 ABC ' }).subscribe();
+    const donem = http.expectOne((r) => r.url === API.GRID_SEFER.DONEM_RAPORU('excel'));
+    expect([donem.request.responseType, donem.request.url.endsWith('/grid-seferleri/rapor/excel')]).toEqual(['blob', true]);
+    expect(donem.request.params.keys().sort()).toEqual(['arama', 'baslangic', 'durum']);
+    expect(['durum', 'baslangic', 'arama'].map((p) => donem.request.params.get(p))).toEqual(['2', '2026-11-01', '34 ABC']);
+    donem.flush(new Blob(['x']));
+    expect(API.GRID_SEFER.DONEM_RAPORU('pdf').endsWith('/grid-seferleri/rapor/pdf')).toBeTrue();
+  });
+
   it('409 isSuccess false olarak döner; sunucu mesajı ve durum kodu korunur', () => {
     let sonuc: { isSuccess: boolean; statusCode?: number; error?: string } | undefined;
     service.yolaCikti(45, { version: 12, kalemSayisi: 4, toplamMiktar: 14 }).subscribe((r) => (sonuc = r));

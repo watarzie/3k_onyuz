@@ -27,6 +27,23 @@
         <p>{{ 'GRID_SEFER.LISTE_ACIKLAMA' | translate }}</p>
       </div>
     </div>
+    @if (raporIndirilebilir()) {
+      <!-- Dönem raporu okuma iznidir (R); ekrandaki süzgeçlerle iner. -->
+      <div class="gs-rapor" role="group" [attr.aria-label]="'GRID_SEFER.DONEM_RAPORU' | translate"
+           [title]="(tarihHatali() ? 'GRID_SEFER.DONEM_RAPORU_TARIH' : 'GRID_SEFER.DONEM_RAPORU_IPUCU') | translate">
+        <span class="gs-rapor__etiket"><i class="ri-file-chart-line" aria-hidden="true"></i>{{ 'GRID_SEFER.DONEM_RAPORU' | translate }}</span>
+        <button type="button" class="tz-btn tz-btn--sm" data-donem-raporu="pdf"
+                [disabled]="tarihHatali() || !sonYuklenenSuzgec() || raporIndiriliyor() !== null" (click)="donemRaporuIndir('pdf')">
+          <i [class]="raporIndiriliyor() === 'pdf' ? 'ri-loader-4-line tz-spin' : 'ri-file-pdf-2-line tz-ico-danger'" aria-hidden="true"></i>
+          {{ 'GRID_SEFER.PDF' | translate }}
+        </button>
+        <button type="button" class="tz-btn tz-btn--sm" data-donem-raporu="excel"
+                [disabled]="tarihHatali() || !sonYuklenenSuzgec() || raporIndiriliyor() !== null" (click)="donemRaporuIndir('excel')">
+          <i [class]="raporIndiriliyor() === 'excel' ? 'ri-loader-4-line tz-spin' : 'ri-file-excel-2-line tz-ico-success'" aria-hidden="true"></i>
+          {{ 'GRID_SEFER.EXCEL' | translate }}
+        </button>
+      </div>
+    }
   </header>
 
   <div class="tl-arac-cubugu gs-suzgec">

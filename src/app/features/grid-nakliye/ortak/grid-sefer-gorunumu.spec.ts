@@ -10,15 +10,19 @@ import {
   gridSatirSeferiMetni,
   gridSeferDurumEtiketi,
   gridSeferSecenegiMetni,
+  gridSeferSecenekGruplari,
   gridSevkKaydiDurumEtiketi,
   gridSevkPartiTuruAnahtari,
 } from '../../../shared/models/index';
 import {
   geriAlinanSayisi,
   iptalGerekcesiGecerli,
+  irsaliyeRevizyonu,
   seferDuzenlenebilir,
   seferIlerlemesi,
   seferIptalEdilebilir,
+  seferIrsaliyesiVar,
+  seferKayitBaglanabilir,
   secenekSuz,
   seferProjeGruplari,
   seferYolaCikabilir,
@@ -31,6 +35,7 @@ function sevkKaydi(degerler: Partial<GridSevkKaydi> = {}): GridSevkKaydi {
     id: 1, projeId: 10, projeNo: 'P-100', projeTipiId: ProjeTipi.Normal, cekiSatiriId: 500, barkodNo: 'BRK-1',
     urunAciklama: 'Radyatör', sandikNo: '4', birim: 'Adet', partiNo: 1, partiTuru: GridSevkPartiTuru.IlkSevk, miktar: 6,
     teslimAlinanMiktar: 0, durum: GridSevkKaydiDurum.Yolda, sevkTarihi: '2026-11-27T10:00:00', sevkEden: 'Grid Personeli',
+    irsaliyeSonrasiEklendi: false, sefereEklenmeTarihi: null, sefereEkleyen: null,
     ...degerler,
   };
 }
@@ -41,6 +46,7 @@ function seferDetayi(degerler: Partial<GridSeferDetayi> = {}): GridSeferDetayi {
     soforAdSoyad: 'Ayşe Örnek', aciklama: null, olusturmaTarihi: '2026-11-27T08:00:00', cikisTarihi: null, projeSayisi: 1,
     kalemSayisi: 1, toplamMiktar: 6, teslimAlinanMiktar: 0, yoldaKalemSayisi: 1, version: 11, iptalGerekcesi: null,
     olusturan: 'Yönetici', cikaran: null, gizliKalemSayisi: 0, kayitlar: [sevkKaydi()],
+    irsaliyeNo: null, irsaliyeTarihi: null, irsaliyeRevizyonNo: 0,
     ...degerler,
   };
 }
@@ -68,9 +74,48 @@ describe('Grid seferi görünüm kuralları', () => {
     expect(gridSatirSeferiMetni({ ...kayit, miktar: 1250.5 }, '-', 'en')).toBe('GS-2026-000045 · 34 ABC 123 · 1,250.5');
   });
 
-  it('sevk seçeneği "sefer no · plaka · şoför" metnidir', () => {
-    expect(gridSeferSecenegiMetni({ id: 45, seferNo: 'GS-2026-000045', aracPlaka: '34 ABC 123', soforAdSoyad: 'Ad Soyad', kalemSayisi: 2 }))
-      .toBe('GS-2026-000045 · 34 ABC 123 · Ad Soyad');
+  it('sevk seçeneği "sefer no · plaka · şoför" metnidir; yola çıkmış seferde irsaliye no ve çıkış günü eklenir', () => {
+    const secenek = {
+      id: 45, seferNo: 'GS-2026-000045', aracPlaka: '34 ABC 123', soforAdSoyad: 'Ad Soyad', kalemSayisi: 2,
+      durum: GridSeferDurum.Yukleniyor, irsaliyeNo: null, cikisTarihi: null, irsaliyeRevizyonNo: 0,
+    };
+    expect(gridSeferSecenegiMetni(secenek)).toBe('GS-2026-000045 · 34 ABC 123 · Ad Soyad');
+    expect(gridSeferSecenegiMetni({ ...secenek, durum: GridSeferDurum.Yolda, irsaliyeNo: 'IRS-2026-000012', cikisTarihi: '2026-11-27T23:30:00' }))
+      .withContext('gün saat dilimine göre kaymaz').toBe('GS-2026-000045 · 34 ABC 123 · Ad Soyad · IRS-2026-000012 · 27.11.2026');
+    expect(gridSeferSecenegiMetni({ ...secenek, durum: GridSeferDurum.Yolda, irsaliyeNo: null, cikisTarihi: null }))
+      .withContext('eksik irsaliye alanı boş parça bırakmaz').toBe('GS-2026-000045 · 34 ABC 123 · Ad Soyad');
+  });
+
+  it('sevk seçenekleri Yükleniyor ve Yolda gruplarına sunucu sırası korunarak ayrılır; başka durum listeye girmez', () => {
+    const temel = { seferNo: 'GS', aracPlaka: 'P', soforAdSoyad: 'S', kalemSayisi: 0, irsaliyeNo: null, cikisTarihi: null, irsaliyeRevizyonNo: 0 };
+    const liste = [
+      { ...temel, id: 3, durum: GridSeferDurum.Yukleniyor },
+      { ...temel, id: 1, durum: GridSeferDurum.Yolda },
+      { ...temel, id: 2, durum: GridSeferDurum.Yukleniyor },
+      { ...temel, id: 4, durum: GridSeferDurum.Iptal },
+      { ...temel, id: 5, durum: GridSeferDurum.Yolda },
+    ];
+    const gruplar = gridSeferSecenekGruplari(liste);
+    expect([gruplar.yukleniyor.map((s) => s.id), gruplar.yolda.map((s) => s.id)]).toEqual([[3, 2], [1, 5]]);
+  });
+
+  it('irsaliye yalnız Yolda seferde vardır; "Rev. N" yalnız N > 0 iken', () => {
+    expect(seferIrsaliyesiVar(seferDetayi({ durum: GridSeferDurum.Yolda }))).toBeTrue();
+    expect(seferIrsaliyesiVar(seferDetayi())).toBeFalse();
+    expect(seferIrsaliyesiVar(seferDetayi({ durum: GridSeferDurum.Iptal }))).toBeFalse();
+    expect(irsaliyeRevizyonu(seferDetayi({ irsaliyeRevizyonNo: 0 }))).toBeNull();
+    expect(irsaliyeRevizyonu(seferDetayi({ irsaliyeRevizyonNo: 2 }))).toBe(2);
+  });
+
+  it('kayıt bağlama: Yukleniyor her zaman; Yolda yalnız çıkıştan itibaren 30 gün içinde; İptal hiçbir zaman', () => {
+    const simdi = new Date('2026-12-27T12:00:00');
+    expect(seferKayitBaglanabilir(seferDetayi(), simdi)).toBeTrue();
+    const yolda = (cikisTarihi: string | null) => seferDetayi({ durum: GridSeferDurum.Yolda, cikisTarihi });
+    expect(seferKayitBaglanabilir(yolda('2026-11-28T12:00:00'), simdi)).withContext('tam 29 gün').toBeTrue();
+    expect(seferKayitBaglanabilir(yolda('2026-11-27T12:00:00'), simdi)).withContext('tam 30 gün').toBeTrue();
+    expect(seferKayitBaglanabilir(yolda('2026-11-27T11:59:00'), simdi)).withContext('30 günü aştı').toBeFalse();
+    expect(seferKayitBaglanabilir(yolda(null), simdi)).withContext('çıkış tarihi yok').toBeFalse();
+    expect(seferKayitBaglanabilir(seferDetayi({ durum: GridSeferDurum.Iptal }), simdi)).toBeFalse();
   });
 
   it('düzenleme ve yola çıktı yalnız Yukleniyor seferde; yola çıktı en az bir Yolda kayıt ister', () => {

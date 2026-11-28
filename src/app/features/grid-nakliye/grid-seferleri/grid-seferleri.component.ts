@@ -1,11 +1,14 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subject, debounceTime, map, switchMap } from 'rxjs';
+import { Subject, debounceTime, finalize, map, switchMap } from 'rxjs';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
+import { dosyaAdiBasliktan, dosyayiKaydet } from '../../../core/services/dosya-kaydet';
 import { GridSeferService } from '../../../core/services/grid-sefer.service';
 import { PermissionService } from '../../../core/services/permission.service';
+import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { ReadOnlyBannerComponent } from '../../../shared/components/readonly-banner/readonly-banner.component';
@@ -15,6 +18,8 @@ import {
   GridSeferDurum,
   GridSeferListeSuzgeci,
   GridSeferOzeti,
+  GridSeferRaporBicimi,
+  GridSeferRaporSuzgeci,
   PaginatedList,
   gridSeferDurumEtiketi,
   gridSeferMiktarMetni,
@@ -28,6 +33,7 @@ import {
   tarihAraligiGecersiz,
 } from '../ortak/grid-sefer-gorunumu';
 import { ARAMA_GECIKMESI_MS, SAYFA_BOYUTLARI } from '../ortak/tanim-listesi';
+import { tcMaskele } from '../ortak/tc-kimlik-no';
 
 /** Tablodaki sefer satırı: durum etiketi ve teslim ilerlemesi hazır gelir. */
 export interface GridSeferSatiri extends GridSeferOzeti {
@@ -44,6 +50,10 @@ export interface GridSeferSatiri extends GridSeferOzeti {
  * durum (tek durum ya da tümü), oluşturma tarihi aralığı ve arama (sefer no, plaka, şoför, proje no) sunucuda süzülür.
  * R listeyi ve detayı görür; W "Yeni sefer" açar (`?yeni=1` ile gelindiyse pencere açık başlar: sevk penceresindeki
  * "yeni sefer" bağlantısı). İstekler `switchMap` ile sıralanır; eski süzgecin yanıtı yenisinin üzerine yazmaz.
+ *
+ * "Dönem raporu" PDF ve Excel (grid-seferleri R) ekrandaki listeyi üreten son süzgeçle (durum, tarih aralığı, arama;
+ * sayfasız, sunucuda en çok 1000 sefer, aşarsa 400 "Süzgeci daraltın") iner: gecikmeli arama henüz gitmeden basılırsa
+ * rapor listede görünenle aynı kalır. Liste yüklenmemişken ya da tarih aralığı geçersizken düğmeler kapalıdır.
  */
 @Component({
   selector: 'app-grid-seferleri',
@@ -63,7 +73,9 @@ export interface GridSeferSatiri extends GridSeferOzeti {
 })
 export class GridSeferleriComponent implements OnInit {
   private readonly api = inject(GridSeferService);
+  private readonly toast = inject(ToastService);
   private readonly translation = inject(TranslationService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly permissions = inject(PermissionService);
@@ -77,6 +89,12 @@ export class GridSeferleriComponent implements OnInit {
   }));
 
   readonly yazabilir = computed(() => this.permissions.canWrite(this.izin.GRID_SEFERLERI));
+  /** Dönem raporu grid-seferleri R ister (ekranın kendi izni). */
+  readonly raporIndirilebilir = computed(() => this.permissions.hasAccess(this.izin.GRID_SEFERLERI));
+  /** Süren dönem raporu indirmesi; aynı anda ikincisi başlatılmaz. */
+  readonly raporIndiriliyor = signal<GridSeferRaporBicimi | null>(null);
+  /** Ekrandaki listeyi üreten son süzgeç (sayfasız); liste alınamadıysa null. Dönem raporu bununla iner. */
+  readonly sonYuklenenSuzgec = signal<GridSeferRaporSuzgeci | null>(null);
 
   readonly durum = signal<GridSeferDurum | null>(null);
   readonly baslangic = signal('');
@@ -131,9 +149,16 @@ export class GridSeferleriComponent implements OnInit {
           this.sonuc.set(yanit.value);
           this.sayfa.set(yanit.value.pageNumber);
           this.sonucSuzuldu.set(!!(suzgec.durum || suzgec.baslangic || suzgec.bitis || suzgec.arama?.trim()));
+          this.sonYuklenenSuzgec.set({
+            durum: suzgec.durum ?? null,
+            baslangic: suzgec.baslangic ?? null,
+            bitis: suzgec.bitis ?? null,
+            arama: suzgec.arama ?? '',
+          });
           this.hata.set(null);
           return;
         }
+        this.sonYuklenenSuzgec.set(null);
         this.sonuc.set(null);
         this.hata.set(yanit.error ?? '');
       });
@@ -202,6 +227,28 @@ export class GridSeferleriComponent implements OnInit {
   acildi(detay: GridSeferDetayi): void {
     this.yeniPencere.set(false);
     void this.router.navigate(['/grid-seferleri', detay.id]);
+  }
+
+  /**
+   * Dönem raporu, ekrandaki listeyi üreten son süzgeçle; geçersiz tarih aralığında ya da liste yokken istek gönderilmez.
+   */
+  donemRaporuIndir(bicim: GridSeferRaporBicimi): void {
+    const suzgec = this.sonYuklenenSuzgec();
+    if (!suzgec || !this.raporIndirilebilir() || this.tarihHatali() || this.raporIndiriliyor()) return;
+    const varsayilanAd = `GridSeferleri_DonemRaporu.${bicim === 'pdf' ? 'pdf' : 'xlsx'}`;
+    this.raporIndiriliyor.set(bicim);
+    this.api
+      .donemRaporu(bicim, suzgec)
+      .pipe(finalize(() => this.raporIndiriliyor.set(null)), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (yanit) =>
+          dosyayiKaydet(yanit.body ?? new Blob(), dosyaAdiBasliktan(yanit.headers.get('Content-Disposition'), varsayilanAd)),
+        error: async (hata: unknown) => {
+          const durum = hata instanceof HttpErrorResponse ? hata.status : 0;
+          const varsayilan = this.translation.translate(durum === 429 ? 'GRID_SEFER.INDIRME_SINIRI' : 'GRID_SEFER.RAPOR_HATA');
+          this.toast.error(tcMaskele(await this.api.downloadErrorMessage(hata, varsayilan)));
+        },
+      });
   }
 
   private ilkSayfadanYukle(): void {

@@ -18,7 +18,7 @@ import { ReadOnlyBannerComponent } from '../../../shared/components/readonly-ban
 import {
   UrunBilgisiDuzenleComponent, urunBilgisiKaydedilebilir, urunBilgisiKilitNedeni,
 } from '../../../shared/components/urun-bilgisi-duzenle/urun-bilgisi-duzenle.component';
-import { GridUrunDto, GridDurumGuncelleDto, ProjeDropdownDto, CekiSatiriAnaVeriGuncelleDto, SahaTamamlamaIzDto } from '../../../shared/models/index';
+import { GridUrunDto, GridDurumGuncelleDto, GridTopluSevkDto, ProjeDropdownDto, CekiSatiriAnaVeriGuncelleDto, SahaTamamlamaIzDto } from '../../../shared/models/index';
 import { GridDurum, GridSevkDurum, ProjeTipi, SurecDurum, UcKDurum, UrunAciklamaAlani } from '../../../core/constants/enums';
 import { projeTipiBaglami, rotaProjeTipi } from '../../../core/constants/proje-tipi';
 import { PermissionService } from '../../../core/services/permission.service';
@@ -168,7 +168,12 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
   panelSeferiId = signal<number | null>(null);
   /** Toplu sevkin seferi; son seçilen sefer (kullanıcıya özel) önerilir. null ise alan gövdeye konmaz. */
   topluSevkSeferiId = signal<number | null>(null);
-  private readonly seferSecimi = viewChild(GridSeferSecimiComponent);
+  /**
+   * Tekil panelin ve toplu sevk penceresinin kendi seçimleri: Yolda grubundan seçim yapıldı mı (irsaliyeye ek onayı) ve
+   * 404/409'da hangi pencerenin açık sefer listesinin yenileneceği.
+   */
+  private readonly panelSeferSecimi = viewChild<GridSeferSecimiComponent>('panelSeferSecimi');
+  private readonly topluSeferSecimi = viewChild<GridSeferSecimiComponent>('topluSeferSecimi');
 
   // Kalite & Süreç toplu atama
   showKaliteModal = signal(false);
@@ -933,9 +938,23 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
       gridSevkDurumuId: SEVK_DURUMLARI.find(d => d.value === this.panelSevkDurumu())?.id,
       sevkMiktari: this.isSevkAktif ? this.panelSevkAdet() : undefined,
       aciklama: this.panelAciklama() || undefined,
-      ...seferAlani(this.isPanelSeferSecimiGorunur ? this.panelSeferiId() : null),
+      ...seferAlani(this.isPanelSeferSecimiGorunur ? this.panelSeferiId() : null, () => this.panelSeferSecimi()),
     };
 
+    // Yola çıkmış sefere ek geri alınamaz: gönderimden önce açıkça onaylatılır (kapalı seçim kutusunda ok tuşuyla
+    // istemeden "Yola çıkmış" grubuna kayılabilir). Vazgeçilirse istek gitmez.
+    const ekOnayi = dto.irsaliyeyeEkOnayi ? this.panelSeferSecimi()?.ekOnayMesaji() ?? null : null;
+    if (ekOnayi === null) {
+      this.panelGonder(dto);
+      return;
+    }
+    void this.irsaliyeyeEkOnaylandi(ekOnayi).then((onay) => {
+      if (onay) this.panelGonder(dto);
+      else this.panelSaving.set(false);
+    });
+  }
+
+  private panelGonder(dto: GridDurumGuncelleDto): void {
     this.gridService.durumGuncelle(dto).subscribe({
       next: (res) => {
         this.panelSaving.set(false);
@@ -948,7 +967,7 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
           const msg = res.error ?? 'Kayıt başarısız.';
           this.panelError.set(msg);
           this.toast.error(msg);
-          if (dto.gridSeferiId) this.seferListesiniYenile(res.statusCode);
+          if (dto.gridSeferiId) this.seferListesiniYenile(res.statusCode, this.panelSeferSecimi());
         }
       },
       error: () => {
@@ -959,9 +978,23 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** Seçili sefer yok (404) ya da artık sevke açık değil (409): açık sefer listesi yenilenir, seçim gerekirse düşer. */
-  private seferListesiniYenile(statusCode: number | undefined): void {
-    if (statusCode === 404 || statusCode === 409) this.seferSecimi()?.yenile();
+  /**
+   * Seçili sefer yok (404) ya da artık sevke uygun değil / onay ister (409): isteği gönderen pencerenin açık sefer listesi
+   * yenilenir, seçim gerekirse düşer.
+   */
+  private seferListesiniYenile(statusCode: number | undefined, secim: GridSeferSecimiComponent | undefined): void {
+    if (statusCode === 404 || statusCode === 409) secim?.yenile();
+  }
+
+  /** "Kesilmiş irsaliyeye ek" onayı (geri alınamaz); `mesaj` düz metindir. */
+  private irsaliyeyeEkOnaylandi(mesaj: string): Promise<boolean> {
+    return this.confirmService.ask({
+      title: this.ts.translate('GRID_SEFER.EK_ONAY_BASLIK'),
+      message: duzMetin(mesaj),
+      confirmText: this.ts.translate('GRID_SEFER.EK_ONAY_EVET'),
+      cancelText: this.ts.translate('GRID_SEFER.VAZGEC'),
+      type: 'warning',
+    });
   }
 
   // ===== Durum Sıfırlama (Geri Alma) =====
@@ -1043,13 +1076,28 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
     }
 
     this.topluSevkSaving.set(true);
-    const gridSeferiId = this.topluSevkSeferiId();
-    this.gridService.topluSevk({
+    const govde: GridTopluSevkDto = {
       projeId: this.projeId(),
       cekiSatiriIdler: this.getSelectedCekiSatiriIds(),
       aciklama: this.topluSevkAciklama() || undefined,
-      ...seferAlani(gridSeferiId),
-    }).subscribe({
+      ...seferAlani(this.topluSevkSeferiId(), () => this.topluSeferSecimi()),
+    };
+    // Yola çıkmış sefere ek geri alınamaz: gönderimden önce açıkça onaylatılır; vazgeçilirse istek gitmez.
+    const ekOnayi = govde.irsaliyeyeEkOnayi
+      ? this.topluSeferSecimi()?.ekOnayMesaji(govde.cekiSatiriIdler.length) ?? null
+      : null;
+    if (ekOnayi === null) {
+      this.topluSevkGonder(govde);
+      return;
+    }
+    void this.irsaliyeyeEkOnaylandi(ekOnayi).then((onay) => {
+      if (onay) this.topluSevkGonder(govde);
+      else this.topluSevkSaving.set(false);
+    });
+  }
+
+  private topluSevkGonder(govde: GridTopluSevkDto): void {
+    this.gridService.topluSevk(govde).subscribe({
       next: (res) => {
         this.topluSevkSaving.set(false);
         if (res.isSuccess) {
@@ -1060,7 +1108,7 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
           this.loadUrunler(false);
         } else {
           this.toast.error(res.error ?? 'Toplu sevk işlemi başarısız.');
-          if (gridSeferiId) this.seferListesiniYenile(res.statusCode);
+          if (govde.gridSeferiId) this.seferListesiniYenile(res.statusCode, this.topluSeferSecimi());
         }
       },
       error: () => {
@@ -2034,7 +2082,14 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
   }
 }
 
-/** Sefer seçildiyse `{ gridSeferiId }`, seçilmediyse boş nesne: seçilmeyen sevkin gövdesinde alan hiç yer almaz. */
-function seferAlani(gridSeferiId: number | null): { gridSeferiId?: number } {
-  return gridSeferiId ? { gridSeferiId } : {};
+/**
+ * Sefer seçildiyse `{ gridSeferiId }`, seçilmediyse boş nesne: seçilmeyen sevkin gövdesinde alan hiç yer almaz.
+ * Yola çıkmış (Yolda) gruptan seçildiyse `irsaliyeyeEkOnayi: true` da eklenir; Yükleniyor seçiminde alan hiç konmaz.
+ */
+function seferAlani(
+  gridSeferiId: number | null,
+  secim: () => GridSeferSecimiComponent | undefined,
+): { gridSeferiId?: number; irsaliyeyeEkOnayi?: true } {
+  if (!gridSeferiId) return {};
+  return secim()?.irsaliyeyeEk() ? { gridSeferiId, irsaliyeyeEkOnayi: true } : { gridSeferiId };
 }

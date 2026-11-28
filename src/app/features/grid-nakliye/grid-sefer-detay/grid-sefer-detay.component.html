@@ -12,6 +12,20 @@
     </div>
     <div class="gsd-islemler">
       <app-readonly-banner [menuKod]="izin.GRID_SEFERLERI" />
+      @if (detay() && raporIndirilebilir()) {
+        <!-- Dosyalar okuma iznidir (R): yazma izni olmayan kullanıcı da indirir. -->
+        <button type="button" class="tz-btn" data-sefer-raporu [disabled]="indiriliyor() !== null" (click)="seferRaporuIndir()">
+          <i [class]="indiriliyor() === 'rapor' ? 'ri-loader-4-line tz-spin' : 'ri-file-pdf-2-line tz-ico-danger'" aria-hidden="true"></i>
+          {{ 'GRID_SEFER.SEFER_RAPORU_PDF' | translate }}
+        </button>
+      }
+      @if (irsaliyeIndirilebilir()) {
+        <button type="button" class="tz-btn" data-irsaliye-pdf [disabled]="indiriliyor() !== null"
+                [title]="'GRID_SEFER.IRSALIYE_IPUCU' | translate" (click)="irsaliyeIndir()">
+          <i [class]="indiriliyor() === 'irsaliye' ? 'ri-loader-4-line tz-spin' : 'ri-file-text-line tz-ico-primary'" aria-hidden="true"></i>
+          {{ 'GRID_SEFER.IRSALIYE_PDF' | translate }}
+        </button>
+      }
       @if (detay() && yazabilir() && yukleniyorDurumu()) {
         <button type="button" class="tz-btn" data-duzenle [disabled]="islemde() || !duzenlenebilir()" (click)="duzenle()">
           <i class="ri-edit-line tz-ico-primary" aria-hidden="true"></i>{{ 'GRID_SEFER.DUZENLE' | translate }}
@@ -79,6 +93,22 @@
           @else { <span class="tl-yok">—</span> }
         </dd>
       </div>
+      <div>
+        <dt>{{ 'GRID_SEFER.ALAN_IRSALIYE' | translate }}</dt>
+        <dd data-irsaliye>
+          @if (d.irsaliyeNo) {
+            <span class="gs-plaka" data-irsaliye-no>{{ d.irsaliyeNo }}</span>
+            @if (revizyonMetni(); as rev) { <span class="gsd-rev" data-revizyon>{{ rev }}</span> }
+            @if (d.irsaliyeTarihi) { <small class="gsd-irsaliye-tarihi" data-irsaliye-tarihi>{{ d.irsaliyeTarihi | date: 'dd.MM.yyyy HH:mm' }}</small> }
+          } @else {
+            @if (yukleniyorDurumu()) {
+              <span class="tl-yok" data-irsaliye-yok>{{ 'GRID_SEFER.IRSALIYE_YOK' | translate }}</span>
+            } @else {
+              <span class="tl-yok">—</span>
+            }
+          }
+        </dd>
+      </div>
       <div class="gsd-bilgi__genis">
         <dt>{{ 'GRID_SEFER.ALAN_ACIKLAMA' | translate }}</dt>
         <dd>@if (d.aciklama) { {{ d.aciklama }} } @else { <span class="tl-yok">—</span> }</dd>
@@ -101,13 +131,20 @@
           <p>{{ 'GRID_SEFER.KAYITLAR_ACIKLAMA' | translate }}</p>
         </div>
       </div>
-      @if (geriAlinan() > 0) {
-        <label class="tl-pasif form-check form-switch">
-          <input #geriAl type="checkbox" role="switch" class="form-check-input" data-geri-alinanlar
-                 [checked]="geriAlinanlariGoster()" (change)="geriAlinanlariGoster.set(geriAl.checked)" />
-          <span>{{ 'GRID_SEFER.GERI_ALINANLARI_GOSTER' | translate }} ({{ geriAlinan() }})</span>
-        </label>
-      }
+      <div class="gsd-kayit-islemleri">
+        @if (geriAlinan() > 0) {
+          <label class="tl-pasif form-check form-switch">
+            <input #geriAl type="checkbox" role="switch" class="form-check-input" data-geri-alinanlar
+                   [checked]="geriAlinanlariGoster()" (change)="geriAlinanlariGoster.set(geriAl.checked)" />
+            <span>{{ 'GRID_SEFER.GERI_ALINANLARI_GOSTER' | translate }} ({{ geriAlinan() }})</span>
+          </label>
+        }
+        @if (kayitBaglanabilir()) {
+          <button type="button" class="tz-btn" data-kayit-bagla [disabled]="islemde()" (click)="baglaAc()">
+            <i class="ri-links-line tz-ico-primary" aria-hidden="true"></i>{{ 'GRID_SEFER.KAYIT_BAGLA' | translate }}
+          </button>
+        }
+      </div>
     </header>
 
     @if (gizliKalemNotu(); as not) {
@@ -148,7 +185,14 @@
               @for (k of g.satirlar; track k.id) {
                 <tr [class.gsd-satir--geri]="k.geriAlindi" data-kayit>
                   <td><code class="gsd-barkod">{{ k.barkodNo }}</code></td>
-                  <td class="tl-aciklama">{{ k.urunAciklama }}</td>
+                  <td class="tl-aciklama">
+                    {{ k.urunAciklama }}
+                    @if (k.ekRozeti; as ek) {
+                      <span class="gsd-ek" data-sonradan-eklendi [title]="'GRID_SEFER.SONRADAN_EKLENDI_IPUCU' | translate">
+                        <i class="ri-add-circle-line" aria-hidden="true"></i>{{ ek }}
+                      </span>
+                    }
+                  </td>
                   <td>@if (k.sandikNo) { {{ k.sandikNo }} } @else { <span class="tl-yok">—</span> }</td>
                   <td><span class="gsd-parti">#{{ k.partiNo }}</span> <small>{{ k.partiAnahtari | translate }}</small></td>
                   <td class="tl-sayi">{{ k.miktarMetni }}</td>
@@ -179,6 +223,11 @@
 @if (duzenlePencere() && detay(); as d) {
   <app-grid-sefer-duzenle [kayit]="d" [guncelSurum]="d.version" (kaydedildi)="duzenlendi($event)" (cakisma)="yukle()"
                           (kapandi)="duzenlePencere.set(false)" />
+}
+
+@if (baglaPencere() && detay(); as d) {
+  <app-grid-sefer-kayit-bagla [sefer]="d" (baglandi)="baglandi($event)" (cakisma)="baglamaCakismasi()"
+                              (kapandi)="baglaPencere.set(false)" />
 }
 
 @if (iptalPencere()) {

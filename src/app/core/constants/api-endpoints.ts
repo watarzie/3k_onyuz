@@ -401,12 +401,15 @@ export const API = {
   },
   /**
    * Grid seferleri (grid-seferleri: R liste ve detay, W aç/düzenle/yola çıktı/iptal). Açık sefer listesi sevk
-   * penceresindeki seçim içindir: grid-seferleri ya da üç Grid modülünden birinin R izni yeter.
+   * penceresindeki seçim içindir: üç Grid modülünden birinin W'si ya da grid-seferleri R yeter.
    */
   GRID_SEFER: {
     /** GET: sayfalı liste (durum, baslangic, bitis, arama, sayfa, boyut); en yeni önce. */
     LISTE: `${BASE}/grid-seferleri`,
-    /** GET: Yukleniyor seferler (en yeni önce, en çok 100); Any: Grid modüllerinden birinin W'si ya da grid-seferleri R. */
+    /**
+     * GET: Yukleniyor seferler (en yeni önce) ve çıkışı son 30 gün içindeki Yolda seferler (en yeni çıkış önce); en çok
+     * 100 + 100. Any: Grid modüllerinden birinin W'si ya da grid-seferleri R.
+     */
     ACIK: `${BASE}/grid-seferleri/acik`,
     /** GET: sefer penceresinin araç ve şoför seçenekleri (grid-seferleri W). */
     SECENEKLER: `${BASE}/grid-seferleri/secenekler`,
@@ -416,9 +419,25 @@ export const API = {
     OLUSTUR: `${BASE}/grid-seferleri`,
     /** PUT: yalnız Yukleniyor seferde; version uyuşmazsa 409. */
     GUNCELLE: (id: number) => `${BASE}/grid-seferleri/${id}`,
-    /** POST: Yukleniyor → Yolda ({ version, kalemSayisi, toplamMiktar }); yoldaki kayıt yoksa ya da özet uyuşmazsa 409. */
+    /**
+     * POST: Yukleniyor → Yolda ({ version, kalemSayisi, toplamMiktar }); irsaliye no ve tarihi verilir. Yoldaki kayıt
+     * yoksa ya da özet uyuşmazsa 409.
+     */
     YOLA_CIKTI: (id: number) => `${BASE}/grid-seferleri/${id}/yola-cikti`,
     /** POST: Yukleniyor → İptal (gerekçe 5–500); etkin kaydı varsa 409. */
     IPTAL: (id: number) => `${BASE}/grid-seferleri/${id}/iptal`,
+    /** GET: sefere bağlanabilecek sefersiz kayıtlar (arama, sayfa, boyut; grid-seferleri W). */
+    BAGLANABILIR_KAYITLAR: (id: number) => `${BASE}/grid-seferleri/${id}/baglanabilir-kayitlar`,
+    /**
+     * POST: sefersiz kayıtları sefere bağlar ({ kayitIdler, version }; en çok 200; grid-seferleri W). Sefer Yukleniyor ya
+     * da çıkışı 30 gün içindeki Yolda olmalı; sürüm ya da kayıt uymazsa 409, hiçbiri bağlanmaz.
+     */
+    KAYIT_BAGLA: (id: number) => `${BASE}/grid-seferleri/${id}/kayit-bagla`,
+    /** GET: irsaliye PDF'i (tam TC içerir; grid-sefer-irsaliye R). Yalnız Yolda seferde, değilse 409; hız sınırlı (429). */
+    IRSALIYE: (id: number) => `${BASE}/grid-seferleri/${id}/irsaliye`,
+    /** GET: tek sefer raporu PDF'i (TC'siz; grid-seferleri R; her durumda). */
+    RAPOR: (id: number) => `${BASE}/grid-seferleri/${id}/rapor`,
+    /** GET: dönem raporu (durum, baslangic, bitis, arama; grid-seferleri R; en çok 1000 sefer, aşarsa 400). */
+    DONEM_RAPORU: (bicim: 'pdf' | 'excel') => `${BASE}/grid-seferleri/rapor/${bicim}`,
   },
 } as const;

@@ -267,6 +267,11 @@ export interface GridDurumGuncelleDto {
   aciklama?: string;
   /** Sevkin konduğu Grid seferi (araç); seçilmediyse alan gövdeye hiç konmaz ve sevk bugünkü gibi sefersiz yazılır. */
   gridSeferiId?: number;
+  /**
+   * Yalnız yola çıkmış (Yolda) sefer seçildiyse `true` gider: ürün kesilmiş irsaliyeye ek olarak eklenir. Yükleniyor
+   * seçiminde ve sefersizde alan hiç konmaz; sefer Yolda iken onay yoksa sunucu 409 döner.
+   */
+  irsaliyeyeEkOnayi?: true;
 }
 
 export interface GridTopluSevkDto {
@@ -275,6 +280,8 @@ export interface GridTopluSevkDto {
   aciklama?: string;
   /** Sevkin konduğu Grid seferi (araç); seçilmediyse alan gövdeye hiç konmaz. */
   gridSeferiId?: number;
+  /** Yalnız Yolda sefer seçildiyse `true`; aksi hâlde alan hiç konmaz (bkz. GridDurumGuncelleDto). */
+  irsaliyeyeEkOnayi?: true;
 }
 
 export interface GridDurumSifirlaDto {

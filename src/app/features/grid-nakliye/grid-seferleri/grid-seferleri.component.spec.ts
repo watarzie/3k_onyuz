@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
 import { GridSeferService } from '../../../core/services/grid-sefer.service';
 import { PermissionService } from '../../../core/services/permission.service';
+import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { GridSeferDetayi, GridSeferDurum, GridSeferOzeti, PaginatedList } from '../../../shared/models/index';
 import { GridSeferDuzenleComponent } from '../grid-sefer-duzenle/grid-sefer-duzenle.component';
@@ -24,26 +26,32 @@ const SEFER: GridSeferOzeti = {
   id: 45, seferNo: 'GS-2026-000045', durum: GridSeferDurum.Yolda, aracId: 3, aracPlaka: '34 ABC 123', soforId: 7,
   soforAdSoyad: 'Ayşe Örnek', aciklama: null, olusturmaTarihi: '2026-11-27T08:00:00', cikisTarihi: '2026-11-27T11:30:00',
   projeSayisi: 2, kalemSayisi: 5, toplamMiktar: 10, teslimAlinanMiktar: 4, yoldaKalemSayisi: 3, version: 11,
+  irsaliyeNo: 'IRS-2026-000012', irsaliyeTarihi: '2026-11-27T11:30:00', irsaliyeRevizyonNo: 0,
 };
 const sayfa = (items: GridSeferOzeti[]): PaginatedList<GridSeferOzeti> =>
   ({ items, pageNumber: 1, pageSize: 25, totalCount: items.length, totalPages: 1, hasPreviousPage: false, hasNextPage: false });
 
 describe('GridSeferleriComponent', () => {
   let api: jasmine.SpyObj<GridSeferService>;
+  let toast: jasmine.SpyObj<ToastService>;
   let fixture: ComponentFixture<GridSeferleriComponent>;
+  /** grid-seferleri R; dönem raporu düğmelerinin koşulu. */
+  let okuma: boolean;
 
   function kur(yazma: boolean, sorgu: Record<string, string> = {}, items: GridSeferOzeti[] = [SEFER]): GridSeferleriComponent {
-    api = jasmine.createSpyObj<GridSeferService>('GridSeferService', ['liste']);
+    api = jasmine.createSpyObj<GridSeferService>('GridSeferService', ['liste', 'donemRaporu', 'downloadErrorMessage']);
+    toast = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error', 'info']);
     api.liste.and.returnValue(of({ isSuccess: true, value: sayfa(items) }));
     TestBed.configureTestingModule({
       imports: [GridSeferleriComponent],
       providers: [
         provideRouter([]),
         { provide: GridSeferService, useValue: api },
+        { provide: ToastService, useValue: toast },
         {
           provide: PermissionService,
           useValue: {
-            hasAccess: (kod: string) => kod === YETKI.GRID_NAKLIYE.GRID_SEFERLERI,
+            hasAccess: (kod: string) => okuma && kod === YETKI.GRID_NAKLIYE.GRID_SEFERLERI,
             canWrite: (kod: string) => yazma && kod === YETKI.GRID_NAKLIYE.GRID_SEFERLERI,
             isReadOnly: () => !yazma,
           },
@@ -61,6 +69,8 @@ describe('GridSeferleriComponent', () => {
     fixture.detectChanges();
     return fixture.componentInstance;
   }
+
+  beforeEach(() => (okuma = true));
 
   const kok = () => fixture.nativeElement as HTMLElement;
   const sonSuzgec = () => api.liste.calls.mostRecent().args[0];
@@ -151,8 +161,115 @@ describe('GridSeferleriComponent', () => {
     expect(kok().querySelector('[data-bos-aciklama]')?.textContent?.trim()).toBe('GRID_SEFER.BOS_SUZGEC');
   });
 
+  describe('dönem raporu', () => {
+    let indirilen: string[];
+    const dugme = (bicim: string) => kok().querySelector<HTMLButtonElement>(`[data-donem-raporu="${bicim}"]`);
+
+    beforeEach(() => {
+      indirilen = [];
+      spyOn(URL, 'createObjectURL').and.returnValue('blob:donem');
+      spyOn(URL, 'revokeObjectURL');
+      spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+        indirilen.push(this.download);
+      });
+    });
+
+    it('PDF ve Excel düğmeleri grid-seferleri R ile görünür (W gerekmez); süzgeçler sayfasız gider', fakeAsync(() => {
+      const c = kur(false);
+      api.donemRaporu.and.returnValue(of(new HttpResponse({
+        body: new Blob(['x']), headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="GridSeferleri_2026.xlsx"' }),
+      })));
+      c.durumSec(GridSeferDurum.Yolda);
+      c.baslangicDegisti('2026-11-01');
+      c.bitisDegisti('2026-11-27');
+      c.aramaYazildi('34 ABC');
+      tick(ARAMA_GECIKMESI_MS);
+      fixture.detectChanges();
+      dugme('excel')!.click();
+      expect(api.donemRaporu).toHaveBeenCalledOnceWith('excel', {
+        durum: GridSeferDurum.Yolda, baslangic: '2026-11-01', bitis: '2026-11-27', arama: '34 ABC',
+      });
+      expect(indirilen).toEqual(['GridSeferleri_2026.xlsx']);
+
+      api.donemRaporu.and.returnValue(of(new HttpResponse({ body: new Blob(['%PDF']) })));
+      fixture.detectChanges();
+      dugme('pdf')!.click();
+      expect(api.donemRaporu.calls.mostRecent().args[0]).toBe('pdf');
+      expect(indirilen[1]).withContext('başlık yoksa varsayılan ad').toBe('GridSeferleri_DonemRaporu.pdf');
+    }));
+
+    it('gecikmeli arama henüz gitmeden basılırsa rapor ekrandaki listeyi üreten son süzgeçle iner', fakeAsync(() => {
+      const c = kur(false);
+      api.donemRaporu.and.returnValue(of(new HttpResponse({ body: new Blob(['%PDF']) })));
+      c.durumSec(GridSeferDurum.Yolda);
+      c.aramaYazildi('yeni arama');
+      fixture.detectChanges();
+      dugme('pdf')!.click();
+      expect(api.donemRaporu).toHaveBeenCalledOnceWith('pdf', { durum: GridSeferDurum.Yolda, baslangic: null, bitis: null, arama: '' });
+      tick(ARAMA_GECIKMESI_MS);
+      fixture.detectChanges();
+      dugme('pdf')!.click();
+      expect(api.donemRaporu.calls.mostRecent().args[1].arama).toBe('yeni arama');
+    }));
+
+    it('liste alınamadıysa rapor düğmeleri kapalıdır; hata metni TC maskelenir', fakeAsync(() => {
+      const c = kur(false);
+      api.liste.and.returnValue(of({ isSuccess: false, statusCode: 500, error: 'Hata' }));
+      c.yukle();
+      fixture.detectChanges();
+      expect(c.sonYuklenenSuzgec()).toBeNull();
+      api.liste.and.returnValue(of({ isSuccess: true, value: sayfa([SEFER]) }));
+      c.yukle();
+      fixture.detectChanges();
+      api.donemRaporu.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      api.downloadErrorMessage.and.resolveTo('Kayıt 12345678901 hatalı.');
+      dugme('pdf')!.click();
+      flushMicrotasks();
+      expect(toast.error).toHaveBeenCalledWith('Kayıt *********** hatalı.');
+    }));
+
+    it('süzgeçsiz rapor boş tarihleri null gönderir', () => {
+      kur(false);
+      api.donemRaporu.and.returnValue(of(new HttpResponse({ body: new Blob(['%PDF']) })));
+      dugme('pdf')!.click();
+      expect(api.donemRaporu).toHaveBeenCalledOnceWith('pdf', { durum: null, baslangic: null, bitis: null, arama: '' });
+    });
+
+    it('geçersiz tarih aralığında düğmeler kapalıdır ve istek gönderilmez', () => {
+      const c = kur(false);
+      c.baslangicDegisti('2026-11-20');
+      c.bitisDegisti('2026-11-10');
+      fixture.detectChanges();
+      expect([dugme('pdf')!.disabled, dugme('excel')!.disabled]).toEqual([true, true]);
+      c.donemRaporuIndir('pdf');
+      expect(api.donemRaporu).not.toHaveBeenCalled();
+    });
+
+    it('grid-seferleri R yoksa düğmeler görünmez', () => {
+      okuma = false;
+      kur(false);
+      expect([dugme('pdf'), dugme('excel')]).toEqual([null, null]);
+    });
+
+    it('400 (süzgeci daraltın) sunucu mesajıyla, 429 bekleme mesajıyla gösterilir', fakeAsync(() => {
+      kur(false);
+      api.donemRaporu.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+      api.downloadErrorMessage.and.resolveTo('Süzgeci daraltın.');
+      dugme('pdf')!.click();
+      flushMicrotasks();
+      expect(toast.error).toHaveBeenCalledWith('Süzgeci daraltın.');
+      expect(api.downloadErrorMessage.calls.mostRecent().args[1]).toBe('GRID_SEFER.RAPOR_HATA');
+
+      api.donemRaporu.and.returnValue(throwError(() => new HttpErrorResponse({ status: 429 })));
+      fixture.detectChanges();
+      dugme('excel')!.click();
+      flushMicrotasks();
+      expect(api.downloadErrorMessage.calls.mostRecent().args[1]).toBe('GRID_SEFER.INDIRME_SINIRI');
+      expect(fixture.componentInstance.raporIndiriliyor()).toBeNull();
+    }));
+  });
+
   it('liste hatası sunucu mesajıyla gösterilir', () => {
-    api = jasmine.createSpyObj<GridSeferService>('GridSeferService', ['liste']);
     const c = kur(false);
     api.liste.and.returnValue(of({ isSuccess: false, statusCode: 400, error: 'Bitiş başlangıçtan önce olamaz.' }));
     c.yukle();

@@ -46,6 +46,25 @@
   font-weight: 600;
 }
 
+// Kart başlığının sağındaki "Dönem raporu" PDF / Excel düğmeleri.
+.gs-rapor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  &__etiket {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--bodyColor);
+    font-size: 12.5px;
+    font-weight: 600;
+
+    i { color: var(--primaryColor); font-size: 15px; }
+  }
+}
+
 .gs-sefer-no {
   color: var(--primaryColor);
   font-variant-numeric: tabular-nums;
@@ -60,4 +79,7 @@
   .gs-tarihler { width: 100%; }
   .gs-tarih { flex: 1 1 0; min-width: 0; }
   .gs-tarih-hatasi { padding-inline: 16px; }
+  .gs-rapor { width: 100%; }
+  .gs-rapor__etiket { flex: 1 1 100%; }
+  .gs-rapor .tz-btn { flex: 1 1 0; justify-content: center; }
 }

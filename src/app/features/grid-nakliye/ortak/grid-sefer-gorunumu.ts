@@ -13,6 +13,10 @@ export const GRID_SEFER_SINIRI = {
   iptalGerekcesiEnAz: 5,
   iptalGerekcesi: 500,
   arama: 100,
+  /** Tek bağlama isteğindeki en çok kayıt. */
+  baglanacakKayit: 200,
+  /** Yola çıkmış seferin irsaliyesine ek yapılabilen gün sayısı (çıkıştan itibaren). */
+  irsaliyeEkGun: 30,
 } as const;
 
 /** Liste durum süzgecinin seçenekleri; null = tümü (sunucu tek durum alır). */
@@ -69,6 +73,28 @@ export function secenekSuz<T>(liste: readonly T[], arama: string, metin: (oge: T
   const normal = (s: string) => s.toLocaleLowerCase('tr-TR').replace(/\s+/g, '');
   const aranan = normal(arama);
   return aranan ? liste.filter((oge) => normal(metin(oge)).includes(aranan)) : [...liste];
+}
+
+/** İrsaliye PDF'i yalnız Yolda seferde vardır (Yukleniyor ve İptal seferde sunucu 409 verir). */
+export function seferIrsaliyesiVar(sefer: GridSeferOzeti): boolean {
+  return sefer.durum === GridSeferDurum.Yolda;
+}
+
+/**
+ * Sefersiz kayıt bağlanabilir mi: Yukleniyor sefer ya da çıkışı `irsaliyeEkGun` gün içindeki Yolda sefer. Sunucunun
+ * kuralının yaklaşık aynasıdır (gün sınırı istemci saatine göre); kesin karar sunucunundur, sınırda 409 dönebilir.
+ */
+export function seferKayitBaglanabilir(sefer: GridSeferOzeti, simdi: Date = new Date()): boolean {
+  if (sefer.durum === GridSeferDurum.Yukleniyor) return true;
+  if (sefer.durum !== GridSeferDurum.Yolda || !sefer.cikisTarihi) return false;
+  const cikis = new Date(sefer.cikisTarihi).getTime();
+  if (Number.isNaN(cikis)) return false;
+  return simdi.getTime() - cikis <= GRID_SEFER_SINIRI.irsaliyeEkGun * 24 * 60 * 60 * 1000;
+}
+
+/** "Rev. N" yalnız N > 0 iken gösterilir (ilk kesim 0); değilse null. */
+export function irsaliyeRevizyonu(sefer: GridSeferOzeti): number | null {
+  return sefer.irsaliyeRevizyonNo > 0 ? sefer.irsaliyeRevizyonNo : null;
 }
 
 /** İptal gerekçesi kırpılınca 5–500 karakter olmalı. */

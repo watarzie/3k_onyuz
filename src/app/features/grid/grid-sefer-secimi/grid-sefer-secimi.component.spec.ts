@@ -6,11 +6,24 @@ import { YETKI } from '../../../core/constants/yetki-kodlari';
 import { GridSeferService } from '../../../core/services/grid-sefer.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { ApiResult, GridSeferSecenegi } from '../../../shared/models/index';
+import { ApiResult, GridSeferDurum, GridSeferSecenegi } from '../../../shared/models/index';
 import { GridSeferSecimiComponent } from './grid-sefer-secimi.component';
 
-const A: GridSeferSecenegi = { id: 45, seferNo: 'GS-2026-000045', aracPlaka: '34 ABC 123', soforAdSoyad: 'Ayşe Örnek', kalemSayisi: 2 };
-const B: GridSeferSecenegi = { id: 46, seferNo: 'GS-2026-000046', aracPlaka: '06 XYZ 9', soforAdSoyad: 'Mehmet Deneme', kalemSayisi: 0 };
+const YUKLENIYOR = { durum: GridSeferDurum.Yukleniyor, irsaliyeNo: null, cikisTarihi: null, irsaliyeRevizyonNo: 0 };
+const A: GridSeferSecenegi = { id: 45, seferNo: 'GS-2026-000045', aracPlaka: '34 ABC 123', soforAdSoyad: 'Ayşe Örnek', kalemSayisi: 2, ...YUKLENIYOR };
+const B: GridSeferSecenegi = { id: 46, seferNo: 'GS-2026-000046', aracPlaka: '06 XYZ 9', soforAdSoyad: 'Mehmet Deneme', kalemSayisi: 0, ...YUKLENIYOR };
+/** Yola çıkmış sefer: mevcut irsaliyeye ek. */
+const Y: GridSeferSecenegi = {
+  id: 40, seferNo: 'GS-2026-000040', aracPlaka: '35 KLM 77', soforAdSoyad: 'Ali Yolcu', kalemSayisi: 5,
+  durum: GridSeferDurum.Yolda, irsaliyeNo: 'IRS-2026-000012', cikisTarihi: '2026-11-27T11:30:00', irsaliyeRevizyonNo: 2,
+};
+const CEVIRI: Record<string, string> = {
+  'GRID_SEFER.YOLDA_EK_UYARISI': 'Ek: {irsaliye} (Rev. {rev})',
+  'GRID_SEFER.EK_ONAY_SEVK': 'Onay: {irsaliye} Rev. {rev}',
+  'GRID_SEFER.EK_ONAY_TOPLU': 'Onay: {n} ürün {irsaliye} Rev. {rev}',
+  'GRID_SEFER.EK_ONAY_SEVK_NUMARASIZ': 'Onay numarasız Rev. {rev}',
+};
+const ceviri = (a: string) => CEVIRI[a] ?? a;
 
 describe('GridSeferSecimiComponent', () => {
   let api: jasmine.SpyObj<GridSeferService>;
@@ -29,7 +42,7 @@ describe('GridSeferSecimiComponent', () => {
         provideRouter([]),
         { provide: GridSeferService, useValue: api },
         { provide: PermissionService, useValue: { canWrite: (kod: string) => yazabilir && kod === YETKI.GRID_NAKLIYE.GRID_SEFERLERI } },
-        { provide: TranslationService, useValue: { currentLang: signal('tr'), translate: (a: string) => a } },
+        { provide: TranslationService, useValue: { currentLang: signal('tr'), translate: ceviri } },
       ],
     });
     fixture = TestBed.createComponent(GridSeferSecimiComponent);
@@ -49,6 +62,123 @@ describe('GridSeferSecimiComponent', () => {
     expect(Array.from(secim().options).map((o) => o.textContent?.trim()))
       .toEqual(['GRID_SEFER.SECILMEDI', 'GS-2026-000045 · 34 ABC 123 · Ayşe Örnek', 'GS-2026-000046 · 06 XYZ 9 · Mehmet Deneme']);
     expect(secim().value).toBe('');
+    expect(kok().querySelectorAll('optgroup').length).withContext('yola çıkmış sefer yoksa ikinci grup çizilmez').toBe(1);
+  });
+
+  it('seferler iki grupta gösterilir: Yükleniyor ve yola çıkmış (irsaliye no ve çıkış günüyle)', () => {
+    kur([A, Y]);
+    const gruplar = Array.from(kok().querySelectorAll('optgroup'));
+    expect(gruplar.map((g) => [g.label, g.getAttribute('data-sefer-grubu')]))
+      .toEqual([['GRID_SEFER.GRUP_YUKLENIYOR', 'yukleniyor'], ['GRID_SEFER.GRUP_YOLDA', 'yolda']]);
+    expect(Array.from(gruplar[1].querySelectorAll('option')).map((o) => [o.value, o.textContent?.trim()]))
+      .toEqual([['40', 'GS-2026-000040 · 35 KLM 77 · Ali Yolcu · IRS-2026-000012 · 27.11.2026']]);
+  });
+
+  it('yola çıkmış sefer seçilince seçimin altında irsaliyeye ek uyarısı çıkar; Yükleniyor seferde çıkmaz', () => {
+    const c = kur([A, Y]);
+    secim().value = '40';
+    secim().dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(c.secili()).toBe(40);
+    const uyari = kok().querySelector('[data-yolda-uyarisi]');
+    expect([uyari?.getAttribute('role'), uyari?.textContent?.trim()])
+      .withContext('Rev. N+1 (N = irsaliyeRevizyonNo)').toEqual(['alert', 'Ek: IRS-2026-000012 (Rev. 3)']);
+    expect(c.irsaliyeyeEk()).withContext('irsaliyeye ek onayı').toBeTrue();
+    secim().value = '45';
+    secim().dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(kok().querySelector('[data-yolda-uyarisi]')).toBeNull();
+    expect(c.irsaliyeyeEk()).toBeFalse();
+  });
+
+  it('irsaliye numarası gelmemiş yola çıkmış seferde uyarı numarasız metinle çıkar', () => {
+    const c = kur([{ ...Y, irsaliyeNo: null }]);
+    c.sec('40');
+    fixture.detectChanges();
+    expect(kok().querySelector('[data-yolda-uyarisi]')?.textContent?.trim()).toBe('GRID_SEFER.YOLDA_EK_UYARISI_NUMARASIZ');
+  });
+
+  it('hatırlanan sefer yola çıkmışsa önerilmez (seçim "Seçilmedi") ve hatırlanan değer silinir', () => {
+    hatirlanan = 40;
+    const c = kur([A, Y]);
+    fixture.detectChanges();
+    expect([c.secili(), secim().value, hatirlanan]).toEqual([null, '', null]);
+    expect(kok().querySelector('[data-yolda-uyarisi]')).toBeNull();
+  });
+
+  it('yola çıkmış sefer seçmek hatırlanan Yükleniyor seferi değiştirmez', () => {
+    hatirlanan = 45;
+    const c = kur([A, Y]);
+    expect(c.secili()).toBe(45);
+    c.sec('40');
+    expect([c.secili(), hatirlanan]).toEqual([40, 45]);
+    expect(api.sonSeciliSeferiKaydet).not.toHaveBeenCalledWith(40);
+  });
+
+  it('yenile: kullanıcının seçtiği yola çıkmış sefer listede kaldıkça seçili kalır', () => {
+    const c = kur([A, Y]);
+    c.sec('40');
+    c.yenile();
+    expect(c.secili()).toBe(40);
+  });
+
+  it('yenile: seçili Yükleniyor sefer arada yola çıktıysa seçim düşer (kendiliğinden irsaliyeye ek olmaz)', () => {
+    const c = kur([A, B]);
+    c.sec('45');
+    api.acikSeferler.and.returnValue(of({ isSuccess: true, value: [{ ...A, durum: GridSeferDurum.Yolda, irsaliyeNo: 'IRS-2026-000013' }, B] }));
+    c.yenile();
+    expect([c.secili(), hatirlanan]).toEqual([null, null]);
+    fixture.detectChanges();
+    const not = kok().querySelector('[data-secim-dustu]');
+    expect(not?.textContent?.trim()).withContext('seçim sessizce düşmez').toBe('GRID_SEFER.SECIM_DUSTU');
+    expect(secim().getAttribute('aria-describedby')).toBe(not!.id);
+    c.sec('46');
+    fixture.detectChanges();
+    expect(kok().querySelector('[data-secim-dustu]')).withContext('yeni seçim notu kaldırır').toBeNull();
+    expect(secim().getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('seçili sefer listeden yalnız kalktıysa (yola çıkmadı) "seçim düştü" notu çıkmaz', () => {
+    const c = kur([A, B]);
+    c.sec('45');
+    api.acikSeferler.and.returnValue(of({ isSuccess: true, value: [B] }));
+    c.yenile();
+    fixture.detectChanges();
+    expect([c.secili(), kok().querySelector('[data-secim-dustu]')]).toEqual([null, null]);
+  });
+
+  it('Yolda uyarısı seçim kutusuna aria-describedby ile bağlıdır', () => {
+    const c = kur([A, Y]);
+    c.sec('40');
+    fixture.detectChanges();
+    const uyari = kok().querySelector('[data-yolda-uyarisi]')!;
+    expect(secim().getAttribute('aria-describedby')).toBe(uyari.id);
+  });
+
+  it('ek onayı metni yalnız Yolda seçiminde vardır: tekil, toplu (adetle) ve numarasız', () => {
+    const c = kur([A, Y, { ...Y, id: 41, irsaliyeNo: null, irsaliyeRevizyonNo: 0 }]);
+    c.sec('45');
+    expect(c.ekOnayMesaji()).toBeNull();
+    c.sec('40');
+    expect([c.ekOnayMesaji(), c.ekOnayMesaji(3)]).toEqual(['Onay: IRS-2026-000012 Rev. 3', 'Onay: 3 ürün IRS-2026-000012 Rev. 3']);
+    c.sec('41');
+    expect(c.ekOnayMesaji()).toBe('Onay numarasız Rev. 1');
+  });
+
+  it('yenile düğmesi yüklenirken kapanmaz: aria-busy ile bildirilir ve tıklama yok sayılır', () => {
+    kur([A]);
+    const yanit = new Subject<ApiResult<GridSeferSecenegi[]>>();
+    api.acikSeferler.and.returnValue(yanit);
+    const dugme = kok().querySelector<HTMLButtonElement>('[data-sefer-yenile]')!;
+    dugme.click();
+    fixture.detectChanges();
+    const cagri = api.acikSeferler.calls.count();
+    expect([dugme.disabled, dugme.getAttribute('aria-busy')]).toEqual([false, 'true']);
+    dugme.click();
+    expect(api.acikSeferler.calls.count()).toBe(cagri);
+    yanit.next({ isSuccess: true, value: [A] });
+    fixture.detectChanges();
+    expect(dugme.getAttribute('aria-busy')).toBe('false');
   });
 
   it('seçilen sefer hatırlanır; "Seçilmedi"ye dönülünce hatırlanan değer silinir', () => {
@@ -94,7 +224,7 @@ describe('GridSeferSecimiComponent', () => {
         provideRouter([]),
         { provide: GridSeferService, useValue: api },
         { provide: PermissionService, useValue: { canWrite: () => false } },
-        { provide: TranslationService, useValue: { currentLang: signal('tr'), translate: (a: string) => a } },
+        { provide: TranslationService, useValue: { currentLang: signal('tr'), translate: ceviri } },
       ],
     });
     fixture = TestBed.createComponent(GridSeferSecimiComponent);

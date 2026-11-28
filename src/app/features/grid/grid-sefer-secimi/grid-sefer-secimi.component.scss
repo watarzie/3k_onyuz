@@ -27,3 +27,29 @@
 
   &--hata { color: var(--dangerColor); }
 }
+
+// Yola çıkmış sefer seçildi: kesilmiş irsaliyeye ek uyarısı (seçimin hemen altında, uyarı tonunda).
+.gss__uyari {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--warningColor) 45%, var(--borderColor));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warningColor) 10%, var(--whiteColor));
+  color: color-mix(in srgb, var(--warningColor) 60%, var(--blackColor));
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+
+  i { font-size: 16px; line-height: 1.25; }
+  span { overflow-wrap: anywhere; }
+
+  // "Seçim düştü" notu: bilgi tonunda (uyarıdan ayrılsın).
+  &--bilgi {
+    border-color: color-mix(in srgb, var(--infoColor) 40%, var(--borderColor));
+    background: color-mix(in srgb, var(--infoColor) 8%, var(--whiteColor));
+    color: color-mix(in srgb, var(--infoColor) 70%, var(--blackColor));
+  }
+}

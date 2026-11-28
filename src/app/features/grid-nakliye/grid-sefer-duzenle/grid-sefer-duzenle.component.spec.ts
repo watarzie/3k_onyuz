@@ -18,7 +18,8 @@ const DETAY: GridSeferDetayi = {
   id: 45, seferNo: 'GS-2026-000045', durum: GridSeferDurum.Yukleniyor, aracId: 3, aracPlaka: '34 ABC 123', soforId: 7,
   soforAdSoyad: 'Ayşe Örnek', aciklama: 'Sabah', olusturmaTarihi: '2026-11-27T08:00:00', cikisTarihi: null, projeSayisi: 0,
   kalemSayisi: 0, toplamMiktar: 0, teslimAlinanMiktar: 0, yoldaKalemSayisi: 0, version: 11, iptalGerekcesi: null,
-  olusturan: null, cikaran: null, gizliKalemSayisi: 0, kayitlar: [],
+  olusturan: null, cikaran: null, gizliKalemSayisi: 0, kayitlar: [], irsaliyeNo: null, irsaliyeTarihi: null,
+  irsaliyeRevizyonNo: 0,
 };
 
 describe('GridSeferDuzenleComponent', () => {

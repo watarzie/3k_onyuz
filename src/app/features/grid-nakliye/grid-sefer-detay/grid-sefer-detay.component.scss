@@ -63,6 +63,52 @@
   .gsd-satir--geri td { opacity: .55; }
 }
 
+// Kayıtlar kartının sağ üstü: "Geri alınanları göster" anahtarı ve "Sevk kaydı bağla".
+.gsd-kayit-islemleri {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+// İrsaliye revizyonu ("Rev. 2"): irsaliye numarasının yanında küçük hap.
+.gsd-rev {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warningColor) 13%, var(--whiteColor));
+  color: color-mix(in srgb, var(--warningColor) 65%, var(--blackColor));
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+// İrsaliye tarihi numaranın altında (dar sütunda numara ve "Rev." aynı satırda kalır).
+.gsd-irsaliye-tarihi {
+  display: block;
+  margin-top: 2px;
+}
+
+// İrsaliye kesildikten sonra eklenen kayıt: ürün açıklamasının altında rozet.
+.gsd-ek {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warningColor) 12%, var(--whiteColor));
+  color: color-mix(in srgb, var(--warningColor) 65%, var(--blackColor));
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+
+  i { font-size: 13px; }
+}
+
+.gsd-tablo .tl-aciklama .gsd-ek { display: flex; width: fit-content; }
+
 .gsd-gizli-not {
   display: flex;
   align-items: center;
