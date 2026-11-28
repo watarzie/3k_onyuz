@@ -1,3 +1,5 @@
+import { SandikDurum } from '../../core/constants/enums';
+
 // ===== Sandık açılış/kapanış olayları ve istatistiği =====
 
 /** Sunucudaki SandikDurumOlayTuru. */
@@ -16,6 +18,12 @@ export enum SandikDurumOlayKaynagi {
 
 /** Sunucudaki SandikDurumOlayKurali.NotEnFazlaUzunluk ile aynı. */
 export const SANDIK_ACMA_NOTU_EN_FAZLA = 500;
+
+/** Sunucudaki toplu kalite onayı sınırı: tek istekte en fazla bu kadar sandık. */
+export const SANDIK_KALITE_TOPLU_EN_FAZLA = 250;
+
+/** Sunucudaki kalite onayı kaldırma gerekçesi sınırı (kırpılmış metin). */
+export const SANDIK_KALITE_GEREKCE_EN_FAZLA = 500;
 
 /** Tek açılış/kapanış olayı (sandık zaman çizelgesi ve istatistikteki son olaylar). */
 export interface SandikDurumOlayi {
@@ -95,6 +103,29 @@ export function sandikTarihMetni(tarih: string | null | undefined): string | nul
   if (Number.isNaN(t.getTime())) return null;
   const iki = (n: number) => String(n).padStart(2, '0');
   return `${iki(t.getDate())}.${iki(t.getMonth() + 1)}.${t.getFullYear()} ${iki(t.getHours())}:${iki(t.getMinutes())}`;
+}
+
+/** Kalite onayı yalnız kapalı (durumId 3) ve henüz onaylanmamış sandığa verilir (sunucu kuralının aynası). */
+export function sandikKaliteOnayiBekliyorMu(s: { durumId: number; kaliteOnayliMi?: boolean }): boolean {
+  return s.durumId === SandikDurum.Hazir && s.kaliteOnayliMi !== true;
+}
+
+/** Kalite onay rozetinin ipucu: "Kalite onayı: Ali Veli · 24.10.2026 14:32"; bilinmeyen parça yazılmaz. */
+export function sandikKaliteOnayMetni(s: {
+  kaliteOnaylayanAdi?: string | null;
+  kaliteOnayTarihi?: string | null;
+}): string {
+  const parcalar = [s.kaliteOnaylayanAdi?.trim(), sandikTarihMetni(s.kaliteOnayTarihi)].filter(Boolean);
+  return parcalar.length ? `Kalite onayı: ${parcalar.join(' · ')}` : 'Kalite onayı';
+}
+
+/**
+ * Hata yanıtındaki `issues` metin listesi (toplu kalite onayında kapalı olmayan sandık numaraları, doğal sırada);
+ * `ApiResult` bu alanı tanımlamadığı için güvenli daraltılır. Yoksa boş.
+ */
+export function hataSorunMetinleri(yanit: unknown): string[] {
+  const issues = (yanit as { issues?: unknown } | null)?.issues;
+  return Array.isArray(issues) ? issues.filter((s): s is string => typeof s === 'string' && !!s.trim()) : [];
 }
 
 /** Sandık kartındaki eksik uyarısı ("Eksik: 2 ürün / 5 adet"); eksik yoksa null. */

@@ -7,7 +7,7 @@ import {
   ApiResult, SandikDto, SandikDetayDto, SandikEkleDto, ManuelUrunEkleDto,
   UrunGuncelleDto, UrunTasiDto, SandikOzellikGuncelleDto, SandikIcerikBilgisiGuncelleDto,
   CekiSatiriAnaVeriGuncelleDto, CekiSatirlariSilDto, CekiSatirlariSilResultDto,
-  EksikUrunForSandikDto, SandikDuzeltmeDurumuDto, SandikDurumOlayi
+  EksikUrunForSandikDto, SandikDuzeltmeDurumuDto, SandikDurumOlayi, SandikKaliteOnaySonucDto
 } from '../../shared/models/index';
 
 /**
@@ -118,6 +118,26 @@ export class SandikService {
   /** Sandığın açılış/kapanış zaman çizelgesi (en yeniden eskiye). */
   durumGecmisi(sandikId: number): Observable<ApiResult<SandikDurumOlayi[]>> {
     return this.api.get<SandikDurumOlayi[]>(API.SANDIK.DURUM_GECMISI(sandikId));
+  }
+
+  // ===== Kalite Onayı (sandik-kalite-onayi W) =====
+
+  /** Kapalı sandığı kalite onaylı işaretler; zaten onaylıysa sunucu atlar (zatenOnayliSayisi). */
+  kaliteOnayla(sandikId: number): Observable<ApiResult<SandikKaliteOnaySonucDto>> {
+    return this.api.post<SandikKaliteOnaySonucDto>(API.SANDIK.KALITE_ONAYLA, { sandikId });
+  }
+
+  /** Ya hep ya hiç: kapalı olmayan sandık varsa sunucu 400 döner ve hiçbirini onaylamaz. */
+  topluKaliteOnayla(
+    projeId: number,
+    sandikIds: number[]
+  ): Observable<ApiResult<SandikKaliteOnaySonucDto>> {
+    return this.api.post<SandikKaliteOnaySonucDto>(API.SANDIK.TOPLU_KALITE_ONAYLA, { projeId, sandikIds });
+  }
+
+  /** Kalite onayını kaldırır; gerekçe zorunludur. */
+  kaliteOnayiKaldir(sandikId: number, gerekce: string): Observable<ApiResult<unknown>> {
+    return this.api.post<unknown>(API.SANDIK.KALITE_ONAYI_KALDIR, { sandikId, gerekce });
   }
 
   lokasyonGuncelle(sandikIds: number[], depoLokasyonId: number): Observable<ApiResult<unknown>> {

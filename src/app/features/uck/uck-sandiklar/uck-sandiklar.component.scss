@@ -449,6 +449,51 @@
   i { font-size: 12px; flex-shrink: 0; }
 }
 
+// Kalite onayı: eksik uyarısıyla aynı hap ölçüsü; düğmeler kartın routerLink'ine düşmez (z-index + stopPropagation).
+.card-kalite {
+  margin-top: 2px; align-self: flex-start; max-width: 100%;
+  display: inline-flex; align-items: center; gap: 4px; min-width: 0;
+}
+.card-kalite-rozet {
+  display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--successColor) 9%, var(--whiteColor));
+  border: 1px solid color-mix(in srgb, var(--successColor) 32%, transparent);
+  color: color-mix(in srgb, var(--successColor) 62%, var(--blackColor));
+  font-size: 10.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help;
+  i { font-size: 12px; flex-shrink: 0; }
+}
+.card-kalite-btn,
+.card-kalite-kaldir {
+  position: relative; z-index: 2; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--borderColor); background: var(--whiteColor);
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+  &:disabled { opacity: .7; cursor: wait; }
+  .spinner-border { width: .7rem; height: .7rem; border-width: .12em; }
+}
+.card-kalite-btn {
+  gap: 3px; height: 22px; padding: 0 7px; border-radius: 6px;
+  border-color: color-mix(in srgb, var(--successColor) 32%, transparent);
+  background: color-mix(in srgb, var(--successColor) 6%, var(--whiteColor));
+  color: color-mix(in srgb, var(--successColor) 62%, var(--blackColor));
+  font-size: 11px; font-weight: 700; white-space: nowrap;
+  i { font-size: 12px; }
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--successColor) 13%, var(--whiteColor));
+    border-color: color-mix(in srgb, var(--successColor) 50%, transparent);
+  }
+}
+.card-kalite-kaldir {
+  flex-shrink: 0; width: 22px; height: 22px; padding: 0; border-radius: 6px;
+  color: var(--bodyColor); font-size: 13px; line-height: 1;
+  &:hover:not(:disabled),
+  &:focus-visible {
+    border-color: color-mix(in srgb, var(--dangerColor) 40%, transparent);
+    background: color-mix(in srgb, var(--dangerColor) 8%, var(--whiteColor));
+    color: var(--dangerColor);
+  }
+}
+
 // Meta
 .card-meta {
   display: flex; align-items: center; gap: 10px;

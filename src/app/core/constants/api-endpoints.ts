@@ -207,6 +207,10 @@ export const API = {
     SEVKIYAT_DUZELTME_TAMAMLA: `${BASE}/sandik/sevkiyat-duzeltme-tamamla`,
     SEVKIYAT_DUZELTME_TOPLU_TAMAMLA: `${BASE}/sandik/sevkiyat-duzeltme-toplu-tamamla`,
     SEVK_SONRASI_DUZELTME: (sandikId: number) => `${BASE}/sandik/${sandikId}/sevk-sonrasi-duzeltme`,
+    /** Kalite onayı (sandik-kalite-onayi W): yalnız kapalı sandık; toplu uç ya hep ya hiç. */
+    KALITE_ONAYLA: `${BASE}/sandik/kalite-onayla`,
+    TOPLU_KALITE_ONAYLA: `${BASE}/sandik/toplu-kalite-onayla`,
+    KALITE_ONAYI_KALDIR: `${BASE}/sandik/kalite-onayi-kaldir`,
     DURUM_GECMISI: (sandikId: number) => `${BASE}/sandik/${sandikId}/durum-gecmisi`,
     MANUEL_URUN_SIL: `${BASE}/sandik/manuel-urun-sil`,
     SIL: `${BASE}/sandik/sil`,

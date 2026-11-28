@@ -54,14 +54,17 @@
 </div>
 
 <!-- Stat Cards -->
+<!-- Geniş ekranda tek satır (eskisi gibi); dar ekranda ikişerli, beş kart sıkışmaz. -->
 <div class="row g-3 mb-4">
-  <div class="col"><app-stat-card [value]="sandiklar().length" label="Toplam Sandık" icon="ri-archive-stack-line"
+  <div class="col-6 col-xl"><app-stat-card [value]="sandiklar().length" label="Toplam Sandık" icon="ri-archive-stack-line"
       color="primary" /></div>
-  <div class="col"><app-stat-card [value]="hazirCount" label="Kapandı" icon="ri-lock-line" color="success" /></div>
-  <div class="col"><app-stat-card [value]="hazirlaniyorCount" label="Hazırlanıyor" icon="ri-settings-3-line"
+  <div class="col-6 col-xl"><app-stat-card [value]="hazirCount" label="Kapandı" icon="ri-lock-line" color="success" /></div>
+  <div class="col-6 col-xl"><app-stat-card [value]="hazirlaniyorCount" label="Hazırlanıyor" icon="ri-settings-3-line"
       color="warning" /></div>
-  <div class="col"><app-stat-card [value]="sevkedildiCount" label="Sevk Edildi" icon="ri-truck-line" color="info" />
+  <div class="col-6 col-xl"><app-stat-card [value]="sevkedildiCount" label="Sevk Edildi" icon="ri-truck-line" color="info" />
   </div>
+  <div class="col-6 col-xl"><app-stat-card [value]="kaliteOnayliCount()" label="Kalite Onaylı" icon="ri-shield-check-line"
+      color="success" class="us-kalite-sayim" /></div>
 </div>
 
 <!-- Sandık Grid -->
@@ -77,6 +80,20 @@
           <i class="ri-map-pin-line me-1"></i> {{ loc }}
         </button>
         }
+      </div>
+      }
+      @if (sandiklar().length > 0) {
+      <div class="d-flex gap-1" role="group" aria-label="Kalite onayı süzgeci">
+        <button type="button" class="btn btn-sm btn-filter us-suzgec-kalite-onayli"
+          [ngClass]="{'active': kaliteSuzgeci() === 'onayli'}" [attr.aria-pressed]="kaliteSuzgeci() === 'onayli'"
+          (click)="toggleKaliteSuzgeci('onayli')">
+          <i class="ri-shield-check-line me-1"></i> Kalite onaylı ({{ kaliteOnayliCount() }})
+        </button>
+        <button type="button" class="btn btn-sm btn-filter us-suzgec-onay-bekleyen"
+          [ngClass]="{'active': kaliteSuzgeci() === 'bekleyen'}" [attr.aria-pressed]="kaliteSuzgeci() === 'bekleyen'"
+          (click)="toggleKaliteSuzgeci('bekleyen')" title="Kapalı ve kalite onayı verilmemiş sandıklar">
+          <i class="ri-shield-line me-1"></i> Onay bekleyen ({{ kaliteBekleyenCount() }})
+        </button>
       </div>
       }
 
@@ -109,6 +126,18 @@
         @if (canAssignLocation()) {
         <button type="button" class="tz-btn" [disabled]="selectedSandikIds().size === 0" (click)="topluLokasyonAtaModal()">
           <i class="ri-map-pin-add-line tz-ico-info"></i>Toplu Lokasyon
+        </button>
+        }
+        @if (canKaliteOnayla()) {
+        <button type="button" class="tz-btn us-toplu-kalite-onayla"
+          [disabled]="topluKaliteSaving() || selectedSandikIds().size === 0" (click)="seciliSandiklariKaliteOnayla()"
+          title="Seçili kapalı sandıklara kalite onayı verir">
+          @if (topluKaliteSaving()) {
+          <span class="spinner-border spinner-border-sm"></span>
+          } @else {
+          <i class="ri-shield-check-line tz-ico-success"></i>
+          }
+          Seçilenleri Onayla
         </button>
         }
       </div>
@@ -226,6 +255,37 @@
           @if (sandikEksikMetni(s); as eksik) {
           <div class="card-eksik" role="status" [title]="eksik + ' — ayrıntı sandık detayında'">
             <i class="ri-error-warning-fill" aria-hidden="true"></i>{{ eksik }}
+          </div>
+          }
+          <!-- Kalite onayı: bilgi amaçlı, sevki engellemez; rozet kilitli/sevkli kartta da görünür. -->
+          @if (s.kaliteOnayliMi) {
+          <div class="card-kalite">
+            <span class="card-kalite-rozet" [title]="sandikKaliteOnayMetni(s)">
+              <i class="ri-shield-check-fill" aria-hidden="true"></i>Kalite onaylı
+              <span class="visually-hidden">({{ sandikKaliteOnayMetni(s) }})</span>
+            </span>
+            @if (canKaliteOnayla()) {
+            <button type="button" class="card-kalite-kaldir" (click)="kaliteOnayiKaldir($event, s)"
+              [disabled]="isKaliteSaving(s)" title="Kalite onayını kaldır" aria-label="Kalite onayını kaldır">
+              @if (isKaliteSaving(s)) {
+              <span class="spinner-border spinner-border-sm"></span>
+              } @else {
+              <i class="ri-close-line" aria-hidden="true"></i>
+              }
+            </button>
+            }
+          </div>
+          } @else if (canKaliteOnayla() && isKaliteOnaylanabilir(s)) {
+          <div class="card-kalite">
+            <button type="button" class="card-kalite-btn" (click)="kaliteOnayla($event, s)"
+              [disabled]="isKaliteSaving(s)" title="Kalite onayı ver">
+              @if (isKaliteSaving(s)) {
+              <span class="spinner-border spinner-border-sm"></span>
+              } @else {
+              <i class="ri-shield-check-line" aria-hidden="true"></i>
+              }
+              Kalite Onayla
+            </button>
           </div>
           }
           <!-- Meta -->

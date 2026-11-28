@@ -50,6 +50,11 @@ export const YETKI = {
     SANDIK_ACILIS_ISTATISTIGI: 'sandik-acilis-istatistigi',
     /** Barkod etiketi: seçilen sandık ve ürünlerin Grid etiketleri (PDF veya Godex EZPL); veri değiştirmez (R). */
     BARKOD_ETIKET: 'barkod-etiket',
+    /**
+     * Sandık kalite onayı (W): kapalı sandığı kalite onaylı işaretler ve gerekçeyle kaldırır. Kök düzey işlem izni
+     * (rotasız); onay bilgi amaçlıdır, sevki engellemez.
+     */
+    KALITE_ONAYI: 'sandik-kalite-onayi',
   },
   STOK: { KOK: 'stok', SIL: 'stok-sil' },
   SAHA: {

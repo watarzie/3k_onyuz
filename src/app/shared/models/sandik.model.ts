@@ -31,11 +31,21 @@ export interface SandikDto {
   /** Eksiği olan satır sayısı ve toplam eksik adet; sandık detayındaki satır eksiğiyle aynı hesap. */
   eksikUrunSayisi?: number;
   eksikAdet?: number;
+  /** Kalite onayı: yalnız kapalı sandığa verilir, bilgi amaçlıdır; sevkte korunur. */
+  kaliteOnayliMi: boolean;
+  kaliteOnayTarihi?: string | null;
+  kaliteOnaylayanAdi?: string | null;
   en?: number;
   boy?: number;
   yukseklik?: number;
   netKg?: number;
   grossKg?: number;
+}
+
+/** Kalite onayı (tekli/toplu) sonucu: onaylanan ve zaten onaylı olduğu için atlanan sandık sayısı. */
+export interface SandikKaliteOnaySonucDto {
+  onaylananSayisi: number;
+  zatenOnayliSayisi: number;
 }
 
 export interface SandikDetayDto {

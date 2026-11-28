@@ -10,15 +10,22 @@ import { ToastService } from '../../../core/services/toast.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { LookupService } from '../../../core/services/lookup.service';
 import { PdfService } from '../../../core/services/pdf.service';
-import { ProjeTipi, SevkiyatKilitAcmaTipi } from '../../../core/constants/enums';
+import { ProjeTipi, SandikDurum, SevkiyatKilitAcmaTipi } from '../../../core/constants/enums';
 import { projeTipiBaglami, rotaProjeTipi } from '../../../core/constants/proje-tipi';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { IslemlerMenusuComponent } from '../../../shared/components/islemler-menusu/islemler-menusu.component';
 import { StatCardComponent } from '../../../shared/components/stat-card/stat-card.component';
-import { SandikDto, LookupResponse, ProjeDropdownDto, aktifSahaProjeleri, birNumaraliSandikMi, onayaAlindi, sandikEksikMetni, sandikTarihMetni } from '../../../shared/models/index';
+import {
+  SandikDto, LookupResponse, ProjeDropdownDto, aktifSahaProjeleri, birNumaraliSandikMi, onayaAlindi, sandikEksikMetni,
+  sandikKaliteOnayMetni, sandikKaliteOnayiBekliyorMu, sandikTarihMetni, hataSorunMetinleri,
+  SANDIK_KALITE_GEREKCE_EN_FAZLA, SANDIK_KALITE_TOPLU_EN_FAZLA
+} from '../../../shared/models/index';
 import { SandikGeriAcComponent } from '../../../shared/components/sandik-geri-ac/sandik-geri-ac.component';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
 import { dosyayiKaydet } from '../../../core/services/dosya-kaydet';
+
+/** Kalite süzgeci: onaylı sandıklar ya da onay bekleyen (kapalı ve onaysız) sandıklar. */
+type KaliteSuzgeci = 'onayli' | 'bekleyen';
 
 @Component({
   selector: 'app-uck-sandiklar',
@@ -59,8 +66,10 @@ export class UcKSandiklarComponent implements OnInit {
   canSandiklariSahayaAktar = computed(() =>
     this.projeTipi.tip === ProjeTipi.Normal && this.permissionService.canWrite(YETKI.SAHA.SAHAYA_AKTAR)
   );
+  /** Kalite onayı ver/kaldır (sandik-kalite-onayi W); sunucu da aynı izni ister. */
+  canKaliteOnayla = computed(() => this.permissionService.canWrite(YETKI.SANDIK.KALITE_ONAYI));
   canUseSandikSelection = computed(() =>
-    this.canWriteSandik() || this.canAssignLocation() || this.canSandiklariSahayaAktar()
+    this.canWriteSandik() || this.canAssignLocation() || this.canSandiklariSahayaAktar() || this.canKaliteOnayla()
   );
   canSeeSandikDurumRaporu = computed(() => this.permissionService.hasAccess(this.projeTipi.yetki.ucKSandikDurumRaporu));
   /** Açılış/kapanış istatistiği kenar menüde yok; bu projeyle süzülmüş olarak "Diğer" menüsünden açılır. */
@@ -71,6 +80,7 @@ export class UcKSandiklarComponent implements OnInit {
   geriAcilacakSandik = signal<SandikDto | null>(null);
   readonly sandikTarihMetni = sandikTarihMetni;
   readonly sandikEksikMetni = sandikEksikMetni;
+  readonly sandikKaliteOnayMetni = sandikKaliteOnayMetni;
 
   projeId = signal(0);
   mevcutProje = signal<ProjeDropdownDto | null>(null);
@@ -103,6 +113,23 @@ export class UcKSandiklarComponent implements OnInit {
   // Filter & Search
   searchTerm = signal('');
   selectedLokasyonlar = signal<string[]>([]);
+  /** Kalite süzgeci: onaylı ya da onay bekleyen (kapalı ve onaysız); null ise süzülmez. */
+  kaliteSuzgeci = signal<KaliteSuzgeci | null>(null);
+
+  // Kalite onayı
+  /** Kalite işlemi süren sandıklar; aynı anda birden çok sandık ayrı ayrı işlenebilir. */
+  kaliteSavingIds = signal<ReadonlySet<number>>(new Set());
+  topluKaliteSaving = signal(false);
+  kaliteOnayliCount = computed(() => this.sandiklar().filter(s => s.kaliteOnayliMi === true).length);
+  kaliteBekleyenCount = computed(() => this.sandiklar().filter(s => this.isKaliteOnaylanabilir(s)).length);
+
+  /**
+   * Kartta ve toplu seçimde onaylanabilen sandık: kapalı, onaysız ve kilitli değil. "Onay bekleyen" sayısı ve süzgeci de
+   * bunu kullanır; kilitli (ör. sahaya aktarılmış) sandık bu ekrandan onaylanamadığı için beklemede sayılmaz.
+   */
+  isKaliteOnaylanabilir(sandik: SandikDto): boolean {
+    return !this.isSandikKilitli(sandik) && sandikKaliteOnayiBekliyorMu(sandik);
+  }
 
   // System defined DepoLocations via Lookup
   sistemLokasyonlar = signal<{ id: number, deger: string }[]>([]);
@@ -246,10 +273,17 @@ export class UcKSandiklarComponent implements OnInit {
     this.applyFilters();
   }
 
+  /** Aynı düğmeye ikinci basış süzgeci kaldırır; iki kalite süzgeci birbirini dışlar. */
+  toggleKaliteSuzgeci(suzgec: KaliteSuzgeci) {
+    this.kaliteSuzgeci.set(this.kaliteSuzgeci() === suzgec ? null : suzgec);
+    this.applyFilters();
+  }
+
   applyFilters() {
     let list = this.sandiklar();
     const term = this.searchTerm();
     const locs = this.selectedLokasyonlar();
+    const kalite = this.kaliteSuzgeci();
 
     if (term) {
       list = list.filter(s =>
@@ -259,6 +293,11 @@ export class UcKSandiklarComponent implements OnInit {
     }
     if (locs.length > 0) {
       list = list.filter(s => locs.includes(s.depoLokasyonMetni ?? 'Belirsiz'));
+    }
+    if (kalite === 'onayli') {
+      list = list.filter(s => s.kaliteOnayliMi === true);
+    } else if (kalite === 'bekleyen') {
+      list = list.filter(s => this.isKaliteOnaylanabilir(s));
     }
     this.filtered.set(list);
     this.temizleSevkEdilmisSecimler();
@@ -596,6 +635,186 @@ export class UcKSandiklarComponent implements OnInit {
         this.toast.error('Düzeltme tamamlanırken sunucu ile iletişim kurulamadı.');
       }
     });
+  }
+
+  // ===== Kalite Onayı =====
+
+  isKaliteSaving(sandik: SandikDto): boolean {
+    return this.kaliteSavingIds().has(sandik.id);
+  }
+
+  private kaliteIsleminiIsaretle(sandikId: number, suruyor: boolean) {
+    const set = new Set(this.kaliteSavingIds());
+    if (suruyor) set.add(sandikId);
+    else set.delete(sandikId);
+    this.kaliteSavingIds.set(set);
+  }
+
+  /** Tekil kalite işlemi sunucuda reddedildi (yalnız kapalı, geçerli onay yok, 404, 409): mesaj + güncel durum. */
+  private kaliteRetBildir(mesaj: string) {
+    this.toast.error(mesaj);
+    this.refreshSandiklar();
+  }
+
+  async kaliteOnayla(event: Event, sandik: SandikDto) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (
+      !this.canKaliteOnayla() || !this.isKaliteOnaylanabilir(sandik) ||
+      this.isKaliteSaving(sandik)
+    ) return;
+
+    const onay = await this.confirmService.ask({
+      title: 'Kalite Onayı',
+      message: `<strong>${duzMetin(sandik.sandikNo)}</strong> numaralı sandık kalite onaylı olarak işaretlenecek. Onay bilgi amaçlıdır; sevki etkilemez. Onaylıyor musunuz?`,
+      confirmText: 'Evet, Onayla',
+      cancelText: 'Vazgeç',
+      type: 'success'
+    });
+    if (!onay || this.isKaliteSaving(sandik)) return;
+
+    this.kaliteIsleminiIsaretle(sandik.id, true);
+    this.sandikService.kaliteOnayla(sandik.id).subscribe({
+      next: (res) => {
+        this.kaliteIsleminiIsaretle(sandik.id, false);
+        if (!res.isSuccess) {
+          this.kaliteRetBildir(res.error ?? 'Kalite onayı verilemedi.');
+          return;
+        }
+        if (onayaAlindi(res)) {
+          this.toast.info(`Sandık "${sandik.sandikNo}" kalite onayı talebi yetkili onayına gönderildi.`);
+          return;
+        }
+        if (res.value && res.value.onaylananSayisi === 0 && res.value.zatenOnayliSayisi > 0) {
+          this.toast.info(`Sandık "${sandik.sandikNo}" zaten kalite onaylıydı.`);
+        } else {
+          this.toast.success(`Sandık "${sandik.sandikNo}" kalite onaylandı.`);
+        }
+        this.refreshSandiklar();
+      },
+      error: () => {
+        this.kaliteIsleminiIsaretle(sandik.id, false);
+        this.toast.error('Kalite onayı verilirken sunucu ile iletişim kurulamadı.');
+      }
+    });
+  }
+
+  async kaliteOnayiKaldir(event: Event, sandik: SandikDto) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (!this.canKaliteOnayla() || sandik.kaliteOnayliMi !== true || this.isKaliteSaving(sandik)) return;
+
+    const gerekce = await this.confirmService.askWithReason({
+      title: 'Kalite Onayını Kaldır',
+      message: `<strong>${duzMetin(sandik.sandikNo)}</strong> numaralı sandığın kalite onayı kaldırılacak.<br><small class="text-muted">${duzMetin(sandikKaliteOnayMetni(sandik))}</small>`,
+      confirmText: 'Evet, Kaldır',
+      cancelText: 'Vazgeç',
+      type: 'warning',
+      reason: { label: 'Gerekçe', hint: 'Zorunlu; onayın neden kaldırıldığı kayda yazılır.' }
+    });
+    if (!gerekce) {
+      if (gerekce === '') this.toast.error('Kalite onayını kaldırmak için gerekçe girilmelidir.');
+      return;
+    }
+    // Sunucudaki gerekçe sınırıyla aynı (onay penceresinin genel alanı daha uzun metne izin verir).
+    if (gerekce.length > SANDIK_KALITE_GEREKCE_EN_FAZLA) {
+      this.toast.error(`Gerekçe en fazla ${SANDIK_KALITE_GEREKCE_EN_FAZLA} karakter olabilir.`);
+      return;
+    }
+    if (this.isKaliteSaving(sandik)) return;
+
+    this.kaliteIsleminiIsaretle(sandik.id, true);
+    this.sandikService.kaliteOnayiKaldir(sandik.id, gerekce).subscribe({
+      next: (res) => {
+        this.kaliteIsleminiIsaretle(sandik.id, false);
+        if (!res.isSuccess) {
+          this.kaliteRetBildir(res.error ?? 'Kalite onayı kaldırılamadı.');
+          return;
+        }
+        if (onayaAlindi(res)) {
+          this.toast.info(`Sandık "${sandik.sandikNo}" kalite onayını kaldırma talebi yetkili onayına gönderildi.`);
+          return;
+        }
+        this.toast.success(`Sandık "${sandik.sandikNo}" kalite onayı kaldırıldı.`);
+        this.refreshSandiklar();
+      },
+      error: () => {
+        this.kaliteIsleminiIsaretle(sandik.id, false);
+        this.toast.error('Kalite onayı kaldırılırken sunucu ile iletişim kurulamadı.');
+      }
+    });
+  }
+
+  /**
+   * Seçili sandıkları tek işlemde kalite onaylar. Sunucu ya hep ya hiç çalışır: kapalı olmayan sandık varsa hiçbirini
+   * onaylamaz; bu yüzden çağrıdan önce o sandıklar kullanıcıya söylenir. Zaten onaylı olanları sunucu atlar.
+   */
+  async seciliSandiklariKaliteOnayla() {
+    if (!this.canKaliteOnayla() || this.topluKaliteSaving()) return;
+
+    const selected = this.selectedSandikIds();
+    const secili = this.sandiklar().filter(s => selected.has(s.id));
+    if (secili.length === 0) return;
+
+    if (secili.length > SANDIK_KALITE_TOPLU_EN_FAZLA) {
+      this.toast.warning(
+        `Tek işlemde en fazla ${SANDIK_KALITE_TOPLU_EN_FAZLA} sandık onaylanabilir; ${secili.length} sandık seçili. Seçimi daraltın.`
+      );
+      return;
+    }
+
+    const kapaliOlmayanlar = secili.filter(s => s.durumId !== SandikDurum.Hazir);
+    if (kapaliOlmayanlar.length > 0) {
+      this.toast.warning(
+        `Kalite onayı yalnız kapalı sandığa verilir. Kapalı olmayan seçili sandıklar: ${this.numaraOzeti(kapaliOlmayanlar.map(s => this.getDisplayNo(s.sandikNo)))}. Bu sandıkları seçimden çıkarın.`
+      );
+      return;
+    }
+
+    const onay = await this.confirmService.ask({
+      title: 'Kalite Onayı',
+      message: `Seçili <strong>${secili.length}</strong> sandık (${duzMetin(this.numaraOzeti(secili.map(s => this.getDisplayNo(s.sandikNo))))}) kalite onaylı olarak işaretlenecek. Zaten onaylı olanlar atlanır. Onay bilgi amaçlıdır; sevki etkilemez. Onaylıyor musunuz?`,
+      confirmText: 'Evet, Onayla',
+      cancelText: 'Vazgeç',
+      type: 'success'
+    });
+    if (!onay || this.topluKaliteSaving()) return;
+
+    this.topluKaliteSaving.set(true);
+    this.sandikService.topluKaliteOnayla(this.projeId(), secili.map(s => s.id)).subscribe({
+      next: (res) => {
+        this.topluKaliteSaving.set(false);
+        if (!res.isSuccess) {
+          // Ya hep ya hiç: hiçbir sandık onaylanmadı. Sunucu kapalı olmayanları `issues` ile bildirir; ekran güncellenir.
+          const sorunlar = hataSorunMetinleri(res);
+          const hata = res.error ?? 'Kalite onayı verilemedi.';
+          this.toast.error(sorunlar.length ? `${hata} Sandıklar: ${this.numaraOzeti(sorunlar)}.` : hata);
+          this.refreshSandiklar();
+          return;
+        }
+        if (onayaAlindi(res)) {
+          this.toast.info('Toplu kalite onayı talebi yetkili onayına gönderildi.');
+          return;
+        }
+        const onaylanan = res.value?.onaylananSayisi ?? 0;
+        const zatenOnayli = res.value?.zatenOnayliSayisi ?? 0;
+        this.toast.success(`${onaylanan} sandık onaylandı, ${zatenOnayli} zaten onaylıydı.`);
+        this.selectedSandikIds.set(new Set());
+        this.refreshSandiklar();
+      },
+      error: () => {
+        this.topluKaliteSaving.set(false);
+        this.toast.error('Kalite onayı verilirken sunucu ile iletişim kurulamadı.');
+      }
+    });
+  }
+
+  /** "3, 5, 7 +4": uzun listede mesajı taşırmamak için ilk 10 numara. */
+  private numaraOzeti(numaralar: string[]): string {
+    const ilkler = numaralar.slice(0, 10).join(', ');
+    return numaralar.length > 10 ? `${ilkler} +${numaralar.length - 10}` : ilkler;
   }
 
   private getSecilebilirSandiklar(): SandikDto[] {
