@@ -41,7 +41,7 @@
 
         <!-- TC kimlik no: düzenlemede kutu boş açılır; yer tutucu yalnız maskeli değerdir (tam numara sunucudan gelmez). -->
         <label class="tz-field">
-          <span>{{ 'ARAC_SOFOR.ALAN_TC' | translate }} @if (yeni()) { <b>*</b> }</span>
+          <span>{{ 'ARAC_SOFOR.ALAN_TC' | translate }} @if (tcZorunlu()) { <b>*</b> }</span>
           <input #tc type="text" inputmode="numeric" autocomplete="off" class="form-control" data-alan="tcKimlikNo"
                  [attr.maxlength]="TC_UZUNLUGU" [value]="f.tcKimlikNo" [attr.placeholder]="tcYerTutucu()"
                  [attr.aria-invalid]="h.tcKimlikNo ? 'true' : null" (input)="tcYazildi(tc)" />

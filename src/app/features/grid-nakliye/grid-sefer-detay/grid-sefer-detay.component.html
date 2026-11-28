@@ -1,0 +1,223 @@
+<div class="page-title-area mb-4">
+  <div class="d-flex align-items-start justify-content-between flex-wrap gap-3">
+    <div class="gs-sayfa-baslik">
+      <span class="gs-sayfa-ikon"><i class="ri-truck-line" aria-hidden="true"></i></span>
+      <div>
+        <h2 class="fw-bold mb-1 gsd-baslik">
+          {{ detay()?.seferNo ?? ('MENU.GRID_SEFERLERI' | translate) }}
+          @if (durumEtiketi(); as e) { <span class="tl-hap" data-sefer-durum [attr.data-ton]="e.ton">{{ e.anahtar | translate }}</span> }
+        </h2>
+        <app-breadcrumb [items]="breadcrumb()" />
+      </div>
+    </div>
+    <div class="gsd-islemler">
+      <app-readonly-banner [menuKod]="izin.GRID_SEFERLERI" />
+      @if (detay() && yazabilir() && yukleniyorDurumu()) {
+        <button type="button" class="tz-btn" data-duzenle [disabled]="islemde() || !duzenlenebilir()" (click)="duzenle()">
+          <i class="ri-edit-line tz-ico-primary" aria-hidden="true"></i>{{ 'GRID_SEFER.DUZENLE' | translate }}
+        </button>
+        <button type="button" class="tz-btn tz-btn--danger-hover" data-iptal [disabled]="islemde() || !iptalEdilebilir()"
+                [title]="iptalEdilebilir() ? '' : ('GRID_SEFER.IPTAL_KOSULU' | translate)" (click)="iptalAc()">
+          <i class="ri-close-circle-line tz-ico-danger" aria-hidden="true"></i>{{ 'GRID_SEFER.IPTAL' | translate }}
+        </button>
+        <button type="button" class="tz-btn tz-btn--primary" data-yola-cikti [disabled]="islemde() || !yolaCikabilir()"
+                [title]="yolaCikabilir() ? '' : ('GRID_SEFER.YOLA_CIKTI_KOSULU' | translate)" (click)="yolaCikti()">
+          <i class="ri-truck-line" aria-hidden="true"></i>{{ 'GRID_SEFER.YOLA_CIKTI' | translate }}
+        </button>
+      }
+    </div>
+  </div>
+</div>
+
+@if (hata(); as h) {
+  <section class="trezo-card border-0 bg-white gs-kart">
+    @if (h.bulunamadi) {
+      <div class="tl-bos">
+        <span class="tl-bos__ikon" aria-hidden="true"><i class="ri-route-line"></i></span>
+        <h4>{{ 'GRID_SEFER.BULUNAMADI' | translate }}</h4>
+        <p><a routerLink="/grid-seferleri">{{ 'GRID_SEFER.LISTEYE_DON' | translate }}</a></p>
+      </div>
+    } @else {
+      <div class="tl-durum tl-durum--hata" role="alert">
+        <i class="ri-error-warning-line" aria-hidden="true"></i>
+        <span data-detay-hatasi>{{ h.mesaj || ('GRID_SEFER.DETAY_HATASI' | translate) }}</span>
+        <button type="button" class="tz-btn tz-btn--sm" (click)="yukle()">
+          <i class="ri-refresh-line" aria-hidden="true"></i>{{ 'GRID_SEFER.TEKRAR_DENE' | translate }}
+        </button>
+      </div>
+    }
+  </section>
+} @else if (detay(); as d) {
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+      <app-stat-card [value]="d.projeSayisi" [label]="'GRID_SEFER.KOLON_PROJE' | translate" icon="ri-folder-3-line" />
+    </div>
+    <div class="col-6 col-xl-3">
+      <app-stat-card [value]="d.kalemSayisi" [label]="'GRID_SEFER.KOLON_KALEM' | translate" icon="ri-list-check-2" color="info" />
+    </div>
+    <div class="col-6 col-xl-3">
+      <app-stat-card [value]="ozet()?.teslim ?? ''" [label]="'GRID_SEFER.KOLON_TESLIM' | translate" icon="ri-checkbox-circle-line"
+                     color="success" [hint]="'GRID_SEFER.TESLIM_IPUCU' | translate" />
+    </div>
+    <div class="col-6 col-xl-3">
+      <app-stat-card [value]="d.yoldaKalemSayisi" [label]="'GRID_SEFER.YOLDA_KALEM' | translate" icon="ri-truck-line" color="warning" />
+    </div>
+  </div>
+
+  <section class="trezo-card border-0 bg-white gs-kart mb-4">
+    <dl class="gsd-bilgi">
+      <div><dt>{{ 'GRID_SEFER.KOLON_PLAKA' | translate }}</dt><dd class="gs-plaka" data-plaka>{{ d.aracPlaka }}</dd></div>
+      <div><dt>{{ 'GRID_SEFER.KOLON_SOFOR' | translate }}</dt><dd data-sofor>{{ d.soforAdSoyad }}</dd></div>
+      <div>
+        <dt>{{ 'GRID_SEFER.KOLON_OLUSTURMA' | translate }}</dt>
+        <dd>{{ d.olusturmaTarihi | date: 'dd.MM.yyyy HH:mm' }}@if (d.olusturan) { <small> · {{ d.olusturan }}</small> }</dd>
+      </div>
+      <div>
+        <dt>{{ 'GRID_SEFER.KOLON_CIKIS' | translate }}</dt>
+        <dd>
+          @if (d.cikisTarihi) { {{ d.cikisTarihi | date: 'dd.MM.yyyy HH:mm' }}@if (d.cikaran) { <small> · {{ d.cikaran }}</small> } }
+          @else { <span class="tl-yok">—</span> }
+        </dd>
+      </div>
+      <div class="gsd-bilgi__genis">
+        <dt>{{ 'GRID_SEFER.ALAN_ACIKLAMA' | translate }}</dt>
+        <dd>@if (d.aciklama) { {{ d.aciklama }} } @else { <span class="tl-yok">—</span> }</dd>
+      </div>
+      @if (d.iptalGerekcesi) {
+        <div class="gsd-bilgi__genis gsd-bilgi__iptal">
+          <dt>{{ 'GRID_SEFER.IPTAL_GEREKCESI' | translate }}</dt>
+          <dd data-iptal-gerekcesi>{{ d.iptalGerekcesi }}</dd>
+        </div>
+      }
+    </dl>
+  </section>
+
+  <section class="trezo-card border-0 bg-white gs-kart">
+    <header class="gs-kart__baslik">
+      <div class="gs-kart__metin">
+        <span class="gs-kart__ikon" aria-hidden="true"><i class="ri-file-list-3-line"></i></span>
+        <div>
+          <h3>{{ 'GRID_SEFER.KAYITLAR_BASLIK' | translate }}</h3>
+          <p>{{ 'GRID_SEFER.KAYITLAR_ACIKLAMA' | translate }}</p>
+        </div>
+      </div>
+      @if (geriAlinan() > 0) {
+        <label class="tl-pasif form-check form-switch">
+          <input #geriAl type="checkbox" role="switch" class="form-check-input" data-geri-alinanlar
+                 [checked]="geriAlinanlariGoster()" (change)="geriAlinanlariGoster.set(geriAl.checked)" />
+          <span>{{ 'GRID_SEFER.GERI_ALINANLARI_GOSTER' | translate }} ({{ geriAlinan() }})</span>
+        </label>
+      }
+    </header>
+
+    @if (gizliKalemNotu(); as not) {
+      <div class="gsd-gizli-not" role="note" data-gizli-kalem-notu>
+        <i class="ri-lock-line" aria-hidden="true"></i>{{ not }}
+      </div>
+    }
+
+    @if (gruplar().length) {
+      <div class="tl-tablo-sarmal" [attr.aria-busy]="yukleniyor()">
+        <table class="tl-tablo gsd-tablo">
+          <thead>
+            <tr>
+              <th>{{ 'GRID_SEFER.KOLON_BARKOD' | translate }}</th>
+              <th>{{ 'GRID_SEFER.KOLON_URUN' | translate }}</th>
+              <th>{{ 'GRID_SEFER.KOLON_SANDIK' | translate }}</th>
+              <th>{{ 'GRID_SEFER.KOLON_PARTI' | translate }}</th>
+              <th class="tl-sayi">{{ 'GRID_SEFER.KOLON_MIKTAR' | translate }}</th>
+              <th class="tl-sayi">{{ 'GRID_SEFER.TESLIM_ALINAN' | translate }}</th>
+              <th>{{ 'GRID_SEFER.KOLON_DURUM' | translate }}</th>
+              <th>{{ 'GRID_SEFER.KOLON_SEVK_EDEN' | translate }}</th>
+              <th>{{ 'GRID_SEFER.KOLON_TARIH' | translate }}</th>
+            </tr>
+          </thead>
+          @for (g of gruplar(); track g.anahtar) {
+            <tbody>
+              <tr class="gsd-grup" data-proje-grubu>
+                <th colspan="9" scope="rowgroup">
+                  <i class="ri-folder-3-line" aria-hidden="true"></i>
+                  @if (g.gridBag) {
+                    <a [routerLink]="g.gridBag" data-proje-bag>{{ g.projeNo }}</a>
+                  } @else {
+                    <span data-proje-metin>{{ g.projeNo }}</span>
+                  }
+                  <small>{{ g.etkinKalem }} {{ 'GRID_SEFER.KALEM' | translate }}</small>
+                </th>
+              </tr>
+              @for (k of g.satirlar; track k.id) {
+                <tr [class.gsd-satir--geri]="k.geriAlindi" data-kayit>
+                  <td><code class="gsd-barkod">{{ k.barkodNo }}</code></td>
+                  <td class="tl-aciklama">{{ k.urunAciklama }}</td>
+                  <td>@if (k.sandikNo) { {{ k.sandikNo }} } @else { <span class="tl-yok">—</span> }</td>
+                  <td><span class="gsd-parti">#{{ k.partiNo }}</span> <small>{{ k.partiAnahtari | translate }}</small></td>
+                  <td class="tl-sayi">{{ k.miktarMetni }}</td>
+                  <td class="tl-sayi">{{ k.teslimMetni }}</td>
+                  <td><span class="tl-hap" [attr.data-ton]="k.durumTonu">{{ k.durumAnahtari | translate }}</span></td>
+                  <td>@if (k.sevkEden) { {{ k.sevkEden }} } @else { <span class="tl-yok">—</span> }</td>
+                  <td>{{ k.sevkTarihi | date: 'dd.MM.yyyy HH:mm' }}</td>
+                </tr>
+              }
+            </tbody>
+          }
+        </table>
+      </div>
+    } @else {
+      <div class="tl-bos">
+        <span class="tl-bos__ikon" aria-hidden="true"><i class="ri-inbox-line"></i></span>
+        <h4>{{ 'GRID_SEFER.KAYIT_YOK_BASLIK' | translate }}</h4>
+        <p>{{ (geriAlinan() > 0 ? 'GRID_SEFER.KAYIT_YOK_GERI_ALINAN' : 'GRID_SEFER.KAYIT_YOK') | translate }}</p>
+      </div>
+    }
+  </section>
+} @else {
+  <div class="tl-durum" role="status">
+    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>{{ 'GRID_SEFER.YUKLENIYOR' | translate }}
+  </div>
+}
+
+@if (duzenlePencere() && detay(); as d) {
+  <app-grid-sefer-duzenle [kayit]="d" [guncelSurum]="d.version" (kaydedildi)="duzenlendi($event)" (cakisma)="yukle()"
+                          (kapandi)="duzenlePencere.set(false)" />
+}
+
+@if (iptalPencere()) {
+  <div class="tz-modal-backdrop" (click)="iptalKapat()"></div>
+  <div appTanimPenceresi class="tz-modal" data-ton="danger" role="dialog" aria-modal="true" aria-labelledby="sefer-iptal-baslik"
+       tabindex="-1" (kapatIstendi)="iptalKapat()" data-iptal-penceresi>
+    <div class="tz-modal__header">
+      <span class="tz-modal__icon" aria-hidden="true"><i class="ri-close-circle-line"></i></span>
+      <div class="tz-modal__title">
+        <h5 id="sefer-iptal-baslik">{{ 'GRID_SEFER.IPTAL_BASLIK' | translate }} · {{ detay()?.seferNo }}</h5>
+        <p>{{ 'GRID_SEFER.IPTAL_ACIKLAMA' | translate }}</p>
+      </div>
+      <button type="button" class="tz-modal__close" [attr.aria-label]="'GRID_SEFER.KAPAT' | translate" (click)="iptalKapat()">
+        <i class="ri-close-line" aria-hidden="true"></i>
+      </button>
+    </div>
+    <form class="tz-modal__body" novalidate (submit)="$event.preventDefault(); iptalEt()">
+      @if (iptalHatasi(); as mesaj) {
+        <div class="tp-hata" role="alert"><i class="ri-close-circle-line" aria-hidden="true"></i><div><strong>{{ mesaj }}</strong></div></div>
+      }
+      <label class="tz-field">
+        <span>{{ 'GRID_SEFER.IPTAL_GEREKCESI' | translate }} <b>*</b></span>
+        <textarea #gerekce class="form-control" rows="3" data-iptal-gerekcesi-kutu [attr.maxlength]="SINIR.iptalGerekcesi"
+                  [value]="iptalGerekcesi()" [attr.aria-invalid]="iptalGerekcesiHatali() ? 'true' : null"
+                  (input)="iptalGerekcesi.set(gerekce.value)"></textarea>
+        @if (iptalGerekcesiHatali()) {
+          <small class="tp-alan-hatasi" data-gerekce-hatasi>{{ 'GRID_SEFER.HATA_GEREKCE' | translate }}</small>
+        } @else {
+          <small>{{ iptalGerekcesi().trim().length }} / {{ SINIR.iptalGerekcesi }}</small>
+        }
+      </label>
+      <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
+    </form>
+    <div class="tz-modal__footer">
+      <button type="button" class="tz-btn" [disabled]="islemde()" (click)="iptalKapat()">{{ 'GRID_SEFER.VAZGEC' | translate }}</button>
+      <button type="button" class="tz-btn tz-btn--primary" data-iptal-onayla [disabled]="islemde()" (click)="iptalEt()">
+        @if (islemde()) { <i class="ri-loader-4-line tz-spin" aria-hidden="true"></i> }
+        {{ 'GRID_SEFER.IPTAL_EVET' | translate }}
+      </button>
+    </div>
+  </div>
+}

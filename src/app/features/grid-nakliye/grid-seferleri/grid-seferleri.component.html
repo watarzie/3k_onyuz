@@ -1,0 +1,141 @@
+<div class="page-title-area mb-4">
+  <div class="d-flex align-items-start justify-content-between flex-wrap gap-3">
+    <div class="gs-sayfa-baslik">
+      <span class="gs-sayfa-ikon"><i class="ri-route-line" aria-hidden="true"></i></span>
+      <div>
+        <h2 class="fw-bold mb-1">{{ 'MENU.GRID_SEFERLERI' | translate }}</h2>
+        <app-breadcrumb [items]="breadcrumb()" />
+      </div>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <app-readonly-banner [menuKod]="izin.GRID_SEFERLERI" />
+      @if (yazabilir()) {
+        <button type="button" class="tz-btn tz-btn--primary" data-yeni-sefer (click)="yeni()">
+          <i class="ri-add-line" aria-hidden="true"></i>{{ 'GRID_SEFER.YENI_SEFER' | translate }}
+        </button>
+      }
+    </div>
+  </div>
+</div>
+
+<section class="trezo-card border-0 bg-white gs-kart">
+  <header class="gs-kart__baslik">
+    <div class="gs-kart__metin">
+      <span class="gs-kart__ikon" aria-hidden="true"><i class="ri-truck-line"></i></span>
+      <div>
+        <h3>{{ 'GRID_SEFER.LISTE_BASLIK' | translate }}</h3>
+        <p>{{ 'GRID_SEFER.LISTE_ACIKLAMA' | translate }}</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="tl-arac-cubugu gs-suzgec">
+    <div class="tz-segmented gs-durumlar" role="group" [attr.aria-label]="'GRID_SEFER.KOLON_DURUM' | translate">
+      @for (d of DURUMLAR; track d.durum) {
+        <button type="button" [attr.data-durum]="d.durum ?? 'tumu'" [class.active]="durum() === d.durum"
+                [attr.aria-pressed]="durum() === d.durum" (click)="durumSec(d.durum)">
+          {{ d.anahtar | translate }}
+        </button>
+      }
+    </div>
+    <div class="gs-tarihler">
+      <label class="gs-tarih">
+        <span>{{ 'GRID_SEFER.BASLANGIC' | translate }}</span>
+        <input #bas type="date" class="form-control" data-baslangic [value]="baslangic()"
+               [attr.aria-invalid]="tarihHatali() ? 'true' : null" (change)="baslangicDegisti(bas.value)" />
+      </label>
+      <label class="gs-tarih">
+        <span>{{ 'GRID_SEFER.BITIS' | translate }}</span>
+        <input #bit type="date" class="form-control" data-bitis [value]="bitis()"
+               [attr.aria-invalid]="tarihHatali() ? 'true' : null" (change)="bitisDegisti(bit.value)" />
+      </label>
+    </div>
+    <div class="tl-arama-kutu">
+      <label class="tl-arama">
+        <i class="ri-search-line" aria-hidden="true"></i>
+        <input #aramaKutu type="search" autocomplete="off" data-arama [attr.maxlength]="SINIR.arama"
+               [placeholder]="'GRID_SEFER.ARAMA' | translate" [attr.aria-label]="'GRID_SEFER.ARAMA' | translate"
+               [value]="arama()" (input)="aramaYazildi(aramaKutu.value)" />
+      </label>
+    </div>
+  </div>
+  @if (tarihHatali()) {
+    <div class="gs-tarih-hatasi" role="alert" data-tarih-hatasi>
+      <i class="ri-error-warning-line" aria-hidden="true"></i>{{ 'GRID_SEFER.HATA_TARIH_ARALIGI' | translate }}
+    </div>
+  }
+
+  @if (tarihHatali()) {
+    <!-- Geçersiz aralıkta istek gönderilmez; önceki sonucun tablosu da gösterilmez (süzgeçle uyuşmaz). -->
+  } @else if (hata() !== null) {
+    <div class="tl-durum tl-durum--hata" role="alert">
+      <i class="ri-error-warning-line" aria-hidden="true"></i>
+      <span data-liste-hatasi>{{ hata() || ('GRID_SEFER.LISTE_HATASI' | translate) }}</span>
+      <button type="button" class="tz-btn tz-btn--sm" (click)="yukle()">
+        <i class="ri-refresh-line" aria-hidden="true"></i>{{ 'GRID_SEFER.TEKRAR_DENE' | translate }}
+      </button>
+    </div>
+  } @else if (sonuc(); as s) {
+    @if (s.items.length) {
+      <div class="tl-tablo-sarmal" [attr.aria-busy]="yukleniyor()">
+        <table class="tl-tablo">
+          <thead>
+            <tr>
+              <th>{{ 'GRID_SEFER.KOLON_SEFER_NO' | translate }}</th>
+              <th>{{ 'GRID_SEFER.KOLON_DURUM' | translate }}</th>
+              <th>{{ 'GRID_SEFER.KOLON_PLAKA' | translate }}</th>
+              <th>{{ 'GRID_SEFER.KOLON_SOFOR' | translate }}</th>
+              <th>{{ 'GRID_SEFER.KOLON_OLUSTURMA' | translate }}</th>
+              <th>{{ 'GRID_SEFER.KOLON_CIKIS' | translate }}</th>
+              <th class="tl-sayi">{{ 'GRID_SEFER.KOLON_PROJE' | translate }}</th>
+              <th class="tl-sayi">{{ 'GRID_SEFER.KOLON_KALEM' | translate }}</th>
+              <th>{{ 'GRID_SEFER.KOLON_TESLIM' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (sefer of satirlar(); track sefer.id) {
+              <tr [class.tl-satir--pasif]="sefer.soluk">
+                <td class="tl-ana">
+                  <a class="gs-sefer-no" [routerLink]="['/grid-seferleri', sefer.id]" data-sefer-bag>{{ sefer.seferNo }}</a>
+                </td>
+                <td><span class="tl-hap" [attr.data-ton]="sefer.durumTonu">{{ sefer.durumAnahtari | translate }}</span></td>
+                <td class="gs-plaka">{{ sefer.aracPlaka }}</td>
+                <td>{{ sefer.soforAdSoyad }}</td>
+                <td>{{ sefer.olusturmaTarihi | date: 'dd.MM.yyyy HH:mm' }}</td>
+                <td>@if (sefer.cikisTarihi) { {{ sefer.cikisTarihi | date: 'dd.MM.yyyy HH:mm' }} } @else { <span class="tl-yok">—</span> }</td>
+                <td class="tl-sayi">{{ sefer.projeSayisi }}</td>
+                <td class="tl-sayi">{{ sefer.kalemSayisi }}</td>
+                <td>
+                  <div class="gs-ilerleme" [title]="sefer.ilerlemeYuzde + '%'">
+                    <span class="gs-ilerleme__metin" data-ilerleme>{{ sefer.ilerlemeMetni }}</span>
+                    <span class="gs-ilerleme__cubuk" aria-hidden="true"><span [style.width.%]="sefer.ilerlemeYuzde"></span></span>
+                    @if (sefer.yoldaKalemSayisi > 0) {
+                      <small class="gs-ilerleme__yolda" data-yolda>{{ sefer.yoldaKalemSayisi }} {{ 'GRID_SEFER.KALEM_YOLDA' | translate }}</small>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-server-pager [pageNumber]="s.pageNumber" [pageSize]="s.pageSize" [totalCount]="s.totalCount"
+        [totalPages]="s.totalPages" [hasPreviousPage]="s.hasPreviousPage" [hasNextPage]="s.hasNextPage"
+        [pageSizeOptions]="SAYFA_BOYUTLARI" (pageChange)="sayfaDegisti($event)" (pageSizeChange)="boyutDegisti($event)" />
+    } @else {
+      <div class="tl-bos">
+        <span class="tl-bos__ikon" aria-hidden="true"><i class="ri-route-line"></i></span>
+        <h4>{{ 'GRID_SEFER.BOS_BASLIK' | translate }}</h4>
+        <p data-bos-aciklama>{{ bosAciklamasi() | translate }}</p>
+      </div>
+    }
+  } @else {
+    <div class="tl-durum" role="status">
+      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>{{ 'GRID_SEFER.YUKLENIYOR' | translate }}
+    </div>
+  }
+</section>
+
+@if (yeniPencere()) {
+  <app-grid-sefer-duzenle (kaydedildi)="acildi($event)" (cakisma)="yukle()" (kapandi)="yeniPencere.set(false)" />
+}

@@ -1,0 +1,39 @@
+@if (!yetkisiz()) {
+<div class="gss" data-sefer-secimi>
+  <label class="form-label fw-semibold" [attr.for]="alanId">
+    {{ 'GRID_SEFER.SECIM_ETIKET' | translate }}
+    <small class="gss__istege-bagli">· {{ 'GRID_SEFER.ISTEGE_BAGLI' | translate }}</small>
+  </label>
+  <div class="gss__satir">
+    <select #secim class="form-select" [id]="alanId" data-sefer-sec [disabled]="yukleniyor()"
+            (change)="sec(secim.value)">
+      <option value="" [selected]="secili() === null">{{ 'GRID_SEFER.SECILMEDI' | translate }}</option>
+      @for (s of secenekSatirlari(); track s.id) {
+        <option [value]="s.id" [selected]="secili() === s.id">{{ s.metin }}</option>
+      }
+    </select>
+    <button type="button" class="tz-btn tz-btn--icon" data-sefer-yenile [disabled]="yukleniyor()"
+            [title]="'GRID_SEFER.LISTEYI_YENILE' | translate" [attr.aria-label]="'GRID_SEFER.LISTEYI_YENILE' | translate"
+            (click)="yenile()">
+      <i [class]="yukleniyor() ? 'ri-loader-4-line tz-spin' : 'ri-refresh-line'" aria-hidden="true"></i>
+    </button>
+  </div>
+  @if (hata() !== null) {
+    <small class="gss__not gss__not--hata" role="alert" data-sefer-hatasi>
+      {{ hata() || ('GRID_SEFER.ACIK_LISTE_HATASI' | translate) }}
+    </small>
+  } @else if (bos()) {
+    <small class="gss__not" data-acik-sefer-yok>
+      {{ 'GRID_SEFER.ACIK_SEFER_YOK' | translate }}
+      @if (yeniSeferAcabilir()) {
+        <!-- Yeni sekmede açılır: doldurulan sevk paneli kaybolmaz; sefer açılınca "yenile" ile listeye gelir. -->
+        <a routerLink="/grid-seferleri" [queryParams]="{ yeni: 1 }" target="_blank" rel="noopener" data-yeni-sefer-bag>
+          {{ 'GRID_SEFER.YENI_SEFER_AC' | translate }}
+        </a>
+      }
+    </small>
+  } @else {
+    <small class="gss__not" data-secim-ipucu>{{ (hatirla() ? 'GRID_SEFER.SECIM_IPUCU' : 'GRID_SEFER.SECIM_IPUCU_TEKIL') | translate }}</small>
+  }
+</div>
+}

@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, OnInit, OnDestroy, ChangeDetectionStrategy, WritableSignal, HostListener } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, OnDestroy, ChangeDetectionStrategy, WritableSignal, HostListener, viewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { DatePipe, NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -27,6 +27,8 @@ import { pdfMakeYukle } from '../../../core/services/pdfmake-yukleyici';
 import { dosyayiKaydet } from '../../../core/services/dosya-kaydet';
 import { TzSecenek, TzSeciciComponent } from '../../../shared/components/tz-secici/tz-secici.component';
 import { GridDurumSeciciComponent } from '../grid-durum-secici/grid-durum-secici.component';
+import { GridSeferSecimiComponent } from '../grid-sefer-secimi/grid-sefer-secimi.component';
+import { GridSeferRozetiComponent } from '../../../shared/components/grid-sefer-rozeti/grid-sefer-rozeti.component';
 import {
   KALITE_SECENEKLERI, SUREC_SECENEKLERI, TALEP_SUREC_SECENEKLERI, kaliteDurumRengi, kaliteEtiketi, surecDurumRengi,
   surecEtiketi, talepSurecGruplari,
@@ -65,7 +67,7 @@ const SEVK_DURUMLARI: DurumSecenegi[] = [
 @Component({
   selector: 'app-grid-urunler',
   standalone: true,
-  imports: [NgClass, DatePipe, FormsModule, BreadcrumbComponent, StatCardComponent, CanWriteDirective, ReadOnlyBannerComponent, TzSeciciComponent, UrunBilgisiDuzenleComponent, GridDurumSeciciComponent],
+  imports: [NgClass, DatePipe, FormsModule, BreadcrumbComponent, StatCardComponent, CanWriteDirective, ReadOnlyBannerComponent, TzSeciciComponent, UrunBilgisiDuzenleComponent, GridDurumSeciciComponent, GridSeferSecimiComponent, GridSeferRozetiComponent],
   templateUrl: './grid-urunler.component.html',
   styleUrl: './grid-urunler.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -158,6 +160,15 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
   showTopluSevkModal = signal(false);
   topluSevkAciklama = signal('');
   topluSevkSaving = signal(false);
+
+  /**
+   * Tekil sevkin konduğu Grid seferi (araç). İsteğe bağlıdır ve panel her açılışta "Seçilmedi" (null) başlar; null ise
+   * sevk isteğine `gridSeferiId` hiç konmaz (bugünkü gövde). Hatırlanan sefer tekil panelde önerilmez.
+   */
+  panelSeferiId = signal<number | null>(null);
+  /** Toplu sevkin seferi; son seçilen sefer (kullanıcıya özel) önerilir. null ise alan gövdeye konmaz. */
+  topluSevkSeferiId = signal<number | null>(null);
+  private readonly seferSecimi = viewChild(GridSeferSecimiComponent);
 
   // Kalite & Süreç toplu atama
   showKaliteModal = signal(false);
@@ -685,6 +696,7 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
     }
 
     this.panelUrun.set(urun);
+    this.panelSeferiId.set(null);
     if (this.isGridYenidenSevkAcikUrun(urun) && this.isParcaliEksikYenidenSevkUrun(urun)) {
       this.panelDurum.set('Tam Geldi');
       this.panelGelenAdet.set(this.getAnaIstenenAdet(urun));
@@ -835,6 +847,11 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
     return d === 'Tam Geldi' || d === 'Eksik Geldi' || (d === 'Trafo Sevk' && this.panelGelenAdet() > 0);
   }
 
+  /** Sefer seçimi yalnız sevk yapılırken görünür ve gönderilir: sevk alanı açık ve Grid sevk durumu "Sevk Edildi". */
+  get isPanelSeferSecimiGorunur(): boolean {
+    return this.isSevkAktif && this.panelSevkDurumu() === 'Sevk Edildi';
+  }
+
   get maxSevkAdet(): number {
     const u = this.panelUrun();
     if (this.isGridYenidenSevkAcik && u) {
@@ -916,6 +933,7 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
       gridSevkDurumuId: SEVK_DURUMLARI.find(d => d.value === this.panelSevkDurumu())?.id,
       sevkMiktari: this.isSevkAktif ? this.panelSevkAdet() : undefined,
       aciklama: this.panelAciklama() || undefined,
+      ...seferAlani(this.isPanelSeferSecimiGorunur ? this.panelSeferiId() : null),
     };
 
     this.gridService.durumGuncelle(dto).subscribe({
@@ -930,6 +948,7 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
           const msg = res.error ?? 'Kayıt başarısız.';
           this.panelError.set(msg);
           this.toast.error(msg);
+          if (dto.gridSeferiId) this.seferListesiniYenile(res.statusCode);
         }
       },
       error: () => {
@@ -938,6 +957,11 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
         this.toast.error('Sunucu ile iletişim kurulamadı.');
       },
     });
+  }
+
+  /** Seçili sefer yok (404) ya da artık sevke açık değil (409): açık sefer listesi yenilenir, seçim gerekirse düşer. */
+  private seferListesiniYenile(statusCode: number | undefined): void {
+    if (statusCode === 404 || statusCode === 409) this.seferSecimi()?.yenile();
   }
 
   // ===== Durum Sıfırlama (Geri Alma) =====
@@ -1019,10 +1043,12 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
     }
 
     this.topluSevkSaving.set(true);
+    const gridSeferiId = this.topluSevkSeferiId();
     this.gridService.topluSevk({
       projeId: this.projeId(),
       cekiSatiriIdler: this.getSelectedCekiSatiriIds(),
       aciklama: this.topluSevkAciklama() || undefined,
+      ...seferAlani(gridSeferiId),
     }).subscribe({
       next: (res) => {
         this.topluSevkSaving.set(false);
@@ -1034,6 +1060,7 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
           this.loadUrunler(false);
         } else {
           this.toast.error(res.error ?? 'Toplu sevk işlemi başarısız.');
+          if (gridSeferiId) this.seferListesiniYenile(res.statusCode);
         }
       },
       error: () => {
@@ -2005,4 +2032,9 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
     this.topluIslemSaving.set(false);
     this.toast.error('Sunucu ile iletişim kurulamadı.');
   }
+}
+
+/** Sefer seçildiyse `{ gridSeferiId }`, seçilmediyse boş nesne: seçilmeyen sevkin gövdesinde alan hiç yer almaz. */
+function seferAlani(gridSeferiId: number | null): { gridSeferiId?: number } {
+  return gridSeferiId ? { gridSeferiId } : {};
 }

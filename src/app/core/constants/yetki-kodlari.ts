@@ -95,6 +95,11 @@ export const YETKI = {
     MODUL: 'grid-nakliye',
     /** Araç ve şoför tanımları: R ekranı ve listeleri görür; W ekler, düzenler, pasife alır/aktif eder, şoför kimliğini siler. */
     ARAC_SOFOR_TANIMLARI: 'arac-sofor-tanimlari',
+    /**
+     * Grid seferleri: R liste ve detayı görür; W sefer açar, düzenler, yola çıkarır, iptal eder. Sevkte sefer seçmek bu
+     * izni istemez (sevk komutunun izni projenin Grid W'sidir).
+     */
+    GRID_SEFERLERI: 'grid-seferleri',
   },
 } as const;
 

@@ -291,4 +291,60 @@ describe('SoforDuzenleComponent', () => {
     expect(yazilanlar.filter((metin) => metin.includes(TC))).toEqual([]);
     expect(depo).not.toHaveBeenCalled();
   });
+
+  describe('kimliği silinmiş şoförü aktif etme (TC zorunlu)', () => {
+    const KIMLIKSIZ: SoforDto = { ...SOFOR, tcKimlikNoMaskeli: null, kimlikVar: false, aktif: false };
+    const aktifYap = (acik: boolean) => {
+      const anahtar = alan('aktif');
+      anahtar.checked = acik;
+      anahtar.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+    const zorunluIsareti = () => alan('tcKimlikNo').closest('label')!.querySelector('span b');
+
+    it('pasif kalırken TC boş bırakılabilir; istekte tcKimlikNo yoktur', () => {
+      kur(KIMLIKSIZ);
+      expect(zorunluIsareti()).toBeNull();
+      kaydet();
+      expect(api.guncelle).toHaveBeenCalledTimes(1);
+      expect('tcKimlikNo' in api.guncelle.calls.mostRecent().args[1]).toBeFalse();
+    });
+
+    it('"Aktif" açılınca TC zorunlu olur; boşsa istemci uyarısı verilir ve istek gitmez', () => {
+      kur(KIMLIKSIZ);
+      aktifYap(true);
+      expect(zorunluIsareti()).withContext('alan zorunlu işaretlenir').not.toBeNull();
+      kaydet();
+      expect(api.guncelle).not.toHaveBeenCalled();
+      expect(Array.from(kok().querySelectorAll('.tp-alan-hatasi')).map((e) => e.textContent!.trim()))
+        .toEqual(['ARAC_SOFOR.HATA_TC_AKTIF']);
+    });
+
+    it('TC yazılınca aktif etme isteği numarayla gönderilir', () => {
+      kur(KIMLIKSIZ);
+      aktifYap(true);
+      yaz('tcKimlikNo', TC);
+      kaydet();
+      expect(api.guncelle.calls.mostRecent().args).toEqual([
+        4, { adSoyad: 'Ayşe Örnek', tcKimlikNo: TC, aciklama: 'Gece vardiyası', aktif: true, version: 12 },
+      ]);
+    });
+
+    it('sunucu 400 verirse (ör. kimliksiz aktif etme) mesaj pencerede gösterilir', () => {
+      kur(KIMLIKSIZ);
+      api.guncelle.and.returnValue(of({ isSuccess: false, statusCode: 400, error: 'Şoförü aktif etmek için TC kimlik numarası girilmelidir.' }));
+      aktifYap(true);
+      yaz('tcKimlikNo', TC);
+      kaydet();
+      expect(kok().querySelector('.tp-hata strong')?.textContent?.trim())
+        .toBe('Şoförü aktif etmek için TC kimlik numarası girilmelidir.');
+      expect(kaydedilenler).toEqual([]);
+    });
+
+    it('kimliği kayıtlı şoförde TC boşken aktif kalmak serbesttir', () => {
+      kur(SOFOR);
+      kaydet();
+      expect(api.guncelle).toHaveBeenCalledTimes(1);
+    });
+  });
 });

@@ -26,6 +26,7 @@ import {
   soforFormuDenetle,
   soforFormuDoldur,
   soforGuncelleIstegi,
+  soforTcZorunlu,
   sorunMetinleri,
 } from '../ortak/arac-sofor-formlari';
 import { TanimPenceresiDirective } from '../ortak/tanim-penceresi.directive';
@@ -104,7 +105,11 @@ export class SoforDuzenleComponent implements OnInit, AfterViewInit {
     const kayit = this.acilanKayit();
     return !!kayit && this.cakismaGoruldu() && this.listedekiSurum() !== kayit.version;
   });
-  private readonly tumHatalar = computed(() => soforFormuDenetle(this.form(), this.yeni()));
+  /** Kaydın sunucudaki kimlik durumu (yeni şoförde anlamsız; true sayılır). */
+  private readonly kimlikVar = computed(() => this.acilanKayit()?.kimlikVar ?? true);
+  /** TC kutusu zorunlu mu: yeni şoför ya da kimliği olmayan şoför aktif ediliyor. */
+  readonly tcZorunlu = computed(() => soforTcZorunlu(this.form(), this.yeni(), this.kimlikVar()));
+  private readonly tumHatalar = computed(() => soforFormuDenetle(this.form(), this.yeni(), this.kimlikVar()));
   readonly hatalar = computed(() => (this.denendi() ? this.tumHatalar() : {}));
 
   private readonly ilkAlan = viewChild.required<ElementRef<HTMLInputElement>>('ilkAlan');

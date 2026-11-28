@@ -1,0 +1,101 @@
+// Grid seferi detayı: başlık işlemleri, bilgi listesi ve proje proje gruplu kayıt tablosu. Ortak parçalar ../ortak'tadır.
+.gsd-baslik {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+
+  .tl-hap { font-size: 12px; }
+}
+
+.gsd-islemler {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.gsd-bilgi {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+  padding: 20px 24px;
+
+  dt {
+    margin-bottom: 3px;
+    color: var(--bodyColor);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--blackColor);
+    font-size: 13.5px;
+    overflow-wrap: anywhere;
+
+    small { color: var(--bodyColor); }
+  }
+
+  &__genis { grid-column: 1 / -1; }
+
+  &__iptal dd { color: color-mix(in srgb, var(--dangerColor) 80%, var(--blackColor)); }
+}
+
+.gsd-tablo {
+  .gsd-grup th {
+    padding: 10px 16px;
+    border-top: 1px solid var(--borderColor);
+    background: color-mix(in srgb, var(--primaryColor) 4%, var(--whiteColor));
+    color: var(--blackColor);
+    font-size: 13px;
+    font-weight: 700;
+
+    i { margin-right: 6px; color: var(--primaryColor); }
+    a { color: var(--primaryColor); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    small { margin-left: 8px; color: var(--bodyColor); font-weight: 500; }
+  }
+
+  // Geri alınan kayıt soluk: miktarı karşılamaz, yalnız iz olarak görünür ("Geri alınan: 6 Adet").
+  .gsd-satir--geri td { opacity: .55; }
+}
+
+.gsd-gizli-not {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--borderColor);
+  background: color-mix(in srgb, var(--warningColor) 7%, var(--whiteColor));
+  color: color-mix(in srgb, var(--warningColor) 70%, var(--blackColor));
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.gsd-barkod {
+  color: var(--blackColor);
+  font-size: 12px;
+}
+
+.gsd-parti {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+
+  + small { margin-left: 4px; color: var(--bodyColor); }
+}
+
+@media (max-width: 991.98px) {
+  .gsd-bilgi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 575.98px) {
+  .gsd-bilgi {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+  .gsd-islemler { width: 100%; }
+  .gsd-islemler .tz-btn { flex: 1 1 auto; justify-content: center; }
+}

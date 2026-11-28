@@ -186,14 +186,26 @@ export function soforFormuDoldur(sofor: SoforDto): SoforFormu {
   return { adSoyad: sofor.adSoyad, tcKimlikNo: '', aciklama: sofor.aciklama ?? '', aktif: sofor.aktif };
 }
 
-/** Yeni şoförde TC kimlik no zorunludur; düzenlemede boş bırakılabilir (kimlik değişmez), yazıldıysa geçerli olmalıdır. */
-export function soforFormuDenetle(form: SoforFormu, yeni: boolean): AlanHatalari<SoforAlani> {
+/**
+ * Düzenlemede kimliği kayıtlı olmayan (silinmiş) şoför "Aktif" yapılıyorsa TC kimlik no zorunludur (sunucu da 400
+ * verir): aktif şoför kimliksiz kalamaz.
+ */
+export function soforTcZorunlu(form: SoforFormu, yeni: boolean, kimlikVar: boolean): boolean {
+  return yeni || (form.aktif && !kimlikVar);
+}
+
+/**
+ * Yeni şoförde TC kimlik no zorunludur; düzenlemede boş bırakılabilir (kimlik değişmez), yazıldıysa geçerli olmalıdır.
+ * Kimliği olmayan şoför aktif edilirken de zorunludur (`kimlikVar`: düzenlenen kaydın sunucudaki değeri).
+ */
+export function soforFormuDenetle(form: SoforFormu, yeni: boolean, kimlikVar = true): AlanHatalari<SoforAlani> {
   const hatalar: AlanHatalari<SoforAlani> = {};
   const adSoyad = form.adSoyad.trim();
   if (adSoyad.length < ARAC_SOFOR_SINIRI.adSoyadEnAz || adSoyad.length > ARAC_SOFOR_SINIRI.adSoyad)
     hatalar.adSoyad = 'ARAC_SOFOR.HATA_AD_SOYAD';
   if (!form.tcKimlikNo) {
     if (yeni) hatalar.tcKimlikNo = 'ARAC_SOFOR.HATA_TC_ZORUNLU';
+    else if (soforTcZorunlu(form, yeni, kimlikVar)) hatalar.tcKimlikNo = 'ARAC_SOFOR.HATA_TC_AKTIF';
   } else if (!tcKimlikNoGecerli(form.tcKimlikNo)) {
     hatalar.tcKimlikNo = 'ARAC_SOFOR.HATA_TC_GECERSIZ';
   }

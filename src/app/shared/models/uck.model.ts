@@ -1,5 +1,6 @@
 // ===== 3K (UcK) =====
 import { SahaTamamlamaIzDto } from './saha-iz.model';
+import { GridSatirSeferi } from './grid-sefer.model';
 
 export interface UcKUrunDto {
   cekiSatiriId: number;
@@ -91,6 +92,11 @@ export interface UcKUrunDto {
   surecDurumId?: number;
   surecDurumMetni?: string;
   isManuelEklenen: boolean;
+  /**
+   * Satırın aktif Grid sevk partisindeki etkin sevk kayıtları (hangi sefere/araçla gittiği; sefersiz kayıt da). Sunucu
+   * her zaman dizi gönderir (kayıt yoksa boş); alanı henüz göndermeyen eski sunucuya karşı isteğe bağlı tutulur.
+   */
+  aktifSevkSeferleri?: GridSatirSeferi[];
 }
 
 export interface ProjeTransferZincirDto {

@@ -1,0 +1,60 @@
+// Ürün satırındaki sefer rozeti: küçük, tek satır, uzun metin kısaltılır (tam metin ipucunda). Tablo hücresinin
+// düzenine dokunmaz; rozetler hücre içindeki satır içi kutuda dizilir.
+:host {
+  display: block;
+}
+
+.gsr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 4px;
+  max-width: 220px;
+}
+
+.gsr__rozet {
+  --ton: var(--bodyColor);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--ton) 22%, var(--whiteColor));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ton) 8%, var(--whiteColor));
+  color: color-mix(in srgb, var(--ton) 80%, var(--blackColor));
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+  text-decoration: none;
+
+  i { flex: 0 0 auto; font-size: 11px; }
+  span { overflow: hidden; text-overflow: ellipsis; }
+
+  &[data-ton='info'] { --ton: var(--infoColor); }
+  &[data-ton='success'] { --ton: var(--successColor); }
+  &[data-ton='warning'] { --ton: var(--warningColor); }
+  &[data-ton='danger'] { --ton: var(--dangerColor); }
+}
+
+.gsr__rozet--bag:hover,
+.gsr__rozet--bag:focus-visible {
+  border-color: var(--primaryColor);
+  color: var(--primaryColor);
+}
+
+.gsr__fazla {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bodyColor) 10%, var(--whiteColor));
+  color: var(--bodyColor);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.6;
+  cursor: default;
+
+  &:focus-visible { outline: 2px solid var(--primaryColor); outline-offset: 1px; }
+}

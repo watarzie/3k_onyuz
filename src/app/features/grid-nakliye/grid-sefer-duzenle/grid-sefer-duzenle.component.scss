@@ -1,0 +1,99 @@
+// Sefer penceresinin aramalı seçimleri (araç, şoför); pencerenin kendisi global tz-modal / tz-field kalıbıdır.
+.gsd-not {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warningColor) 30%, var(--borderColor));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warningColor) 7%, var(--whiteColor));
+  color: color-mix(in srgb, var(--warningColor) 70%, var(--blackColor));
+  font-size: 12.5px;
+  line-height: 1.5;
+
+  i { font-size: 15px; }
+}
+
+.gsd-secili {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--primaryColor) 30%, var(--borderColor));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--primaryColor) 5%, var(--whiteColor));
+
+  i { color: var(--primaryColor); font-size: 16px; }
+  strong {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--blackColor);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.gsd-arama {
+  position: relative;
+  display: block;
+  margin: 0;
+
+  i {
+    position: absolute;
+    top: 50%;
+    left: 11px;
+    transform: translateY(-50%);
+    color: var(--bodyColor);
+    opacity: .7;
+    pointer-events: none;
+  }
+
+  .form-control { padding-left: 32px; }
+}
+
+.gsd-sonuclar {
+  display: flex;
+  flex-direction: column;
+  max-height: 188px;
+  margin-top: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--borderColor);
+  border-radius: 8px;
+}
+
+.gsd-secenek {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 7px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--borderColor);
+  background: var(--whiteColor);
+  text-align: left;
+
+  &:last-child { border-bottom: 0; }
+  strong { color: var(--blackColor); font-size: 13px; font-weight: 600; }
+  small { color: var(--bodyColor); font-size: 11.5px; }
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    background: color-mix(in srgb, var(--primaryColor) 6%, var(--whiteColor));
+    outline: none;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    strong { color: var(--bodyColor); }
+  }
+}
+
+.gsd-bos {
+  padding: 10px 12px;
+  color: var(--bodyColor);
+  font-size: 12.5px;
+}

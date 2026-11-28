@@ -1,0 +1,63 @@
+// Grid seferleri listesi: süzgeç çubuğu (durum, tarih aralığı, arama). Tablo ve ortak parçalar ../ortak altındadır.
+.gs-suzgec {
+  align-items: flex-end;
+}
+
+.gs-durumlar {
+  flex-wrap: wrap;
+
+  button { white-space: nowrap; }
+}
+
+.gs-tarihler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gs-tarih {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+
+  span {
+    color: var(--bodyColor);
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+
+  .form-control {
+    min-height: 40px;
+    font-size: 13px;
+
+    &[aria-invalid='true'] { border-color: var(--dangerColor); }
+  }
+}
+
+.gs-tarih-hatasi {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 24px;
+  border-bottom: 1px solid var(--borderColor);
+  color: var(--dangerColor);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.gs-sefer-no {
+  color: var(--primaryColor);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+
+  &:hover { text-decoration: underline; }
+}
+
+@media (max-width: 767.98px) {
+  .gs-durumlar { width: 100%; }
+  .gs-durumlar button { flex: 1 1 auto; justify-content: center; }
+  .gs-tarihler { width: 100%; }
+  .gs-tarih { flex: 1 1 0; min-width: 0; }
+  .gs-tarih-hatasi { padding-inline: 16px; }
+}

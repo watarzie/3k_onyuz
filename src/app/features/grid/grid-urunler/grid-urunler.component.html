@@ -303,6 +303,8 @@
                 @if (u.sandikBazliDagitim) { <small class="allocation-secondary" title="Satır toplamı: ürünün bütün sandıkları için geçerlidir">satır</small> }
               </div>
               }
+              <!-- Aktif sevk partisinin hangi sefer(ler)le gittiği; yalnız gösterim. -->
+              <app-grid-sefer-rozeti [seferler]="u.aktifSevkSeferleri" />
             </td>
             <td style="max-width:160px">
               @if (u.projeKarsilanan > 0 && u.kaynakHedefProjeNo) {
@@ -690,10 +692,15 @@
     </div>
     }
 
+    <!-- 5b. Sefer (araç): isteğe bağlı; yalnız "Sevk Edildi" seçiliyken görünür ve gönderilir. -->
+    @if (isPanelSeferSecimiGorunur) {
+    <app-grid-sefer-secimi class="d-block mb-3" [(secili)]="panelSeferiId" />
+    }
+
     <!-- 6. Açıklama -->
     <div class="mb-4">
       <label class="form-label fw-semibold">Açıklama</label>
-      <textarea class="form-control" rows="2" placeholder="İrsaliye no, kamyon plaka vb..." [ngModel]="panelAciklama()"
+      <textarea class="form-control" rows="2" placeholder="Not (isteğe bağlı)" [ngModel]="panelAciklama()"
         (ngModelChange)="panelAciklama.set($event)"></textarea>
     </div>
 
@@ -738,9 +745,11 @@
       kısmi trafo sevk satırlarında yalnızca <strong>Grid gelen adet</strong>
       3K'ya sevk edilecek.
     </div>
+    <!-- Sefer (araç): isteğe bağlı; seçilmezse toplu sevk bugünkü gibi sefersiz gönderilir. -->
+    <app-grid-sefer-secimi class="d-block mb-3" [(secili)]="topluSevkSeferiId" [hatirla]="true" />
     <div class="mb-3">
       <label class="form-label fw-semibold">Açıklama</label>
-      <textarea class="form-control" rows="3" placeholder="Kamyon plaka, irsaliye no..." [ngModel]="topluSevkAciklama()"
+      <textarea class="form-control" rows="3" placeholder="Not (isteğe bağlı)" [ngModel]="topluSevkAciklama()"
         (ngModelChange)="topluSevkAciklama.set($event)"></textarea>
     </div>
   </div>

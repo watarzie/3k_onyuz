@@ -1,0 +1,21 @@
+@if (gorunenler().length) {
+  <span class="gsr" data-sefer-rozetleri>
+    <!-- Kayıtların kimliği bu modelde yoktur; aynı sefere birden çok kayıt düşebildiği için sıra izlenir. -->
+    @for (r of gorunenler(); track $index) {
+      @if (r.bag) {
+        <a class="gsr__rozet gsr__rozet--bag" [attr.data-ton]="r.ton" [routerLink]="r.bag" [title]="r.ipucu">
+          <i class="ri-truck-line" aria-hidden="true"></i><span>{{ r.metin }}</span>
+        </a>
+      } @else {
+        <span class="gsr__rozet" [attr.data-ton]="r.ton" [title]="r.ipucu">
+          <i class="ri-truck-line" aria-hidden="true"></i><span>{{ r.metin }}</span>
+        </span>
+      }
+    }
+    @if (fazlaSayisi() > 0) {
+      <!-- Gizli kayıtlar ipucundadır; klavyeyle odaklanıp ekran okuyucuyla da okunabilir. -->
+      <span class="gsr__fazla" data-sefer-fazla tabindex="0" [title]="fazlaIpucu()"
+            [attr.aria-label]="fazlaEtiketi()">+{{ fazlaSayisi() }}</span>
+    }
+  </span>
+}

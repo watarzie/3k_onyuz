@@ -186,6 +186,23 @@ describe('SidebarComponent grupları', () => {
       .toEqual(['/arac-sofor', YETKI.GRID_NAKLIYE.ARAC_SOFOR_TANIMLARI]);
   });
 
+  it('Grid Seferleri, Grid Nakliye grubunda Araç ve Şoför Tanımları yanında çizilir; sefer detayında grup açık başlar', async () => {
+    const { fixture, el } = kur([
+      dugum(1, YETKI.DASHBOARD),
+      dugum(4, YETKI.GRID_NAKLIYE.MODUL, [
+        dugum(5, YETKI.GRID_NAKLIYE.ARAC_SOFOR_TANIMLARI, [], '/arac-sofor'),
+        dugum(6, YETKI.GRID_NAKLIYE.GRID_SEFERLERI, [], '/grid-seferleri'),
+      ], null),
+    ], [{ path: '**', component: BosSayfaComponent }]);
+    const lojistik = el.querySelectorAll('.km-bolum')[1];
+    expect(Array.from(lojistik.querySelectorAll<HTMLAnchorElement>('a.km-alt-link')).map(a => a.getAttribute('href')))
+      .toEqual(['/arac-sofor', '/grid-seferleri']);
+
+    await TestBed.inject(Router).navigateByUrl('/grid-seferleri/45');
+    fixture.detectChanges();
+    expect(lojistik.querySelector<HTMLButtonElement>('button.km-link--grup')!.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('aktif rotanın grubu açık başlar; kullanıcı kapatırsa aynı grupta gezinirken kapalı kalır', async () => {
     const { fixture, el } = kur(
       [dugum(9, YETKI.DASHBOARD), projelerGrubu()],

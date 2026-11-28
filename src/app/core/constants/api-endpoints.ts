@@ -399,4 +399,26 @@ export const API = {
     /** POST: pasif şoförün TC kimlik numarasını kalıcı siler; aktif şoförde 409. */
     KIMLIK_SIL: (id: number) => `${BASE}/soforler/${id}/kimlik-sil`,
   },
+  /**
+   * Grid seferleri (grid-seferleri: R liste ve detay, W aç/düzenle/yola çıktı/iptal). Açık sefer listesi sevk
+   * penceresindeki seçim içindir: grid-seferleri ya da üç Grid modülünden birinin R izni yeter.
+   */
+  GRID_SEFER: {
+    /** GET: sayfalı liste (durum, baslangic, bitis, arama, sayfa, boyut); en yeni önce. */
+    LISTE: `${BASE}/grid-seferleri`,
+    /** GET: Yukleniyor seferler (en yeni önce, en çok 100); Any: Grid modüllerinden birinin W'si ya da grid-seferleri R. */
+    ACIK: `${BASE}/grid-seferleri/acik`,
+    /** GET: sefer penceresinin araç ve şoför seçenekleri (grid-seferleri W). */
+    SECENEKLER: `${BASE}/grid-seferleri/secenekler`,
+    /** GET: detay ve bütün kayıtlar. */
+    DETAY: (id: number) => `${BASE}/grid-seferleri/${id}`,
+    /** POST: yeni sefer (aracId, soforId, aciklama). */
+    OLUSTUR: `${BASE}/grid-seferleri`,
+    /** PUT: yalnız Yukleniyor seferde; version uyuşmazsa 409. */
+    GUNCELLE: (id: number) => `${BASE}/grid-seferleri/${id}`,
+    /** POST: Yukleniyor → Yolda ({ version, kalemSayisi, toplamMiktar }); yoldaki kayıt yoksa ya da özet uyuşmazsa 409. */
+    YOLA_CIKTI: (id: number) => `${BASE}/grid-seferleri/${id}/yola-cikti`,
+    /** POST: Yukleniyor → İptal (gerekçe 5–500); etkin kaydı varsa 409. */
+    IPTAL: (id: number) => `${BASE}/grid-seferleri/${id}/iptal`,
+  },
 } as const;

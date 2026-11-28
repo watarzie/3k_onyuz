@@ -1,6 +1,7 @@
 // ===== Grid =====
 import { SahaTamamlamaIzDto } from './saha-iz.model';
 import { PaginatedList } from './common.model';
+import { GridSatirSeferi } from './grid-sefer.model';
 
 // ===== Grid Sahası (GET api/grid/saha/urunler, GET api/grid/saha/mal-kabul; arka uç GridSahaDtolari ile birebir) =====
 
@@ -198,6 +199,11 @@ export interface GridUrunDto {
   kaliteDurumMetni?: string;
   surecDurumId?: number;
   surecDurumMetni?: string;
+  /**
+   * Satırın aktif Grid sevk partisindeki etkin sevk kayıtları (hangi sefere/araçla gittiği; sefersiz kayıt da). Sunucu
+   * her zaman dizi gönderir (kayıt yoksa boş); alanı henüz göndermeyen eski sunucuya karşı isteğe bağlı tutulur.
+   */
+  aktifSevkSeferleri?: GridSatirSeferi[];
 }
 
 export interface GridIsListesiDto {
@@ -259,12 +265,16 @@ export interface GridDurumGuncelleDto {
   gridSevkDurumuId?: number;
   sevkMiktari?: number;
   aciklama?: string;
+  /** Sevkin konduğu Grid seferi (araç); seçilmediyse alan gövdeye hiç konmaz ve sevk bugünkü gibi sefersiz yazılır. */
+  gridSeferiId?: number;
 }
 
 export interface GridTopluSevkDto {
   projeId: number;
   cekiSatiriIdler: number[];
   aciklama?: string;
+  /** Sevkin konduğu Grid seferi (araç); seçilmediyse alan gövdeye hiç konmaz. */
+  gridSeferiId?: number;
 }
 
 export interface GridDurumSifirlaDto {

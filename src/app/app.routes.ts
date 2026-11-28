@@ -207,6 +207,22 @@ export const routes: Routes = [
         data: { menuKod: YETKI.GRID_NAKLIYE.ARAC_SOFOR_TANIMLARI },
       },
       {
+        // Grid Nakliye → Grid Seferleri: araçların Grid → 3K taşımaları. R liste ve detayı görür, W sefer açar,
+        // düzenler, yola çıkarır, iptal eder. `?yeni=1` (sevk penceresindeki bağlantı) yeni sefer penceresini açar.
+        path: 'grid-seferleri',
+        canActivate: [menuGuard],
+        loadComponent: () =>
+          import('./features/grid-nakliye/grid-seferleri/grid-seferleri.component').then(m => m.GridSeferleriComponent),
+        data: { menuKod: YETKI.GRID_NAKLIYE.GRID_SEFERLERI },
+      },
+      {
+        path: 'grid-seferleri/:id',
+        canActivate: [menuGuard],
+        loadComponent: () =>
+          import('./features/grid-nakliye/grid-sefer-detay/grid-sefer-detay.component').then(m => m.GridSeferDetayComponent),
+        data: { menuKod: YETKI.GRID_NAKLIYE.GRID_SEFERLERI },
+      },
+      {
         // Sandık açılış/kapanış istatistiği: kenar menüde yok; Projeler ve 3K sandık listesindeki "Diğer" menüsünden açılır.
         path: 'sandik-acilis-istatistigi',
         canActivate: [menuGuard],
