@@ -1,3 +1,4 @@
+import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, provideRouter } from '@angular/router';
@@ -56,7 +57,12 @@ describe('Proje listesi: sevk edilen saha/yedek görünürlüğü (G1) ve toplu 
       } });
     });
     pdf = jasmine.createSpyObj<PdfService>('PdfService', ['topluTalepFormuExcel', 'topluEksikUrunlerPdf', 'downloadErrorMessage']);
-    pdf.topluTalepFormuExcel.and.returnValue(of(new Blob(['x'])));
+    pdf.topluTalepFormuExcel.and.returnValue(of(new HttpResponse({
+      body: new Blob(['x']),
+      headers: new HttpHeaders({
+        'Content-Disposition': "attachment; filename=Talep_Formu_SH-1_YD-2_20261128_143005.xlsx; filename*=UTF-8''Talep_Formu_SH-1_YD-2_20261128_143005.xlsx",
+      }),
+    })));
     pdf.topluEksikUrunlerPdf.and.returnValue(of(new Blob(['x'])));
     toast = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error', 'warning', 'info']);
     sandikApi = jasmine.createSpyObj<SandikService>('SandikService', ['getSandiklar']);
@@ -504,9 +510,14 @@ describe('Proje listesi: sevk edilen saha/yedek görünürlüğü (G1) ve toplu 
     c.toggleEksikRaporProjeSelection(yedek);
     spyOn(URL, 'createObjectURL').and.returnValue('blob:talep');
     spyOn(URL, 'revokeObjectURL');
-    spyOn(HTMLAnchorElement.prototype, 'click');
+    const indirilenAdlar: string[] = [];
+    spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+      indirilenAdlar.push(this.download);
+    });
     c.indirTopluTalepFormu();
     expect(pdf.topluTalepFormuExcel).toHaveBeenCalledOnceWith([saha.id, yedek.id], ProjeTipi.Saha);
+    // Dosya adı sunucunun Content-Disposition başlığından gelir (proje numaraları sunucuda kurulur).
+    expect(indirilenAdlar).toEqual(['Talep_Formu_SH-1_YD-2_20261128_143005.xlsx']);
     expect(c.topluTalepFormuIndiriliyor()).toBeFalse();
     expect(toast.success).toHaveBeenCalled();
   });

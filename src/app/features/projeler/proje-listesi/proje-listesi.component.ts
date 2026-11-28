@@ -60,7 +60,7 @@ import {
   fotografBaglantisiNormalize,
   fotografSitesi,
 } from './proje-fotograf-baglantisi';
-import { dosyayiKaydet } from '../../../core/services/dosya-kaydet';
+import { dosyaAdiBasliktan, dosyayiKaydet } from '../../../core/services/dosya-kaydet';
 
 interface SahaAktarimGrubu {
   sahaSandikId: number | null;
@@ -904,9 +904,14 @@ export class ProjeListesiComponent implements OnInit {
     }
     this.topluTalepFormuIndiriliyor.set(true);
     this.pdfService.topluTalepFormuExcel(projeIds, this.projeTipi.tip).subscribe({
-      next: (blob) => {
+      next: (yanit) => {
         this.topluTalepFormuIndiriliyor.set(false);
-        this.downloadBlobFile(blob, `Talep_Formu_${this.todayFileStamp()}.xlsx`);
+        // Ad sunucudandır (seçim sırasıyla proje numaraları, 100 karakter sınırı); başlık yoksa eski ad kullanılır.
+        const varsayilanAd = `Talep_Formu_${this.todayFileStamp()}.xlsx`;
+        this.downloadBlobFile(
+          yanit.body ?? new Blob(),
+          dosyaAdiBasliktan(yanit.headers.get('Content-Disposition'), varsayilanAd),
+        );
         this.toastService.success(`${projeIds.length} projenin talep formu Excel olarak indirildi.`);
       },
       error: async (error: unknown) => {
