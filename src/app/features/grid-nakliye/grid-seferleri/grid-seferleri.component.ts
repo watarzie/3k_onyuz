@@ -29,6 +29,7 @@ import { GridSeferDuzenleComponent } from '../grid-sefer-duzenle/grid-sefer-duze
 import {
   GRID_SEFER_SINIRI,
   SEFER_DURUM_SUZGECLERI,
+  seferGorunenDurumu,
   seferIlerlemesi,
   tarihAraligiGecersiz,
 } from '../ortak/grid-sefer-gorunumu';
@@ -39,6 +40,8 @@ import { tcMaskele } from '../ortak/tc-kimlik-no';
 export interface GridSeferSatiri extends GridSeferOzeti {
   readonly durumAnahtari: string;
   readonly durumTonu: string;
+  /** Yola çıkmış seferin teslim sonucu gösterildiğinde durumu açıklayan ipucu (çeviri anahtarı). */
+  readonly durumIpucuAnahtari: string | null;
   readonly ilerlemeMetni: string;
   readonly ilerlemeYuzde: number;
   /** İptal edilmiş sefer soluk gösterilir. */
@@ -113,12 +116,13 @@ export class GridSeferleriComponent implements OnInit {
   readonly satirlar = computed<GridSeferSatiri[]>(() => {
     const dil = this.translation.currentLang();
     return (this.sonuc()?.items ?? []).map((sefer) => {
-      const etiket = gridSeferDurumEtiketi(sefer.durum);
+      const etiket = seferGorunenDurumu(sefer);
       const ilerleme = seferIlerlemesi(sefer);
       return {
         ...sefer,
         durumAnahtari: etiket.anahtar,
         durumTonu: etiket.ton,
+        durumIpucuAnahtari: etiket.ipucuAnahtari,
         ilerlemeMetni: `${gridSeferMiktarMetni(ilerleme.teslimAlinan, dil)} / ${gridSeferMiktarMetni(ilerleme.toplam, dil)}`,
         ilerlemeYuzde: ilerleme.yuzde,
         soluk: sefer.durum === GridSeferDurum.Iptal,

@@ -3,8 +3,10 @@ import {
   GridSeferDetayi,
   GridSeferDurum,
   GridSeferOzeti,
+  GridSeferTonu,
   GridSevkKaydi,
   GridSevkKaydiDurum,
+  gridSeferDurumEtiketi,
 } from '../../../shared/models/index';
 
 /** Sefer alanlarının sınırları (sunucudaki doğrulamanın aynası). */
@@ -39,6 +41,30 @@ export function seferIlerlemesi(sefer: GridSeferOzeti): SeferIlerlemesi {
   const toplam = sefer.toplamMiktar;
   const yuzde = toplam > 0 ? Math.min(100, Math.round((sefer.teslimAlinanMiktar / toplam) * 100)) : 0;
   return { teslimAlinan: sefer.teslimAlinanMiktar, toplam, yuzde, yoldaKalem: sefer.yoldaKalemSayisi };
+}
+
+/** Ekranda gösterilen sefer durumu: etiket, ton ve (varsa) açıklama ipucunun çeviri anahtarı. */
+export interface SeferGorunenDurumu {
+  anahtar: string;
+  ton: GridSeferTonu;
+  ipucuAnahtari: string | null;
+}
+
+/**
+ * Seferin ekranda gösterilen durumu. Sunucudaki durum değişmez (yola çıkmış sefer, irsaliyeye 30 gün ek yapılabilsin diye
+ * Yolda kalır); yalnız gösterim teslim sonucuna göre ayrılır: yola çıkmış ve kalemi olan seferde yolda kalem kalmadıysa,
+ * teslim alınan toplama eşitse "Teslim tamamlandı", eksikse "Eksik teslimle sonuçlandı". Sayılar aracın tamamıdır (özet).
+ */
+export function seferGorunenDurumu(sefer: GridSeferOzeti): SeferGorunenDurumu {
+  if (sefer.durum === GridSeferDurum.Yolda && sefer.kalemSayisi > 0 && sefer.yoldaKalemSayisi === 0) {
+    const tamam = sefer.teslimAlinanMiktar >= sefer.toplamMiktar;
+    return {
+      anahtar: tamam ? 'GRID_SEFER.DURUM_TESLIM_TAMAMLANDI' : 'GRID_SEFER.DURUM_TESLIM_EKSIK',
+      ton: tamam ? 'success' : 'warning',
+      ipucuAnahtari: 'GRID_SEFER.DURUM_TESLIM_IPUCU',
+    };
+  }
+  return { ...gridSeferDurumEtiketi(sefer.durum), ipucuAnahtari: null };
 }
 
 /** Bitiş başlangıçtan önceyse sunucu 400 verir; istek gönderilmeden uyarılır. Tarihler `yyyy-MM-dd`. */

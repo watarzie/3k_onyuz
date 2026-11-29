@@ -115,7 +115,10 @@
                 <td class="tl-ana">
                   <a class="gs-sefer-no" [routerLink]="['/grid-seferleri', sefer.id]" data-sefer-bag>{{ sefer.seferNo }}</a>
                 </td>
-                <td><span class="tl-hap" [attr.data-ton]="sefer.durumTonu">{{ sefer.durumAnahtari | translate }}</span></td>
+                <td>
+                  <span class="tl-hap" data-sefer-durum [attr.data-ton]="sefer.durumTonu"
+                    [attr.title]="sefer.durumIpucuAnahtari ? (sefer.durumIpucuAnahtari | translate) : null">{{ sefer.durumAnahtari | translate }}</span>
+                </td>
                 <td class="gs-plaka">{{ sefer.aracPlaka }}</td>
                 <td>{{ sefer.soforAdSoyad }}</td>
                 <td>{{ sefer.olusturmaTarihi | date: 'dd.MM.yyyy HH:mm' }}</td>

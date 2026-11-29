@@ -5,7 +5,10 @@
       <div>
         <h2 class="fw-bold mb-1 gsd-baslik">
           {{ detay()?.seferNo ?? ('MENU.GRID_SEFERLERI' | translate) }}
-          @if (durumEtiketi(); as e) { <span class="tl-hap" data-sefer-durum [attr.data-ton]="e.ton">{{ e.anahtar | translate }}</span> }
+          @if (durumEtiketi(); as e) {
+            <span class="tl-hap" data-sefer-durum [attr.data-ton]="e.ton"
+              [attr.title]="e.ipucuAnahtari ? (e.ipucuAnahtari | translate) : null">{{ e.anahtar | translate }}</span>
+          }
         </h2>
         <app-breadcrumb [items]="breadcrumb()" />
       </div>

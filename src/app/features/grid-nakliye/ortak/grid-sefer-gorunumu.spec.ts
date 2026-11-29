@@ -19,6 +19,7 @@ import {
   iptalGerekcesiGecerli,
   irsaliyeRevizyonu,
   seferDuzenlenebilir,
+  seferGorunenDurumu,
   seferIlerlemesi,
   seferIptalEdilebilir,
   seferIrsaliyesiVar,
@@ -152,6 +153,24 @@ describe('Grid seferi görünüm kuralları', () => {
   it('tarih aralığı: bitiş başlangıçtan önceyse geçersiz; tek uç boşsa geçerli', () => {
     expect([tarihAraligiGecersiz('2026-11-10', '2026-11-09'), tarihAraligiGecersiz('2026-11-10', '2026-11-10'),
       tarihAraligiGecersiz('', '2026-11-01'), tarihAraligiGecersiz('2026-11-01', '')]).toEqual([true, false, false, false]);
+  });
+
+  it('görünen durum: yola çıkmış seferde yolda kalem kalmadıysa teslim sonucu, diğer hâllerde sunucu durumu', () => {
+    const yolda = (degerler: Partial<GridSeferDetayi>) =>
+      seferGorunenDurumu(seferDetayi({ durum: GridSeferDurum.Yolda, kalemSayisi: 3, toplamMiktar: 10, ...degerler }));
+
+    expect(yolda({ yoldaKalemSayisi: 0, teslimAlinanMiktar: 10 })).toEqual({
+      anahtar: 'GRID_SEFER.DURUM_TESLIM_TAMAMLANDI', ton: 'success', ipucuAnahtari: 'GRID_SEFER.DURUM_TESLIM_IPUCU',
+    });
+    expect(yolda({ yoldaKalemSayisi: 0, teslimAlinanMiktar: 7 })).toEqual({
+      anahtar: 'GRID_SEFER.DURUM_TESLIM_EKSIK', ton: 'warning', ipucuAnahtari: 'GRID_SEFER.DURUM_TESLIM_IPUCU',
+    });
+    expect(yolda({ yoldaKalemSayisi: 1, teslimAlinanMiktar: 7 }).anahtar).withContext('yolda kalem var').toBe('GRID_SEFER.DURUM_YOLDA');
+    expect(yolda({ kalemSayisi: 0, yoldaKalemSayisi: 0, toplamMiktar: 0, teslimAlinanMiktar: 0 }).anahtar)
+      .withContext('kalemsiz').toBe('GRID_SEFER.DURUM_YOLDA');
+    expect(seferGorunenDurumu(seferDetayi({ durum: GridSeferDurum.Yukleniyor, kalemSayisi: 2, yoldaKalemSayisi: 0 })))
+      .toEqual({ anahtar: 'GRID_SEFER.DURUM_YUKLENIYOR', ton: 'warning', ipucuAnahtari: null });
+    expect(seferGorunenDurumu(seferDetayi({ durum: GridSeferDurum.Iptal })).ipucuAnahtari).toBeNull();
   });
 
   it('teslim ilerlemesi teslim alınan / toplam; toplam 0 ise yüzde 0', () => {

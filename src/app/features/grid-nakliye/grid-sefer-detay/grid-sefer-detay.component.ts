@@ -19,7 +19,6 @@ import {
   GridSeferDetayi,
   GridSeferDurum,
   GridSevkKaydiDurum,
-  gridSeferDurumEtiketi,
   gridSeferMiktarMetni,
   gridSevkKaydiDurumEtiketi,
   gridSevkPartiTuruAnahtari,
@@ -33,6 +32,7 @@ import {
   iptalGerekcesiGecerli,
   irsaliyeRevizyonu,
   seferDuzenlenebilir,
+  seferGorunenDurumu,
   seferIlerlemesi,
   seferIptalEdilebilir,
   seferIrsaliyesiVar,
@@ -145,7 +145,7 @@ export class GridSeferDetayComponent implements OnInit {
   });
   readonly durumEtiketi = computed(() => {
     const d = this.detay();
-    return d ? gridSeferDurumEtiketi(d.durum) : null;
+    return d ? seferGorunenDurumu(d) : null;
   });
   readonly yukleniyorDurumu = computed(() => this.detay()?.durum === GridSeferDurum.Yukleniyor);
   readonly duzenlenebilir = computed(() => !!this.detay() && seferDuzenlenebilir(this.detay()!));
