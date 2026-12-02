@@ -1,12 +1,20 @@
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { NEVER, Subject, of } from 'rxjs';
 import { ProjeTipi } from '../../../core/constants/enums';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
+import { ConfirmService } from '../../../core/services/confirm.service';
+import { GridSeferService } from '../../../core/services/grid-sefer.service';
 import { GridService } from '../../../core/services/grid.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { GridMalKabulGecmisiDto, GridSahaUrunDto, GridSahaUrunleriDto } from '../../../shared/models';
+import {
+  ApiResult, GridMalKabulGecmisiDto, GridSahaUrunDto, GridSahaUrunleriDto, GridSeferDetayi, GridSevkKaydi, GridSevkKaydiDurum,
+  GridSevkPartiTuru,
+} from '../../../shared/models';
+import { IrsaliyePenceresiComponent } from '../irsaliye-penceresi/irsaliye-penceresi.component';
+import { IrsaliyesizSevklerComponent } from '../irsaliyesiz-sevkler/irsaliyesiz-sevkler.component';
 import { GridSahaComponent } from './grid-saha.component';
 
 describe('Grid Sahası görünümü', () => {
@@ -18,10 +26,11 @@ describe('Grid Sahası görünümü', () => {
     barkodNo: `B-${id}`, olcuResmiPozNo: null, aciklama: `Ürün ${id}`, birim: 'Adet', istenenAdet: 10, gridGelenAdet: 10, trafoSevkAdet: 0,
     ucKGelenMiktar: 2, yoldakiMiktar: 4, griddeBekleyenMiktar: 4, gridDurumuId: 8, gridDurumuMetni: 'Tam Geldi',
     gridSevkDurumuId: 1, gridSevkDurumuMetni: 'Sevk Edildi', sonMalKabulTarihi: '2026-10-19T09:00:00',
-    sonMalKabulPersoneli: 'Ayşe Grid', sahayaAktarildiMi: false, gridAciklama: null, ...ek,
+    sonMalKabulPersoneli: 'Ayşe Grid', sahayaAktarildiMi: false, gridAciklama: null, irsaliyeyeGirebilirMiktar: 4,
+    irsaliyeEngeli: null, irsaliyesizYoldaMiktar: 0, aktifSevkSeferleri: [], irsaliyesizKayitIdler: [], ...ek,
   });
   const urunler: GridSahaUrunleriDto = {
-    ozet: { bekleyenSatir: 2, bekleyenAdet: 7.5, projeSayisi: 2, eksikGelenSatir: 1, bugunMalKabul: 4 },
+    ozet: { bekleyenSatir: 2, bekleyenAdet: 7.5, projeSayisi: 2, eksikGelenSatir: 1, bugunMalKabul: 4, irsaliyesizSevkSayisi: 3 },
     liste: {
       items: [
         satir(1, 10, ProjeTipi.Normal, { sahayaAktarildiMi: true }),
@@ -69,7 +78,8 @@ describe('Grid Sahası görünümü', () => {
   };
 
   function setup(hata?: string) {
-    api = jasmine.createSpyObj<GridService>('GridService', ['getSahaUrunleri', 'getMalKabulKayitlari']);
+    api = jasmine.createSpyObj<GridService>('GridService', ['getSahaUrunleri', 'getMalKabulKayitlari', 'getIrsaliyesizSevkler', 'notifyGridUpdated']);
+    api.getIrsaliyesizSevkler.and.returnValue(NEVER);
     api.getSahaUrunleri.and.returnValue(of(hata ? { isSuccess: false, error: hata } : { isSuccess: true, value: urunler }));
     api.getMalKabulKayitlari.and.returnValue(of({ isSuccess: true, value: malKabul }));
     permissions = jasmine.createSpyObj<PermissionService>('PermissionService', ['hasAccess', 'canWrite', 'isReadOnly']);
@@ -238,5 +248,313 @@ describe('Grid Sahası görünümü', () => {
     expect(el.querySelector('.gs-urunler')).toBeNull();
     c.yukle();
     expect(api.getSahaUrunleri).toHaveBeenCalledTimes(2);
+  });
+
+  it('grid-seferleri W yoksa seçim kutuları, sepet düğmeleri ve "irsaliyeye girebilir" sütunu yoktur', () => {
+    const { el } = setup();
+    expect(el.querySelector('[data-satir-sec], [data-sayfayi-sec], [data-irsaliye-grubu], [data-girebilir]')).toBeNull();
+  });
+
+  it('"İrsaliyesiz" kapsamı sunucuya gider; irsaliyesiz sevk kayıtları sekmesi sayıyla görünür', () => {
+    const { c, fixture, el } = setup();
+    c.kapsamDegisti('irsaliyesiz');
+    expect(api.getSahaUrunleri.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ kapsam: 'irsaliyesiz', pageNumber: 1 }));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-irsaliyesiz-sayisi]')?.textContent?.trim()).toBe('3');
+    c.sekmeDegistir('irsaliyesiz');
+    fixture.detectChanges();
+    const sekme = fixture.debugElement.query(By.directive(IrsaliyesizSevklerComponent)).componentInstance as IrsaliyesizSevklerComponent;
+    expect(sekme.secimAcik()).withContext('W yok: seçim kapalı').toBeFalse();
+  });
+
+  describe('irsaliye seçimi ve sepet (grid-seferleri W)', () => {
+    let sefer: jasmine.SpyObj<GridSeferService>;
+    let confirm: jasmine.SpyObj<ConfirmService>;
+    const tr = (anahtar: string) => TestBed.inject(TranslationService).translate(anahtar);
+
+    /** Normal projenin Grid W'si var, sahanınki yok; grid-seferleri W var. */
+    function kurW(sayfalar: GridSahaUrunDto[][] = [urunler.liste.items]) {
+      api = jasmine.createSpyObj<GridService>('GridService', ['getSahaUrunleri', 'getMalKabulKayitlari', 'getIrsaliyesizSevkler', 'notifyGridUpdated']);
+      api.getSahaUrunleri.and.callFake(params => {
+        const sayfa = (params?.pageNumber ?? 1) - 1;
+        const items = sayfalar[sayfa] ?? [];
+        return of({ isSuccess: true, value: { ozet: urunler.ozet, liste: { ...urunler.liste, items, pageNumber: sayfa + 1, totalPages: sayfalar.length } } });
+      });
+      api.getIrsaliyesizSevkler.and.returnValue(NEVER);
+      permissions = jasmine.createSpyObj<PermissionService>('PermissionService', ['hasAccess', 'canWrite', 'isReadOnly']);
+      permissions.hasAccess.and.returnValue(true);
+      permissions.canWrite.and.callFake(kod => kod === YETKI.GRID_NAKLIYE.GRID_SEFERLERI || kod === YETKI.SANDIK.GRID_MODULU);
+      permissions.isReadOnly.and.returnValue(false);
+      sefer = jasmine.createSpyObj<GridSeferService>('GridSeferService', ['secenekler', 'eklenebilirSeferler', 'irsaliyeOlustur', 'irsaliyeyeEkle']);
+      sefer.secenekler.and.returnValue(of({
+        isSuccess: true,
+        value: { araclar: [{ id: 3, plakaGosterim: '34 ABC 123' }, { id: 4, plakaGosterim: '06 XYZ 987' }], soforler: [{ id: 7, adSoyad: 'Ayşe Örnek' }] },
+      }));
+      sefer.eklenebilirSeferler.and.returnValue(of({ isSuccess: true, value: [] }));
+      confirm = jasmine.createSpyObj<ConfirmService>('ConfirmService', ['ask']);
+      confirm.ask.and.resolveTo(true);
+      TestBed.configureTestingModule({
+        imports: [GridSahaComponent],
+        providers: [
+          provideRouter([]),
+          { provide: GridService, useValue: api },
+          { provide: PermissionService, useValue: permissions },
+          { provide: GridSeferService, useValue: sefer },
+          { provide: ConfirmService, useValue: confirm },
+        ],
+      });
+      TestBed.inject(TranslationService).switchLanguage('tr');
+      const fixture = TestBed.createComponent(GridSahaComponent);
+      fixture.detectChanges();
+      return { fixture, c: fixture.componentInstance, el: fixture.nativeElement as HTMLElement };
+    }
+
+    const kutular = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLInputElement>('[data-satir-sec]'));
+    const tikla = (kutu: HTMLInputElement) => { kutu.checked = !kutu.checked; kutu.dispatchEvent(new Event('change')); };
+
+    it('satır yalnız proje tipinin Grid W\'si varsa seçilebilir; engelli satırda kutu kapalı ve neden ipucunda', () => {
+      const { el } = kurW([[
+        satir(1, 10, ProjeTipi.Normal),
+        satir(2, 11, ProjeTipi.Saha),
+        satir(3, 10, ProjeTipi.Normal, { irsaliyeyeGirebilirMiktar: 0, irsaliyeEngeli: "Önceki sevk 3K'da işlemde" }),
+        satir(4, 10, ProjeTipi.Normal, {
+          irsaliyeyeGirebilirMiktar: 0, irsaliyeEngeli: "Önceki sevk 3K'da işlemde", irsaliyesizYoldaMiktar: 2, irsaliyesizKayitIdler: [41],
+        }),
+      ]]);
+      const k = kutular(el);
+      expect(k.map(x => x.disabled)).toEqual([false, true, true, false]);
+      expect(k[1].title).toBe(tr('GRID_SAHA.IRS_SEC_IZIN_YOK'));
+      expect(k[2].title).toBe("Önceki sevk 3K'da işlemde");
+      expect(el.querySelectorAll('[data-irsaliye-engeli]').length).toBe(2);
+      expect(el.querySelector('[data-irsaliyesiz-miktar]')?.textContent).toContain('2');
+    });
+
+    it('seçim sayfalar ve süzgeçler arasında korunur; satırdan kaldırılınca sepetten çıkar', () => {
+      const { c, fixture, el } = kurW([[satir(1, 10, ProjeTipi.Normal)], [satir(5, 10, ProjeTipi.Normal)]]);
+      tikla(kutular(el)[0]);
+      fixture.detectChanges();
+      expect(el.querySelector('[data-sepet-sayisi]')?.textContent?.trim()).toBe('1');
+      c.sayfaDegisti(2);
+      fixture.detectChanges();
+      tikla(kutular(el)[0]);
+      c.kapsamDegisti('tumu');
+      c.aramaDegisti('x');
+      fixture.detectChanges();
+      expect(c.sepet().kalemler.map(k => k.cekiSatiriId)).toEqual([1, 5]);
+      c.sayfaDegisti(1);
+      fixture.detectChanges();
+      expect(kutular(el)[0].checked).withContext('sayfaya dönünce seçili görünür').toBeTrue();
+      tikla(kutular(el)[0]);
+      expect(c.sepet().kalemler.map(k => k.cekiSatiriId)).toEqual([5]);
+    });
+
+    it('başlıktaki kutu sayfadaki seçilebilir satırları ekler, hepsi seçiliyse çıkarır', () => {
+      const { c, fixture, el } = kurW([[satir(1, 10, ProjeTipi.Normal), satir(2, 11, ProjeTipi.Saha), satir(3, 10, ProjeTipi.Normal)]]);
+      el.querySelector<HTMLInputElement>('[data-sayfayi-sec]')!.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(c.sepet().kalemler.map(k => k.cekiSatiriId)).toEqual([1, 3]);
+      expect(el.querySelector<HTMLInputElement>('[data-sayfayi-sec]')!.checked).toBeTrue();
+      el.querySelector<HTMLInputElement>('[data-sayfayi-sec]')!.dispatchEvent(new Event('change'));
+      expect(c.sepetSayisi()).toBe(0);
+    });
+
+    it('sepet boşken ya da hatalıyken irsaliye düğmeleri kapalıdır; çekmecede miktar hatası gösterilir', () => {
+      const { c, fixture, el } = kurW();
+      expect(el.querySelector<HTMLButtonElement>('[data-irsaliye-olustur]')!.disabled).toBeTrue();
+      c.satirSecimDegisti(urunler.liste.items[0], true);
+      fixture.detectChanges();
+      expect(el.querySelector<HTMLButtonElement>('[data-irsaliye-olustur]')!.disabled).toBeFalse();
+      el.querySelector<HTMLButtonElement>('[data-secilenler]')!.click();
+      fixture.detectChanges();
+      const kutu = el.querySelector<HTMLInputElement>('[data-sepet-miktar]')!;
+      expect(kutu.value).withContext('varsayılan: girebilirin tamamı').toBe('4');
+      kutu.value = '4,5';
+      kutu.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(el.querySelector('[data-sepet-hatasi]')?.textContent?.trim()).toBe(tr('GRID_SAHA.IRS_MIKTAR_FAZLA'));
+      expect(el.querySelector<HTMLButtonElement>('[data-irsaliye-olustur]')!.disabled).toBeTrue();
+      expect(el.querySelector<HTMLButtonElement>('[data-irsaliye-penceresi], app-irsaliye-penceresi')).toBeNull();
+    });
+
+    it('irsaliye oluşunca sepet boşalır, liste ve irsaliyesiz kayıtlar yenilenir, Grid ekranlarına haber verilir', () => {
+      const { c, fixture, el } = kurW();
+      c.satirSecimDegisti(urunler.liste.items[0], true);
+      fixture.detectChanges();
+      el.querySelector<HTMLButtonElement>('[data-irsaliye-olustur]')!.click();
+      fixture.detectChanges();
+      const pencere = fixture.debugElement.query(By.directive(IrsaliyePenceresiComponent)).componentInstance as IrsaliyePenceresiComponent;
+      expect(pencere.kip()).toBe('yeni');
+      expect(pencere.sepet().kalemler.map(k => k.cekiSatiriId)).toEqual([1]);
+      const onceki = api.getSahaUrunleri.calls.count();
+      pencere.tamamlandi.emit({ id: 45 } as GridSeferDetayi);
+      expect(c.sepetSayisi()).toBe(0);
+      expect(api.getSahaUrunleri.calls.count()).toBe(onceki + 1);
+      expect(api.notifyGridUpdated).toHaveBeenCalledTimes(1);
+      expect(c.irsaliyesizYenileme()).toBe(1);
+    });
+
+    it('engel dönünce ilgili satır çekmecede işaretlenir ve liste yenilenir', () => {
+      const { c, fixture, el } = kurW();
+      c.satirSecimDegisti(urunler.liste.items[0], true);
+      c.pencereAc('ek');
+      fixture.detectChanges();
+      const pencere = fixture.debugElement.query(By.directive(IrsaliyePenceresiComponent)).componentInstance as IrsaliyePenceresiComponent;
+      expect(pencere.kip()).toBe('ek');
+      const onceki = api.getSahaUrunleri.calls.count();
+      pencere.engellendi.emit([{ cekiSatiriId: 1, mesaj: 'Tadilatta' }]);
+      pencere.kapandi.emit();
+      fixture.detectChanges();
+      expect(api.getSahaUrunleri.calls.count()).toBe(onceki + 1);
+      expect(c.sepetSayisi()).withContext('engelde sepet korunur').toBe(1);
+      el.querySelector<HTMLButtonElement>('[data-secilenler]')!.click();
+      fixture.detectChanges();
+      expect(el.querySelector('[data-sepet-engeli]')?.textContent).toContain('Tadilatta');
+    });
+
+    it('sepeti temizle onay ister; vazgeçilirse sepet kalır', fakeAsync(() => {
+      const { c } = kurW();
+      c.satirSecimDegisti(urunler.liste.items[0], true);
+      confirm.ask.and.resolveTo(false);
+      void c.sepetiTemizle();
+      flushMicrotasks();
+      expect(c.sepetSayisi()).toBe(1);
+      confirm.ask.and.resolveTo(true);
+      void c.sepetiTemizle();
+      flushMicrotasks();
+      expect(c.sepetSayisi()).toBe(0);
+    }));
+
+    it('irsaliyesiz kayıt sekmeden sepete eklenir; ürün satırıyla gelen kayıt çıkarılınca satırın seçeneği kapanır', () => {
+      const { c, fixture } = kurW([[satir(4, 10, ProjeTipi.Normal, { irsaliyesizYoldaMiktar: 2, irsaliyesizKayitIdler: [41] })]]);
+      c.sekmeDegistir('irsaliyesiz');
+      fixture.detectChanges();
+      const sekme = fixture.debugElement.query(By.directive(IrsaliyesizSevklerComponent)).componentInstance as IrsaliyesizSevklerComponent;
+      expect([sekme.secimAcik(), [...sekme.yazilabilirTipler()]]).toEqual([true, [ProjeTipi.Normal]]);
+      const kayit = {
+        id: 77, projeId: 10, projeNo: 'PA-10', projeTipiId: ProjeTipi.Normal, cekiSatiriId: 9, barkodNo: 'B-9', urunAciklama: 'Vida',
+        sandikNo: '1', birim: 'Adet', partiNo: 1, partiTuru: GridSevkPartiTuru.IlkSevk, miktar: 2, teslimAlinanMiktar: 0,
+        durum: GridSevkKaydiDurum.Yolda, sevkTarihi: '2026-12-01T10:00:00', sevkEden: 'Grid', irsaliyeSonrasiEklendi: false,
+        sefereEklenmeTarihi: null, sefereEkleyen: null, eklendigiRevizyonNo: null,
+      } as GridSevkKaydi;
+      sekme.ekle.emit(kayit);
+      c.satirSecimDegisti(c.satirlar()[0], true);
+      fixture.detectChanges();
+      expect([...sekme.sepettekiKayitlar()].sort()).toEqual([41, 77]);
+      sekme.cikar.emit(41);
+      expect(c.sepet().kalemler[0].irsaliyesizEkle).toBeFalse();
+      expect(c.sepet().kayitlar.map(k => k.kayitId)).toEqual([77]);
+    });
+
+    it('grid-seferleri W varken "Sadece okuma" rozeti gösterilmez', () => {
+      const { el } = kurW();
+      expect(el.querySelector('app-readonly-banner')).toBeNull();
+    });
+
+    /** Pencereyi açar, araç ve şoför seçip gönderir; giden tekrar anahtarını döndürür. */
+    function gonder(fixture: ReturnType<typeof kurW>['fixture'], el: HTMLElement, aracSirasi = 0): string {
+      fixture.componentInstance.pencereAc('yeni');
+      fixture.detectChanges();
+      el.querySelectorAll<HTMLButtonElement>('[data-arac-secenek]')[aracSirasi].click();
+      fixture.detectChanges();
+      el.querySelector<HTMLButtonElement>('[data-sofor-secenek]')!.click();
+      fixture.detectChanges();
+      el.querySelector<HTMLButtonElement>('[data-gonder]')!.click();
+      fixture.detectChanges();
+      return sefer.irsaliyeOlustur.calls.mostRecent().args[0].islemAnahtari;
+    }
+
+    it('yanıt kaybolursa pencere kapatılıp açılsa ve araç değişse de aynı anahtar gider; başarıdan sonra yeni anahtar', () => {
+      const { c, fixture, el } = kurW();
+      c.satirSecimDegisti(urunler.liste.items[0], true);
+      sefer.irsaliyeOlustur.and.returnValue(of({ isSuccess: false, statusCode: 0, error: 'Sunucuya bağlanılamıyor.' }));
+      const onceki = api.getSahaUrunleri.calls.count();
+      const ilk = gonder(fixture, el);
+      expect(el.querySelector('[data-sonuc-bilinmiyor]')).not.toBeNull();
+      expect(api.getSahaUrunleri.calls.count()).withContext('liste yenilendi').toBe(onceki + 1);
+      expect(c.irsaliyesizYenileme()).toBe(1);
+      c.pencereKipi.set(null);
+      fixture.detectChanges();
+      expect(gonder(fixture, el, 1)).withContext('kapat/aç + farklı araç').toBe(ilk);
+      c.pencereKipi.set(null);
+      fixture.detectChanges();
+
+      sefer.irsaliyeOlustur.and.returnValue(of({ isSuccess: true, value: { id: 46, irsaliyeNo: 'IRS-1', seferNo: 'GS-1' } as GridSeferDetayi }));
+      gonder(fixture, el);
+      expect(c.sepetSayisi()).toBe(0);
+      c.pencereKipi.set(null);
+      fixture.detectChanges();
+      c.satirSecimDegisti(c.satirlar()[0], true);
+      fixture.detectChanges();
+      expect(gonder(fixture, el)).withContext('başarıdan sonra aynı içerik yeni iştir').not.toBe(ilk);
+    });
+
+    it('sonucu bilinmeyen istekten sonra liste gelene kadar gönderim kilitli; liste gelince açılır', () => {
+      const { c, fixture, el } = kurW();
+      c.satirSecimDegisti(urunler.liste.items[0], true);
+      c.pencereAc('yeni');
+      fixture.detectChanges();
+      const pencere = fixture.debugElement.query(By.directive(IrsaliyePenceresiComponent)).componentInstance as IrsaliyePenceresiComponent;
+      const listeAkisi = new Subject<ApiResult<GridSahaUrunleriDto>>();
+      api.getSahaUrunleri.and.returnValue(listeAkisi);
+      pencere.sonucuBilinmiyor.emit();
+      fixture.detectChanges();
+      expect([c.gonderimKilitli(), pencere.kilitli()]).toEqual([true, true]);
+      expect(el.querySelector<HTMLButtonElement>('[data-gonder]')!.disabled).toBeTrue();
+      expect(api.notifyGridUpdated).toHaveBeenCalled();
+      listeAkisi.next({ isSuccess: true, value: urunler });
+      fixture.detectChanges();
+      expect(c.gonderimKilitli()).toBeFalse();
+    });
+
+    it('403: sepet sunucuya karşı denetlenir; bulunamayan satır işaretlenir, pencere kapanıp Seçilenler açılır', () => {
+      const { c, fixture, el } = kurW();
+      c.satirSecimDegisti(urunler.liste.items[0], true);
+      c.satirSecimDegisti(urunler.liste.items[2], true);
+      c.pencereAc('yeni');
+      fixture.detectChanges();
+      const pencere = fixture.debugElement.query(By.directive(IrsaliyePenceresiComponent)).componentInstance as IrsaliyePenceresiComponent;
+      // Proje 10'un güncel satırları: satır 1 silinmiş, satır 3 duruyor.
+      api.getSahaUrunleri.and.callFake(params => of({ isSuccess: true, value: {
+        ozet: urunler.ozet,
+        liste: { ...urunler.liste, items: params?.projeId === 10 ? [urunler.liste.items[2]] : urunler.liste.items },
+      } }));
+      pencere.yasaklandi.emit();
+      fixture.detectChanges();
+      expect(api.getSahaUrunleri).toHaveBeenCalledWith(jasmine.objectContaining({ projeId: 10, kapsam: 'tumu', pageNumber: 1 }));
+      expect(c.sepet().kalemler.map(k => [k.cekiSatiriId, k.bulunamadi])).toEqual([[1, true], [3, false]]);
+      expect([c.pencereKipi(), c.cekmeceAcik()]).toEqual([null, true]);
+      expect(el.querySelector('[data-sepet-kalemi][data-ceki-satiri="1"] [data-sepet-hatasi]')?.textContent?.trim())
+        .toBe(tr('GRID_SAHA.IRS_BULUNAMADI'));
+      expect(el.querySelector<HTMLButtonElement>('app-irsaliye-sepeti [data-irsaliye-olustur]')!.disabled).toBeTrue();
+    });
+
+    it('403: bütün satırlar duruyorsa işaret yok, pencere sunucunun genel yetki mesajıyla açık kalır', () => {
+      const { c, fixture } = kurW();
+      c.satirSecimDegisti(urunler.liste.items[0], true);
+      c.pencereAc('yeni');
+      fixture.detectChanges();
+      const pencere = fixture.debugElement.query(By.directive(IrsaliyePenceresiComponent)).componentInstance as IrsaliyePenceresiComponent;
+      pencere.yasaklandi.emit();
+      fixture.detectChanges();
+      expect(c.sepet().kalemler.map(k => k.bulunamadi)).toEqual([false]);
+      expect(c.pencereKipi()).toBe('yeni');
+    });
+
+    it('sepete alındıktan sonra satırda beliren irsaliyesiz kayıt kendiliğinden eklenmez; çekmeceden elle eklenir', () => {
+      const ilk = satir(4, 10, ProjeTipi.Normal, { irsaliyesizYoldaMiktar: 2, irsaliyesizKayitIdler: [41] });
+      const { c, fixture, el } = kurW([[ilk]]);
+      c.satirSecimDegisti(ilk, true);
+      api.getSahaUrunleri.and.returnValue(of({ isSuccess: true, value: {
+        ozet: urunler.ozet, liste: { ...urunler.liste, items: [{ ...ilk, irsaliyesizYoldaMiktar: 5, irsaliyesizKayitIdler: [41, 42] }] },
+      } }));
+      c.yukle();
+      c.cekmeceAcik.set(true);
+      fixture.detectChanges();
+      expect(c.sepet().kalemler[0].irsaliyesizKayitIdler).toEqual([41]);
+      expect(el.querySelector('[data-yeni-irsaliyesiz]')?.textContent).toContain('(1)');
+      el.querySelector<HTMLButtonElement>('[data-yeni-irsaliyesiz-ekle]')!.click();
+      expect(c.sepet().kalemler[0].irsaliyesizKayitIdler).toEqual([41, 42]);
+      expect(c.sepet().kalemler[0].irsaliyesizMiktar).toBe(5);
+    });
   });
 });

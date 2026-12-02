@@ -5,7 +5,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, Subject, finalize, switchMap } from 'rxjs';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
-import { ConfirmService, duzMetin } from '../../../core/services/confirm.service';
 import { dosyaAdiBasliktan, dosyayiKaydet } from '../../../core/services/dosya-kaydet';
 import { GridSeferService } from '../../../core/services/grid-sefer.service';
 import { PermissionService } from '../../../core/services/permission.service';
@@ -14,64 +13,59 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { ReadOnlyBannerComponent } from '../../../shared/components/readonly-banner/readonly-banner.component';
 import { StatCardComponent } from '../../../shared/components/stat-card/stat-card.component';
+import { TanimPenceresiDirective } from '../../../shared/directives/tanim-penceresi.directive';
 import {
   ApiResult,
   GridSeferDetayi,
   GridSeferDurum,
+  GridSevkKaydi,
   GridSevkKaydiDurum,
   gridSeferMiktarMetni,
   gridSevkKaydiDurumEtiketi,
   gridSevkPartiTuruAnahtari,
+  onayaAlindi,
 } from '../../../shared/models/index';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { tcMaskele } from '../../../shared/utils/tc-kimlik-no';
 import { GridSeferDuzenleComponent } from '../grid-sefer-duzenle/grid-sefer-duzenle.component';
-import { GridSeferKayitBaglaComponent } from '../grid-sefer-kayit-bagla/grid-sefer-kayit-bagla.component';
 import {
   GRID_SEFER_SINIRI,
   geriAlinanSayisi,
   iptalGerekcesiGecerli,
+  irsaliyeEkRevizyonlari,
   irsaliyeRevizyonu,
   seferDuzenlenebilir,
   seferGorunenDurumu,
   seferIlerlemesi,
   seferIptalEdilebilir,
   seferIrsaliyesiVar,
-  seferKayitBaglanabilir,
   seferProjeGruplari,
-  seferYolaCikabilir,
 } from '../ortak/grid-sefer-gorunumu';
-import { TanimPenceresiDirective } from '../ortak/tanim-penceresi.directive';
-import { tcMaskele } from '../ortak/tc-kimlik-no';
 
 /** Detaydan indirilen dosya türü (aynı anda tek indirme). */
-type SeferDosyasi = 'irsaliye' | 'rapor';
+type SeferDosyasi = 'irsaliye' | 'excel' | 'rapor';
 
 /**
  * Grid seferi detayı (rota /grid-seferleri/:id, grid-seferleri R): başlık bilgileri (irsaliye no, tarih ve N > 0 ise
- * "Rev. N" dahil), özet kartları ve kayıtların proje proje gruplu tablosu. İrsaliye kesildikten sonra eklenen kayıt
- * satırında "Sonradan eklendi gg.aa.yyyy ss:dd · ekleyen" rozeti çıkar. Proje no, kullanıcının o proje tipinin Grid R izni varsa projenin Grid ekranına bağlantıdır.
- * GeriAlindi kayıtlar varsayılan gizlidir, açılınca soluk gösterilir.
+ * "Rev. N" dahil), özet kartları ve kayıtların proje proje gruplu tablosu. Sefer Grid Sahası'nda irsaliye oluşturulunca
+ * açılır; bu ekran raporlama ve takip içindir. İrsaliye kesildikten sonra eklenen kayıt satırında "Rev. N'de eklendi"
+ * (eski kayıtta revizyon bilinmiyorsa "Sonradan eklendi") rozeti, tarih ve ekleyenle çıkar. Proje no, kullanıcının o
+ * proje tipinin Grid R izni varsa projenin Grid ekranına bağlantıdır. GeriAlindi kayıtlar varsayılan gizlidir.
  *
  * Kayıtlar yalnız kullanıcının Grid R izni olan proje tiplerinden gelir; görünmeyen etkin kayıt varsa tablonun üstünde
  * "Yetkiniz olmayan proje tiplerinde N kalem daha var." notu çıkar. Özet kartları bütün kayıtlardandır.
  *
- * İşlemler grid-seferleri W ister ve sunucu kuralının aynasıdır (kesin karar sunucunundur): "Düzenle" ve "Yola çıktı"
- * Yukleniyor seferde (yola çıktı en az bir Yolda kayıtla; gövdede ekrandaki kalem sayısı ve toplam miktar gider, sefere
- * arada kalem eklendiyse sunucu 409 verir), "İptal" Yukleniyor ve etkin kaydı yokken. 409'da sunucu mesajı gösterilir
- * ve detay yeniden yüklenir.
+ * Dosyalar (`HttpResponse<Blob>`, sunucunun dosya adıyla), Yolda seferde: "İrsaliye Excel" grid-seferleri R ile; ek
+ * kalemli revizyon varsa (`ekRevizyonlari`) "Tüm kalemler" ya da "Rev. N ekleri" seçilir (ekte kalem yoksa sunucu 404). "İrsaliye (PDF)" grid-sefer-irsaliye R ile (şoförün tam TC'sini
+ * içerir). "Sefer raporu (PDF)" grid-seferleri R ile her durumda. Hata gövdesi Blob içinden çözülür ve TC maskelenir;
+ * 429'da bekleme mesajı, 409/404'te sunucu mesajı gösterilir ve detay yeniden yüklenir.
  *
- * Dosyalar (`HttpResponse<Blob>`, sunucunun dosya adıyla): "Sefer raporu (PDF)" grid-seferleri R ile her durumda;
- * "İrsaliye (PDF)" yalnız Yolda seferde ve grid-sefer-irsaliye R ile (PDF şoförün tam TC'sini içerir). Hata gövdesi Blob
- * içinden çözülür; 429'da (dışa aktarım hız sınırı) bekleme mesajı, 409/404'te sunucu mesajı gösterilir ve detay
- * yeniden yüklenir.
- *
- * "Sevk kaydı bağla" (grid-seferleri W) Yukleniyor seferde ve çıkışı 30 gün içindeki Yolda seferde sunulur; sefersiz
- * sevkleri bu sefere bağlayan pencereyi açar. Başarıda detay sunucunun döndürdüğüyle yenilenir; 409'da pencere kapanır
- * ve detay yeniden yüklenir.
+ * İşlemler grid-seferleri W ister ve sunucu kuralının aynasıdır: "Düzenle" (araç, şoför, açıklama; Yolda seferde irsaliye
+ * revizyonu artar) iptal edilmemiş seferde; "İptal" iptal edilmemiş ve etkin kaydı (görünmeyenler dahil) yokken. 409'da
+ * sunucu mesajı gösterilir ve detay yeniden yüklenir.
  *
  * İptal, `ConfirmService.askWithReason` yerine bu bileşenin kendi penceresiyle sorulur: gerekçe 5–500 karakter
- * denetlenir ve sunucunun 400 doğrulama yanıtında pencere açık kalır (kullanıcı gerekçeyi düzeltip yeniden gönderir);
- * askWithReason onaydan sonra kapanır ve uzunluk denetimi yapmaz.
+ * denetlenir ve sunucunun 400 doğrulama yanıtında pencere açık kalır (kullanıcı gerekçeyi düzeltip yeniden gönderir).
  */
 @Component({
   selector: 'app-grid-sefer-detay',
@@ -86,7 +80,6 @@ type SeferDosyasi = 'irsaliye' | 'rapor';
     TranslatePipe,
     TanimPenceresiDirective,
     GridSeferDuzenleComponent,
-    GridSeferKayitBaglaComponent,
   ],
   templateUrl: './grid-sefer-detay.component.html',
   styleUrls: [
@@ -98,7 +91,6 @@ type SeferDosyasi = 'irsaliye' | 'rapor';
 })
 export class GridSeferDetayComponent implements OnInit {
   private readonly api = inject(GridSeferService);
-  private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
   private readonly translation = inject(TranslationService);
   private readonly route = inject(ActivatedRoute);
@@ -113,29 +105,43 @@ export class GridSeferDetayComponent implements OnInit {
   /** Detay alınamadı; `bulunamadi` 404'te. */
   readonly hata = signal<{ mesaj: string; bulunamadi: boolean } | null>(null);
   readonly geriAlinanlariGoster = signal(false);
-  /** Yola çıktı / iptal isteği sürerken işlemler kilitlenir. */
+  /** İptal isteği sürerken işlemler kilitlenir. */
   readonly islemde = signal(false);
   readonly duzenlePencere = signal(false);
   readonly iptalPencere = signal(false);
   readonly iptalGerekcesi = signal('');
   readonly iptalDenendi = signal(false);
   readonly iptalHatasi = signal<string | null>(null);
-  readonly baglaPencere = signal(false);
   /** Süren indirme; aynı anda ikinci indirme başlatılmaz. */
   readonly indiriliyor = signal<SeferDosyasi | null>(null);
+  /** İrsaliye Excel'inin kapsamı: null tüm kalemler, N yalnız Rev. N'de eklenenler. */
+  readonly excelRevizyonu = signal<number | null>(null);
 
   readonly yazabilir = computed(() => this.permissions.canWrite(this.izin.GRID_SEFERLERI));
   /** Sefer raporu (TC'siz) grid-seferleri R ister; ekranın kendi iznidir. */
   readonly raporIndirilebilir = computed(() => this.permissions.hasAccess(this.izin.GRID_SEFERLERI));
+  /** İrsaliye kalem Excel'i: Yolda sefer ve grid-seferleri R (TC yok). */
+  readonly excelIndirilebilir = computed(() => {
+    const d = this.detay();
+    return !!d && seferIrsaliyesiVar(d) && this.raporIndirilebilir();
+  });
   /** İrsaliye PDF'i: Yolda sefer ve grid-sefer-irsaliye R (sunucu ayrıca grid-seferleri R ister). */
   readonly irsaliyeIndirilebilir = computed(() => {
     const d = this.detay();
     return !!d && seferIrsaliyesiVar(d) && this.permissions.hasAccess(this.izin.GRID_SEFER_IRSALIYE);
   });
-  /** Sefersiz kayıt bağlama: grid-seferleri W ve Yukleniyor ya da çıkışı 30 gün içindeki Yolda sefer. */
-  readonly kayitBaglanabilir = computed(() => {
+  /**
+   * Yetkisi olmayan proje tiplerinde kalem varken "Tüm kalemler" Excel'i sunulmaz (Excel bütün kalemleri içerir); yalnız
+   * ek revizyonları indirilebilir.
+   */
+  readonly tumKalemlerKapali = computed(() => (this.detay()?.gizliKalemSayisi ?? 0) > 0);
+  /** Seçili kapsam "Tüm kalemler" ve o seçenek kapalıysa Excel düğmesi kapalıdır. */
+  readonly excelKapali = computed(() => this.tumKalemlerKapali() && this.excelRevizyonu() === null);
+  /** Excel kapsam seçenekleri ("Rev. N ekleri"); ilk kesimde boş (yalnız tüm kalemler). */
+  readonly excelRevizyonlari = computed(() => {
     const d = this.detay();
-    return !!d && this.yazabilir() && seferKayitBaglanabilir(d);
+    const etiket = this.t('EXCEL_REV_EKLERI');
+    return (d ? irsaliyeEkRevizyonlari(d) : []).map((rev) => ({ rev, etiket: etiket.replace('{n}', String(rev)) }));
   });
   /** "Rev. N" metni (N > 0); ilk kesimde null. */
   readonly revizyonMetni = computed(() => {
@@ -148,8 +154,12 @@ export class GridSeferDetayComponent implements OnInit {
     return d ? seferGorunenDurumu(d) : null;
   });
   readonly yukleniyorDurumu = computed(() => this.detay()?.durum === GridSeferDurum.Yukleniyor);
+  /** Düzenle ve İptal düğmeleri: W ve iptal edilmemiş sefer. */
+  readonly islemlerGorunur = computed(() => {
+    const d = this.detay();
+    return !!d && this.yazabilir() && d.durum !== GridSeferDurum.Iptal;
+  });
   readonly duzenlenebilir = computed(() => !!this.detay() && seferDuzenlenebilir(this.detay()!));
-  readonly yolaCikabilir = computed(() => !!this.detay() && seferYolaCikabilir(this.detay()!));
   readonly iptalEdilebilir = computed(() => !!this.detay() && seferIptalEdilebilir(this.detay()!));
   readonly iptalGerekcesiHatali = computed(() => this.iptalDenendi() && !iptalGerekcesiGecerli(this.iptalGerekcesi()));
 
@@ -192,7 +202,7 @@ export class GridSeferDetayComponent implements OnInit {
             miktarMetni: geriAlindi ? `${this.t('GERI_ALINAN_MIKTAR')}: ${miktar}` : miktar,
             teslimMetni: gridSeferMiktarMetni(k.teslimAlinanMiktar, dil),
             geriAlindi,
-            ekRozeti: k.irsaliyeSonrasiEklendi ? this.ekRozetiMetni(k.sefereEklenmeTarihi, k.sefereEkleyen) : null,
+            ekRozeti: this.ekRozetiMetni(k),
           };
         }),
       }),
@@ -213,7 +223,7 @@ export class GridSeferDetayComponent implements OnInit {
       .subscribe((r) => {
         this.yukleniyor.set(false);
         if (r.isSuccess && r.value) {
-          this.detay.set(r.value);
+          this.detayAyarla(r.value);
           this.hata.set(null);
           return;
         }
@@ -247,29 +257,13 @@ export class GridSeferDetayComponent implements OnInit {
 
   duzenlendi(detay: GridSeferDetayi): void {
     this.duzenlePencere.set(false);
-    this.detay.set(detay);
+    this.detayAyarla(detay);
   }
 
-  /** Onay penceresinden sonra seferi yola çıkarır; geri alınamaz. */
-  async yolaCikti(): Promise<void> {
-    const d = this.detay();
-    if (!d || !this.yazabilir() || !seferYolaCikabilir(d) || this.islemde()) return;
-    this.islemde.set(true);
-    const onay = await this.confirm.ask({
-      title: this.t('YOLA_CIKTI_BASLIK'),
-      message: `<strong>${duzMetin(d.seferNo)} · ${duzMetin(d.aracPlaka)}</strong><br>${duzMetin(this.t('YOLA_CIKTI_ONAY'))}`,
-      confirmText: this.t('YOLA_CIKTI_EVET'),
-      cancelText: this.t('VAZGEC'),
-      type: 'warning',
-    });
-    if (!onay) {
-      this.islemde.set(false);
-      return;
-    }
-    this.api.yolaCikti(d.id, { version: d.version, kalemSayisi: d.kalemSayisi, toplamMiktar: d.toplamMiktar }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((r) => {
-      this.islemde.set(false);
-      this.sonucuIsle(r, 'YOLA_CIKTI_TAMAM', 'YOLA_CIKTI_HATA');
-    });
+  /** Excel kapsamı seçimi: boş değer tüm kalemler, sayı o revizyonun ekleri. */
+  excelRevizyonuSec(deger: string): void {
+    const rev = Number(deger);
+    this.excelRevizyonu.set(deger && Number.isInteger(rev) && rev >= 1 ? rev : null);
   }
 
   iptalAc(): void {
@@ -294,6 +288,12 @@ export class GridSeferDetayComponent implements OnInit {
     this.iptalHatasi.set(null);
     this.api.iptal(d.id, gerekce, d.version).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((r) => {
       this.islemde.set(false);
+      if (onayaAlindi(r)) {
+        // Onaya alındı, uygulanmadı: bilgi verilir; başarı mesajı ve detay yenileme yok.
+        this.iptalPencere.set(false);
+        this.toast.info(this.t('ONAYA_ALINDI'));
+        return;
+      }
       if (!r.isSuccess && r.statusCode !== 409) {
         // Doğrulama ve diğer hatalar pencerede kalır; kullanıcı gerekçeyi düzeltebilir.
         this.iptalHatasi.set(r.error || this.t('IPTAL_HATA'));
@@ -302,6 +302,16 @@ export class GridSeferDetayComponent implements OnInit {
       this.iptalPencere.set(false);
       this.sonucuIsle(r, 'IPTAL_TAMAM', 'IPTAL_HATA');
     });
+  }
+
+  /** İrsaliye kalem Excel'i: seçili kapsamla (tüm kalemler ya da Rev. N ekleri). */
+  irsaliyeExcelIndir(): void {
+    const d = this.detay();
+    if (!d || !this.excelIndirilebilir() || this.indiriliyor() || this.excelKapali()) return;
+    const rev = this.excelRevizyonu();
+    const ad = `Irsaliye_Kalemleri_${d.irsaliyeNo ?? d.seferNo}${rev ? `_Rev${rev}` : ''}.xlsx`;
+    // Ek kalemi olmayan revizyonda sunucu 404 döner: mesaj gösterilir, sefer duruyor diye detay yeniden yüklenmez.
+    this.indir('excel', this.api.irsaliyeExcel(d.id, rev), ad, 'EXCEL_HATA', false);
   }
 
   /** İrsaliye PDF'i; yalnız Yolda seferde ve grid-sefer-irsaliye R ile. */
@@ -318,20 +328,14 @@ export class GridSeferDetayComponent implements OnInit {
     this.indir('rapor', this.api.seferRaporu(d.id), `Sefer_${d.seferNo}.pdf`, 'RAPOR_HATA');
   }
 
-  baglaAc(): void {
-    if (this.kayitBaglanabilir() && !this.islemde()) this.baglaPencere.set(true);
-  }
-
-  /** Kayıtlar bağlandı: detay sunucunun döndürdüğüyle (yeni sürüm, kalemler, revizyon) yenilenir. */
-  baglandi(detay: GridSeferDetayi): void {
-    this.baglaPencere.set(false);
+  /** Yeni detay; seçili Excel revizyonu artık yoksa "tüm kalemler"e döner. */
+  private detayAyarla(detay: GridSeferDetayi): void {
     this.detay.set(detay);
-  }
-
-  /** Bağlama 409/404: mesajı pencere gösterdi; pencere kapanır ve detay yeniden yüklenir. */
-  baglamaCakismasi(): void {
-    this.baglaPencere.set(false);
-    this.yukle();
+    const rev = this.excelRevizyonu();
+    if (rev !== null && !irsaliyeEkRevizyonlari(detay).includes(rev)) this.excelRevizyonu.set(null);
+    // "Tüm kalemler" kapalıysa (gizli kalem var) son ek revizyonu önceden seçilir.
+    const ekler = irsaliyeEkRevizyonlari(detay);
+    if (detay.gizliKalemSayisi > 0 && this.excelRevizyonu() === null && ekler.length) this.excelRevizyonu.set(ekler[ekler.length - 1]);
   }
 
   private indir(
@@ -339,6 +343,7 @@ export class GridSeferDetayComponent implements OnInit {
     istek: Observable<HttpResponse<Blob>>,
     varsayilanAd: string,
     hataAnahtari: string,
+    bulunamayindaYenile = true,
   ): void {
     this.indiriliyor.set(tur);
     istek.pipe(finalize(() => this.indiriliyor.set(null)), takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -350,23 +355,29 @@ export class GridSeferDetayComponent implements OnInit {
         // İrsaliye TC içerir: sunucu metni ne olursa olsun 11 haneli diziler ekrana yazılmaz.
         this.toast.error(tcMaskele(await this.api.downloadErrorMessage(hata, varsayilan)));
         // Sefer arada değişti (ör. artık Yolda değil) ya da silindi: ekran sunucunun hâline getirilir.
-        if (durum === 409 || durum === 404) this.yukle();
+        if (durum === 409 || (durum === 404 && bulunamayindaYenile)) this.yukle();
       },
     });
   }
 
-  /** "Sonradan eklendi 28.11.2026 14:05 · Ad Soyad"; tarih ya da ekleyen yoksa o parça yazılmaz. */
-  private ekRozetiMetni(tarih: string | null, ekleyen: string | null): string {
-    const tarihMetni = tarih ? ` ${formatDate(tarih, 'dd.MM.yyyy HH:mm', 'en-US')}` : '';
-    const parcalar = [`${this.t('SONRADAN_EKLENDI')}${tarihMetni}`];
-    if (ekleyen?.trim()) parcalar.push(ekleyen.trim());
+  /**
+   * İrsaliye kesildikten sonra eklenen kaydın rozeti: "Rev. 2'de eklendi 28.11.2026 14:05 · Ad Soyad"; revizyonu
+   * bilinmeyen eski kayıtta "Sonradan eklendi …". Kesimde giren kayıtta null.
+   */
+  private ekRozetiMetni(kayit: GridSevkKaydi): string | null {
+    const rev = kayit.eklendigiRevizyonNo;
+    if (!kayit.irsaliyeSonrasiEklendi && !(rev != null && rev > 0)) return null;
+    const baslik = rev != null && rev > 0 ? this.t('REV_EKLENDI').replace('{n}', String(rev)) : this.t('SONRADAN_EKLENDI');
+    const tarih = kayit.sefereEklenmeTarihi ? ` ${formatDate(kayit.sefereEklenmeTarihi, 'dd.MM.yyyy HH:mm', 'en-US')}` : '';
+    const parcalar = [`${baslik}${tarih}`];
+    if (kayit.sefereEkleyen?.trim()) parcalar.push(kayit.sefereEkleyen.trim());
     return parcalar.join(' · ');
   }
 
   /** Başarıda detay sunucunun döndürdüğü sürümle yenilenir; 409'da mesaj gösterilir ve detay yeniden yüklenir. */
   private sonucuIsle(r: ApiResult<GridSeferDetayi>, basari: string, hata: string): void {
     if (r.isSuccess && r.value) {
-      this.detay.set(r.value);
+      this.detayAyarla(r.value);
       this.toast.success(this.t(basari));
       return;
     }

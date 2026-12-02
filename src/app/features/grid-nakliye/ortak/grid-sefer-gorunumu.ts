@@ -15,16 +15,14 @@ export const GRID_SEFER_SINIRI = {
   iptalGerekcesiEnAz: 5,
   iptalGerekcesi: 500,
   arama: 100,
-  /** Tek bağlama isteğindeki en çok kayıt. */
-  baglanacakKayit: 200,
-  /** Yola çıkmış seferin irsaliyesine ek yapılabilen gün sayısı (çıkıştan itibaren). */
-  irsaliyeEkGun: 30,
 } as const;
 
-/** Liste durum süzgecinin seçenekleri; null = tümü (sunucu tek durum alır). */
+/**
+ * Liste durum süzgecinin seçenekleri; null = tümü (sunucu tek durum alır). Yükleniyor seçeneği yoktur: sefer irsaliyeyle
+ * doğrudan Yolda açılır ve Faz 5 geçişi eski Yükleniyor seferleri Yolda ya da İptal yapar.
+ */
 export const SEFER_DURUM_SUZGECLERI: readonly (GridSeferDurum | null)[] = [
   null,
-  GridSeferDurum.Yukleniyor,
   GridSeferDurum.Yolda,
   GridSeferDurum.Iptal,
 ];
@@ -76,51 +74,40 @@ export function tarihAraligiGecersiz(baslangic: string, bitis: string): boolean 
 
 const etkin = (kayit: GridSevkKaydi) => kayit.durum !== GridSevkKaydiDurum.GeriAlindi;
 
-/** Düzenleme yalnız Yukleniyor seferde. */
+/** Düzenleme (araç, şoför, açıklama) iptal edilmemiş seferde; Yolda seferde içerik değişirse irsaliye revizyonu artar. */
 export function seferDuzenlenebilir(sefer: GridSeferOzeti): boolean {
-  return sefer.durum === GridSeferDurum.Yukleniyor;
+  return sefer.durum !== GridSeferDurum.Iptal;
 }
 
-/** Yola çıktı: Yukleniyor ve en az bir Yolda kayıt. */
-export function seferYolaCikabilir(sefer: GridSeferDetayi): boolean {
-  return sefer.durum === GridSeferDurum.Yukleniyor && sefer.kayitlar.some((k) => k.durum === GridSevkKaydiDurum.Yolda);
-}
-
-/** İptal: Yukleniyor ve etkin (GeriAlindi olmayan) kaydı yok. */
-export function seferIptalEdilebilir(sefer: GridSeferDetayi): boolean {
-  return sefer.durum === GridSeferDurum.Yukleniyor && !sefer.kayitlar.some(etkin);
+/** Seferin kesilmiş irsaliyesi var mı (Yolda ve irsaliye no): araç/şoför değişikliği irsaliye revizyonunu artırır. */
+export function seferDuzenlemesiRevizyonArtirir(sefer: GridSeferOzeti): boolean {
+  return sefer.durum === GridSeferDurum.Yolda && !!sefer.irsaliyeNo;
 }
 
 /**
- * Sefer penceresindeki araç/şoför seçeneklerinin yerel süzgeci (liste sunucudan bütün olarak gelir, sayfasızdır).
- * Büyük/küçük harf ve boşluk fark etmez ("34abc" → "34 ABC 123"); boş arama listeyi olduğu gibi döndürür.
+ * İptal: iptal edilmemiş ve etkin (GeriAlindi olmayan) kaydı yok. Yetkisi olmayan proje tiplerindeki etkin kayıtlar
+ * (`gizliKalemSayisi`) da iptali engeller.
  */
-export function secenekSuz<T>(liste: readonly T[], arama: string, metin: (oge: T) => string): T[] {
-  const normal = (s: string) => s.toLocaleLowerCase('tr-TR').replace(/\s+/g, '');
-  const aranan = normal(arama);
-  return aranan ? liste.filter((oge) => normal(metin(oge)).includes(aranan)) : [...liste];
+export function seferIptalEdilebilir(sefer: GridSeferDetayi): boolean {
+  return sefer.durum !== GridSeferDurum.Iptal && sefer.gizliKalemSayisi === 0 && !sefer.kayitlar.some(etkin);
 }
 
-/** İrsaliye PDF'i yalnız Yolda seferde vardır (Yukleniyor ve İptal seferde sunucu 409 verir). */
+/** İrsaliye (PDF ve kalem Excel'i) yalnız Yolda seferde vardır (eski Yukleniyor ve İptal seferde sunucu 409 verir). */
 export function seferIrsaliyesiVar(sefer: GridSeferOzeti): boolean {
   return sefer.durum === GridSeferDurum.Yolda;
-}
-
-/**
- * Sefersiz kayıt bağlanabilir mi: Yukleniyor sefer ya da çıkışı `irsaliyeEkGun` gün içindeki Yolda sefer. Sunucunun
- * kuralının yaklaşık aynasıdır (gün sınırı istemci saatine göre); kesin karar sunucunundur, sınırda 409 dönebilir.
- */
-export function seferKayitBaglanabilir(sefer: GridSeferOzeti, simdi: Date = new Date()): boolean {
-  if (sefer.durum === GridSeferDurum.Yukleniyor) return true;
-  if (sefer.durum !== GridSeferDurum.Yolda || !sefer.cikisTarihi) return false;
-  const cikis = new Date(sefer.cikisTarihi).getTime();
-  if (Number.isNaN(cikis)) return false;
-  return simdi.getTime() - cikis <= GRID_SEFER_SINIRI.irsaliyeEkGun * 24 * 60 * 60 * 1000;
 }
 
 /** "Rev. N" yalnız N > 0 iken gösterilir (ilk kesim 0); değilse null. */
 export function irsaliyeRevizyonu(sefer: GridSeferOzeti): number | null {
   return sefer.irsaliyeRevizyonNo > 0 ? sefer.irsaliyeRevizyonNo : null;
+}
+
+/**
+ * İrsaliye Excel'inin "belirli bir ekte eklenenler" seçenekleri: sunucunun bildirdiği ek kalemi olan revizyonlar (≥ 1,
+ * artan). Düzenlemeyle (araç/şoför) artan revizyonun eki yoktur ve listede yer almaz.
+ */
+export function irsaliyeEkRevizyonlari(sefer: GridSeferDetayi): number[] {
+  return [...new Set(sefer.ekRevizyonlari.filter((r) => Number.isInteger(r) && r >= 1))].sort((a, b) => a - b);
 }
 
 /** İptal gerekçesi kırpılınca 5–500 karakter olmalı. */

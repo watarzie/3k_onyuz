@@ -1,0 +1,126 @@
+<div class="tz-modal-backdrop" (click)="kapandi.emit()"></div>
+<!-- Sağdan açılan çekmece; Tab içinde döner, Esc kapatır, kapanınca odak açan düğmeye döner. -->
+<aside #cekmece appTanimPenceresi class="ics" role="dialog" aria-modal="true" aria-labelledby="irsaliye-sepeti-baslik" tabindex="-1"
+       (kapatIstendi)="kapandi.emit()" data-irsaliye-sepeti>
+  <header class="ics__baslik">
+    <span class="ics__ikon" aria-hidden="true"><i class="ri-shopping-basket-2-line"></i></span>
+    <div>
+      <h5 id="irsaliye-sepeti-baslik">{{ 'GRID_SAHA.IRS_SECILENLER' | translate }} ({{ sayi() }})</h5>
+      <p>{{ 'GRID_SAHA.IRS_SEPET_ACIKLAMA' | translate }}</p>
+    </div>
+    <button type="button" class="tz-modal__close" [attr.aria-label]="'GRID_SAHA.IRS_KAPAT' | translate" (click)="kapandi.emit()">
+      <i class="ri-close-line" aria-hidden="true"></i>
+    </button>
+  </header>
+
+  <div class="ics__govde">
+    @if (sayi() === 0) {
+      <div class="ics__bos">
+        <span aria-hidden="true"><i class="ri-shopping-basket-2-line"></i></span>
+        <strong>{{ 'GRID_SAHA.IRS_SEPET_BOS_BASLIK' | translate }}</strong>
+        <p>{{ 'GRID_SAHA.IRS_SEPET_BOS' | translate }}</p>
+      </div>
+    }
+
+    @for (k of kalemler(); track k.cekiSatiriId) {
+      <article class="ics-oge" [class.ics-oge--hata]="k.hata || k.engel" data-sepet-kalemi [attr.data-ceki-satiri]="k.cekiSatiriId">
+        <div class="ics-oge__ust">
+          <div class="ics-oge__kimlik">
+            <strong>{{ k.projeNo }}</strong><span class="ics-tip">{{ k.tipAdi }}</span>
+            <small>{{ 'GRID_SAHA.COL_CRATE' | translate }} {{ k.sandikNo || '—' }} · {{ 'GRID_SAHA.COL_ROW' | translate }} {{ k.siraNo }}</small>
+          </div>
+          <button type="button" class="tz-btn tz-btn--sm tz-btn--icon tz-btn--danger-hover" data-satiri-cikar
+                  [attr.aria-label]="'GRID_SAHA.IRS_CIKAR' | translate" [title]="'GRID_SAHA.IRS_CIKAR' | translate"
+                  (click)="satirCikar.emit(k.cekiSatiriId)">
+            <i class="ri-close-line tz-ico-danger" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="ics-oge__urun"><code>{{ k.barkodNo || '—' }}</code> {{ k.urun }}</div>
+
+        @if (k.yeniSevk) {
+          <div class="ics-oge__miktar">
+            <label class="tz-field">
+              <span>{{ 'GRID_SAHA.IRS_MIKTAR' | translate }} <b>*</b></span>
+              <span class="tz-input-unit">
+                <input #miktarKutu type="text" inputmode="decimal" class="form-control" data-sepet-miktar autocomplete="off"
+                       [value]="k.miktarMetni" [attr.aria-invalid]="k.hata ? 'true' : null"
+                       (input)="miktarYaz(k.cekiSatiriId, miktarKutu.value)" />
+                <em>{{ k.birim }}</em>
+              </span>
+            </label>
+            <small class="ics-oge__girebilir">{{ 'GRID_SAHA.IRS_GIREBILIR' | translate }}: <b>{{ k.girebilirMetni }}</b></small>
+          </div>
+        }
+        @if (k.irsaliyesizVar) {
+          @if (k.yeniSevk) {
+            <label class="form-check ics-oge__irsaliyesiz">
+              <input #irsaliyesizKutu type="checkbox" class="form-check-input" data-irsaliyesiz-ekle [checked]="k.irsaliyesizEkle"
+                     (change)="irsaliyesizSec(k.cekiSatiriId, irsaliyesizKutu.checked)" />
+              <span>{{ k.irsaliyesizMetni }}</span>
+            </label>
+          } @else {
+            <!-- Yeni sevk yok: satır yalnız irsaliyesiz kayıtlarıyla girer. -->
+            <p class="ics-oge__bilgi" data-yalniz-irsaliyesiz><i class="ri-links-line" aria-hidden="true"></i>{{ k.irsaliyesizMetni }}</p>
+          }
+        }
+        @if (k.yeniIrsaliyesizSayisi > 0) {
+          <div class="ics-oge__yeni" data-yeni-irsaliyesiz>
+            <i class="ri-information-line" aria-hidden="true"></i>
+            <span>{{ 'GRID_SAHA.IRS_YENI_IRSALIYESIZ' | translate }} ({{ k.yeniIrsaliyesizSayisi }})</span>
+            <button type="button" class="tz-btn tz-btn--sm" data-yeni-irsaliyesiz-ekle (click)="yeniIrsaliyesizEkle.emit(k.cekiSatiriId)">
+              <i class="ri-add-line" aria-hidden="true"></i>{{ 'GRID_SAHA.IRS_YENI_IRSALIYESIZ_EKLE' | translate }}
+            </button>
+          </div>
+        }
+        @if (k.hata; as anahtar) {
+          <small class="ics-oge__hata" role="alert" data-sepet-hatasi>{{ anahtar | translate }}</small>
+        }
+        @if (k.engel; as mesaj) {
+          <small class="ics-oge__engel" data-sepet-engeli><i class="ri-error-warning-line" aria-hidden="true"></i>{{ mesaj }}</small>
+        }
+      </article>
+    }
+
+    @for (k of kayitlar(); track k.kayitId) {
+      <article class="ics-oge ics-oge--kayit" [class.ics-oge--hata]="k.engel || k.hata" data-sepet-kaydi [attr.data-kayit]="k.kayitId">
+        <div class="ics-oge__ust">
+          <div class="ics-oge__kimlik">
+            <strong>{{ k.projeNo }}</strong><span class="ics-tip">{{ k.tipAdi }}</span>
+            <small>{{ 'GRID_SAHA.COL_CRATE' | translate }} {{ k.sandikNo || '—' }} · {{ 'GRID_SAHA.IRS_IRSALIYESIZ_KAYIT' | translate }}</small>
+          </div>
+          <button type="button" class="tz-btn tz-btn--sm tz-btn--icon tz-btn--danger-hover" data-kaydi-cikar
+                  [attr.aria-label]="'GRID_SAHA.IRS_CIKAR' | translate" [title]="'GRID_SAHA.IRS_CIKAR' | translate"
+                  (click)="kayitCikar.emit(k.kayitId)">
+            <i class="ri-close-line tz-ico-danger" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="ics-oge__urun"><code>{{ k.barkodNo || '—' }}</code> {{ k.urun }}</div>
+        <p class="ics-oge__bilgi"><i class="ri-links-line" aria-hidden="true"></i>{{ 'GRID_SAHA.IRS_KAYIT_TAMAMI' | translate }}: <b>{{ k.miktarMetni }}</b></p>
+        @if (k.hata; as anahtar) {
+          <small class="ics-oge__hata" role="alert" data-sepet-hatasi>{{ anahtar | translate }}</small>
+        }
+        @if (k.engel; as mesaj) {
+          <small class="ics-oge__engel" data-sepet-engeli><i class="ri-error-warning-line" aria-hidden="true"></i>{{ mesaj }}</small>
+        }
+      </article>
+    }
+  </div>
+
+  <footer class="ics__alt">
+    @if (islemEngeliMetni(); as metin) {
+      @if (sayi() > 0) { <p class="ics__not" data-islem-engeli>{{ metin }}</p> }
+    }
+    <div class="ics__dugmeler">
+      <button type="button" class="tz-btn tz-btn--danger-hover" data-sepeti-temizle [disabled]="sayi() === 0" (click)="temizle.emit()">
+        <i class="ri-delete-bin-6-line tz-ico-danger" aria-hidden="true"></i>{{ 'GRID_SAHA.IRS_TEMIZLE' | translate }}
+      </button>
+      <button type="button" class="tz-btn" data-mevcuta-ekle [disabled]="islemEngeli() !== null" (click)="mevcutaEkle.emit()">
+        <i class="ri-file-add-line tz-ico-primary" aria-hidden="true"></i>{{ 'GRID_SAHA.IRS_MEVCUTA_EKLE' | translate }}
+      </button>
+      <button type="button" class="tz-btn tz-btn--primary" data-irsaliye-olustur [disabled]="islemEngeli() !== null"
+              (click)="irsaliyeOlustur.emit()">
+        <i class="ri-file-list-3-line" aria-hidden="true"></i>{{ 'GRID_SAHA.IRS_OLUSTUR' | translate }}
+      </button>
+    </div>
+  </footer>
+</aside>

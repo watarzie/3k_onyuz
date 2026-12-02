@@ -13,7 +13,7 @@ import { SoforDto, onayaAlindi } from '../../../shared/models/index';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { ARAC_SOFOR_SINIRI, soforKimligiSilinebilir } from '../ortak/arac-sofor-formlari';
 import { SAYFA_BOYUTLARI, TanimListesi } from '../ortak/tanim-listesi';
-import { tcMaskele } from '../ortak/tc-kimlik-no';
+import { tcMaskele } from '../../../shared/utils/tc-kimlik-no';
 import { SoforDuzenleComponent } from '../sofor-duzenle/sofor-duzenle.component';
 
 /** Tabloda gösterilen şoför satırı: kimlik silme işleminin sunulup sunulmayacağı hazır gelir. */

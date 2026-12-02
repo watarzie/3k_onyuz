@@ -7,7 +7,7 @@ import {
   SoforEkleIstegi,
   SoforGuncelleIstegi,
 } from '../../../shared/models/index';
-import { tcKimlikNoGecerli } from './tc-kimlik-no';
+import { tcKimlikNoGecerli } from '../../../shared/utils/tc-kimlik-no';
 
 /** Alan sınırları (sunucudaki doğrulamanın aynası; girişlerde `maxlength` olarak da kullanılır). */
 export const ARAC_SOFOR_SINIRI = {

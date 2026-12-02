@@ -5,10 +5,11 @@ const ODAKLANABILIR =
   'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]';
 
 /**
- * Araç/şoför penceresinin klavye davranışı (`tz-modal` öğesine konur):
+ * Tanım ve işlem pencerelerinin (araç/şoför, sefer, irsaliye) klavye davranışı (`tz-modal` öğesine konur):
  *  - Pencere açıkken Tab ve Shift+Tab pencerenin içinde döner; odak dışarıdaysa pencereye çekilir. Arkadaki liste
  *    klavyeyle kullanılamaz (fareyi arka plan örtüsü keser).
- *  - Esc, odak nerede olursa olsun `kapatIstendi` olayını verir; kapanıp kapanmayacağına pencere karar verir.
+ *  - Esc `kapatIstendi` olayını verir; kapanıp kapanmayacağına pencere karar verir.
+ *  - Odak başka bir `[aria-modal="true"]` öğesindeyse (ör. üstte açılan ConfirmService onayı) Tab ve Esc işlenmez.
  *  - Pencere açılırken odaktaki öğe saklanır, pencere kaldırılınca odak ona geri verilir. Açan öğe "İşlemler"
  *    menüsünün içindeyse menü kapanınca gizlenir; o durumda odak satırın menü düğmesine döner.
  */
@@ -31,6 +32,8 @@ export class TanimPenceresiDirective implements OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   tusaBasildi(olay: KeyboardEvent): void {
+    // Odak başka bir modal penceredeyse (ör. ConfirmService onayı) Tab ve Esc o pencerenindir.
+    if (this.odakBaskaPencerede()) return;
     if (olay.key === 'Escape') {
       this.kapatIstendi.emit();
       return;
@@ -52,6 +55,14 @@ export class TanimPenceresiDirective implements OnDestroy {
 
   ngOnDestroy(): void {
     if (!this.odakVer(this.acan)) this.odakVer(this.yedekOdak);
+  }
+
+  /** Odaktaki öğe bu pencerenin dışındaki başka bir `[aria-modal="true"]` öğesinin içinde mi. */
+  private odakBaskaPencerede(): boolean {
+    const etkin = this.document.activeElement;
+    if (!(etkin instanceof Element)) return false;
+    const modal = etkin.closest('[aria-modal="true"]');
+    return !!modal && modal !== this.pencere && !this.pencere.contains(modal);
   }
 
   private odaklanabilirler(): HTMLElement[] {

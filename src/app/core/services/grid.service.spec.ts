@@ -66,6 +66,26 @@ describe('GridService — Grid Sahası uçları', () => {
     varsayilan.flush({});
   });
 
+  it('ürünlerde "irsaliyesiz" kapsamı açıkça yazılır', () => {
+    service.getSahaUrunleri({ kapsam: 'irsaliyesiz' }).subscribe();
+    const istek = http.expectOne(r => r.url === API.GRID.SAHA_URUNLER);
+    expect(istek.request.params.get('kapsam')).toBe('irsaliyesiz');
+    istek.flush({});
+  });
+
+  it('irsaliyesiz sevk kayıtları sayfa/boyutu her zaman, aramayı yalnız doluysa (kırpılmış) gönderir', () => {
+    service.getIrsaliyesizSevkler({ arama: '  BRK-1 ', sayfa: 2, boyut: 50 }).subscribe();
+    const dolu = http.expectOne(r => r.url === API.GRID.SAHA_IRSALIYESIZ_SEVKLER);
+    expect([dolu.request.method, dolu.request.url.endsWith('/grid/saha/irsaliyesiz-sevkler')]).toEqual(['GET', true]);
+    expect(['sayfa', 'boyut', 'arama'].map(p => dolu.request.params.get(p))).toEqual(['2', '50', 'BRK-1']);
+    dolu.flush({ items: [] });
+
+    service.getIrsaliyesizSevkler({ arama: '   ' }).subscribe();
+    const bos = http.expectOne(r => r.url === API.GRID.SAHA_IRSALIYESIZ_SEVKLER);
+    expect(bos.request.params.keys().sort()).toEqual(['boyut', 'sayfa']);
+    bos.flush({ items: [] });
+  });
+
   it('sunucu hatası ApiResult olarak döner', () => {
     let sonuc: { isSuccess: boolean; error?: string } | undefined;
     service.getMalKabulKayitlari().subscribe(r => (sonuc = r));

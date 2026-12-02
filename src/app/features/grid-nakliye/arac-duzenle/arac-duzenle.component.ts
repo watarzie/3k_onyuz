@@ -30,7 +30,7 @@ import {
   bosAracFormu,
   sorunMetinleri,
 } from '../ortak/arac-sofor-formlari';
-import { TanimPenceresiDirective } from '../ortak/tanim-penceresi.directive';
+import { TanimPenceresiDirective } from '../../../shared/directives/tanim-penceresi.directive';
 
 /**
  * Araç ekleme / düzenleme penceresi. Çağrılan uçlar arac-sofor-tanimlari W ister; pencereyi yalnız o izne sahip

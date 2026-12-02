@@ -41,7 +41,6 @@ describe('Grid ürün yeniden sevk uygunluğu', () => {
     result.panelSaving = signal(false);
     result.panelError = signal('');
     result.panelUyari = signal('');
-    result.panelSeferiId = signal<number | null>(null);
     return result;
   };
 

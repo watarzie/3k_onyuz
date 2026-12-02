@@ -145,3 +145,17 @@
   .gsd-islemler { width: 100%; }
   .gsd-islemler .tz-btn { flex: 1 1 auto; justify-content: center; }
 }
+
+// İrsaliye Excel'i: kapsam seçimi (tüm kalemler / Rev. N ekleri) ve indirme düğmesi yan yana.
+.gsd-excel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  .form-select { width: auto; min-width: 150px; }
+}
+
+@media (max-width: 575.98px) {
+  .gsd-excel { width: 100%; }
+  .gsd-excel .form-select { flex: 1 1 auto; }
+}

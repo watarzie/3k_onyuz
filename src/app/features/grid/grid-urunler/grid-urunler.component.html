@@ -692,11 +692,6 @@
     </div>
     }
 
-    <!-- 5b. Sefer (araç): isteğe bağlı; yalnız "Sevk Edildi" seçiliyken görünür ve gönderilir. -->
-    @if (isPanelSeferSecimiGorunur) {
-    <app-grid-sefer-secimi #panelSeferSecimi class="d-block mb-3" [(secili)]="panelSeferiId" />
-    }
-
     <!-- 6. Açıklama -->
     <div class="mb-4">
       <label class="form-label fw-semibold">Açıklama</label>
@@ -745,8 +740,6 @@
       kısmi trafo sevk satırlarında yalnızca <strong>Grid gelen adet</strong>
       3K'ya sevk edilecek.
     </div>
-    <!-- Sefer (araç): isteğe bağlı; seçilmezse toplu sevk bugünkü gibi sefersiz gönderilir. -->
-    <app-grid-sefer-secimi #topluSeferSecimi class="d-block mb-3" [(secili)]="topluSevkSeferiId" [hatirla]="true" />
     <div class="mb-3">
       <label class="form-label fw-semibold">Açıklama</label>
       <textarea class="form-control" rows="3" placeholder="Not (isteğe bağlı)" [ngModel]="topluSevkAciklama()"

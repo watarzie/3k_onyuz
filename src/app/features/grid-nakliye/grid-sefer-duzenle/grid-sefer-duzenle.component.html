@@ -3,12 +3,9 @@
 <div appTanimPenceresi class="tz-modal tz-modal--lg" role="dialog" aria-modal="true" aria-labelledby="sefer-duzenle-baslik"
      tabindex="-1" (kapatIstendi)="kapat()">
   <div class="tz-modal__header">
-    <span class="tz-modal__icon" aria-hidden="true"><i [class]="yeni() ? 'ri-route-line' : 'ri-edit-line'"></i></span>
+    <span class="tz-modal__icon" aria-hidden="true"><i class="ri-edit-line"></i></span>
     <div class="tz-modal__title">
-      <h5 id="sefer-duzenle-baslik">
-        @if (yeni()) { {{ 'GRID_SEFER.YENI_BASLIK' | translate }} }
-        @else { {{ 'GRID_SEFER.DUZENLE_BASLIK' | translate }} · {{ acilanKayit()?.seferNo }} }
-      </h5>
+      <h5 id="sefer-duzenle-baslik">{{ 'GRID_SEFER.DUZENLE_BASLIK' | translate }} · {{ acilanKayit()?.seferNo }}</h5>
       <p>{{ 'GRID_SEFER.PENCERE_ACIKLAMA' | translate }}</p>
     </div>
     <button type="button" class="tz-modal__close" [attr.aria-label]="'GRID_SEFER.KAPAT' | translate" (click)="kapat()">
@@ -32,6 +29,12 @@
       </div>
     }
 
+    @if (revizyonUyarisi(); as uyari) {
+      <div class="gsd-not" role="note" data-revizyon-uyarisi>
+        <i class="ri-file-edit-line" aria-hidden="true"></i>{{ uyari }}
+      </div>
+    }
+
     @if (secenekHatasi() !== null) {
       <div class="gsd-not" role="alert" data-secenek-hatasi>
         <i class="ri-error-warning-line" aria-hidden="true"></i>{{ secenekHatasi() || ('GRID_SEFER.SECENEK_HATASI' | translate) }}
@@ -39,77 +42,8 @@
     }
 
     <div class="tz-form">
-      <div class="tz-field-grid">
-        <!-- Araç: aktif araçlar sunucudan tek listede gelir; arama yerelde süzer. Seçenekler düz düğme listesidir. -->
-        <div class="tz-field" data-alan="arac">
-          <span>{{ 'GRID_SEFER.ALAN_ARAC' | translate }} <b>*</b></span>
-          @if (arac(); as secili) {
-            <div class="gsd-secili" data-secili-arac>
-              <i class="ri-truck-line" aria-hidden="true"></i>
-              <strong>{{ secili.metin }}</strong>
-              <button #ilkAlan type="button" class="tz-btn tz-btn--sm" data-arac-degistir (click)="aracDegistir()">
-                {{ 'GRID_SEFER.DEGISTIR' | translate }}
-              </button>
-            </div>
-          } @else {
-            <label class="gsd-arama">
-              <i class="ri-search-line" aria-hidden="true"></i>
-              <input #ilkAlan #aracKutu type="search" class="form-control" data-arac-ara [attr.maxlength]="SINIR.arama"
-                     [placeholder]="'GRID_SEFER.ARAC_ARA' | translate" [attr.aria-label]="'GRID_SEFER.ARAC_ARA' | translate"
-                     [attr.aria-invalid]="h.arac ? 'true' : null" [value]="aracArama()"
-                     (input)="aracArama.set(aracKutu.value)" />
-            </label>
-            <div class="gsd-sonuclar">
-              @for (a of aracSatirlari(); track a.id) {
-                <button type="button" class="gsd-secenek" data-arac-secenek (click)="aracSec(a)">
-                  <strong>{{ a.metin }}</strong>
-                </button>
-              } @empty {
-                <span class="gsd-bos">
-                  @if (secenekler() === null) { {{ 'GRID_SEFER.YUKLENIYOR' | translate }} }
-                  @else { {{ 'GRID_SEFER.ARAC_YOK' | translate }} }
-                </span>
-              }
-            </div>
-          }
-          @if (h.arac; as anahtar) { <small class="tp-alan-hatasi">{{ anahtar | translate }}</small> }
-        </div>
-
-        <!-- Şoför: yalnız aktif ve kimliği kayıtlı şoförler gelir (süzme sunucudadır). -->
-        <div class="tz-field" data-alan="sofor">
-          <span>{{ 'GRID_SEFER.ALAN_SOFOR' | translate }} <b>*</b></span>
-          @if (sofor(); as secili) {
-            <div class="gsd-secili" data-secili-sofor>
-              <i class="ri-steering-2-line" aria-hidden="true"></i>
-              <strong>{{ secili.metin }}</strong>
-              <button type="button" class="tz-btn tz-btn--sm" data-sofor-degistir (click)="soforDegistir()">
-                {{ 'GRID_SEFER.DEGISTIR' | translate }}
-              </button>
-            </div>
-          } @else {
-            <label class="gsd-arama">
-              <i class="ri-search-line" aria-hidden="true"></i>
-              <input #soforKutu type="search" class="form-control" data-sofor-ara [attr.maxlength]="SINIR.arama"
-                     [placeholder]="'GRID_SEFER.SOFOR_ARA' | translate" [attr.aria-label]="'GRID_SEFER.SOFOR_ARA' | translate"
-                     [attr.aria-invalid]="h.sofor ? 'true' : null" [value]="soforArama()"
-                     (input)="soforArama.set(soforKutu.value)" />
-            </label>
-            <div class="gsd-sonuclar">
-              @for (s of soforSatirlari(); track s.id) {
-                <button type="button" class="gsd-secenek" data-sofor-secenek (click)="soforSec(s)">
-                  <strong>{{ s.metin }}</strong>
-                </button>
-              } @empty {
-                <span class="gsd-bos">
-                  @if (secenekler() === null) { {{ 'GRID_SEFER.YUKLENIYOR' | translate }} }
-                  @else { {{ 'GRID_SEFER.SOFOR_YOK' | translate }} }
-                </span>
-              }
-            </div>
-          }
-          @if (h.sofor; as anahtar) { <small class="tp-alan-hatasi">{{ anahtar | translate }}</small> }
-        </div>
-      </div>
+      <app-arac-sofor-secici [secenekler]="secenekler()" [(arac)]="arac" [(sofor)]="sofor"
+                             [aracHatasi]="h.arac" [soforHatasi]="h.sofor" />
 
       <label class="tz-field">
         <span>{{ 'GRID_SEFER.ALAN_ACIKLAMA' | translate }}
@@ -132,7 +66,7 @@
       @if (kaydediliyor()) {
         <i class="ri-loader-4-line tz-spin" aria-hidden="true"></i>{{ 'GRID_SEFER.KAYDEDILIYOR' | translate }}
       } @else {
-        <i class="ri-save-line" aria-hidden="true"></i>{{ (yeni() ? 'GRID_SEFER.SEFER_AC' : 'GRID_SEFER.KAYDET') | translate }}
+        <i class="ri-save-line" aria-hidden="true"></i>{{ 'GRID_SEFER.KAYDET' | translate }}
       }
     </button>
   </div>

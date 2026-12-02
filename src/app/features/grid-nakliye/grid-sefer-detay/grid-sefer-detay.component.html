@@ -22,6 +22,26 @@
           {{ 'GRID_SEFER.SEFER_RAPORU_PDF' | translate }}
         </button>
       }
+      @if (excelIndirilebilir()) {
+        <!-- İrsaliye kalem Excel'i (TC yok, R): revizyon > 0 ise tüm kalemler ya da belirli bir ekte eklenenler. -->
+        <div class="gsd-excel" role="group" [attr.aria-label]="'GRID_SEFER.IRSALIYE_EXCEL' | translate">
+          @if (excelRevizyonlari().length) {
+            <select #excelKapsam class="form-select form-select-sm" data-excel-revizyon
+                    [attr.aria-label]="'GRID_SEFER.EXCEL_KAPSAMI' | translate" (change)="excelRevizyonuSec(excelKapsam.value)">
+              <option value="" [selected]="excelRevizyonu() === null" [disabled]="tumKalemlerKapali()"
+                      [attr.title]="tumKalemlerKapali() ? ('GRID_SEFER.EXCEL_TUMU_GIZLI' | translate) : null">{{ 'GRID_SEFER.EXCEL_TUMU' | translate }}</option>
+              @for (secenek of excelRevizyonlari(); track secenek.rev) {
+                <option [value]="secenek.rev" [selected]="excelRevizyonu() === secenek.rev">{{ secenek.etiket }}</option>
+              }
+            </select>
+          }
+          <button type="button" class="tz-btn" data-irsaliye-excel [disabled]="indiriliyor() !== null || excelKapali()"
+                  [attr.title]="excelKapali() ? ('GRID_SEFER.EXCEL_TUMU_GIZLI' | translate) : null" (click)="irsaliyeExcelIndir()">
+            <i [class]="indiriliyor() === 'excel' ? 'ri-loader-4-line tz-spin' : 'ri-file-excel-2-line tz-ico-success'" aria-hidden="true"></i>
+            {{ 'GRID_SEFER.IRSALIYE_EXCEL' | translate }}
+          </button>
+        </div>
+      }
       @if (irsaliyeIndirilebilir()) {
         <button type="button" class="tz-btn" data-irsaliye-pdf [disabled]="indiriliyor() !== null"
                 [title]="'GRID_SEFER.IRSALIYE_IPUCU' | translate" (click)="irsaliyeIndir()">
@@ -29,17 +49,13 @@
           {{ 'GRID_SEFER.IRSALIYE_PDF' | translate }}
         </button>
       }
-      @if (detay() && yazabilir() && yukleniyorDurumu()) {
+      @if (islemlerGorunur()) {
         <button type="button" class="tz-btn" data-duzenle [disabled]="islemde() || !duzenlenebilir()" (click)="duzenle()">
           <i class="ri-edit-line tz-ico-primary" aria-hidden="true"></i>{{ 'GRID_SEFER.DUZENLE' | translate }}
         </button>
         <button type="button" class="tz-btn tz-btn--danger-hover" data-iptal [disabled]="islemde() || !iptalEdilebilir()"
                 [title]="iptalEdilebilir() ? '' : ('GRID_SEFER.IPTAL_KOSULU' | translate)" (click)="iptalAc()">
           <i class="ri-close-circle-line tz-ico-danger" aria-hidden="true"></i>{{ 'GRID_SEFER.IPTAL' | translate }}
-        </button>
-        <button type="button" class="tz-btn tz-btn--primary" data-yola-cikti [disabled]="islemde() || !yolaCikabilir()"
-                [title]="yolaCikabilir() ? '' : ('GRID_SEFER.YOLA_CIKTI_KOSULU' | translate)" (click)="yolaCikti()">
-          <i class="ri-truck-line" aria-hidden="true"></i>{{ 'GRID_SEFER.YOLA_CIKTI' | translate }}
         </button>
       }
     </div>
@@ -142,11 +158,6 @@
             <span>{{ 'GRID_SEFER.GERI_ALINANLARI_GOSTER' | translate }} ({{ geriAlinan() }})</span>
           </label>
         }
-        @if (kayitBaglanabilir()) {
-          <button type="button" class="tz-btn" data-kayit-bagla [disabled]="islemde()" (click)="baglaAc()">
-            <i class="ri-links-line tz-ico-primary" aria-hidden="true"></i>{{ 'GRID_SEFER.KAYIT_BAGLA' | translate }}
-          </button>
-        }
       </div>
     </header>
 
@@ -226,11 +237,6 @@
 @if (duzenlePencere() && detay(); as d) {
   <app-grid-sefer-duzenle [kayit]="d" [guncelSurum]="d.version" (kaydedildi)="duzenlendi($event)" (cakisma)="yukle()"
                           (kapandi)="duzenlePencere.set(false)" />
-}
-
-@if (baglaPencere() && detay(); as d) {
-  <app-grid-sefer-kayit-bagla [sefer]="d" (baglandi)="baglandi($event)" (cakisma)="baglamaCakismasi()"
-                              (kapandi)="baglaPencere.set(false)" />
 }
 
 @if (iptalPencere()) {

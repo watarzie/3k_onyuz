@@ -5,8 +5,11 @@ import { GridSatirSeferi } from './grid-sefer.model';
 
 // ===== Grid Sahası (GET api/grid/saha/urunler, GET api/grid/saha/mal-kabul; arka uç GridSahaDtolari ile birebir) =====
 
-/** Ürün listesi kapsamı: Grid'de bekleyenler (varsayılan) ya da Grid'e gelmiş bütün ürünler. */
-export type GridSahaKapsam = 'bekleyen' | 'tumu';
+/**
+ * Ürün listesi kapsamı: Grid'de bekleyenler (varsayılan), Grid'e gelmiş bütün ürünler ya da yalnız irsaliyesiz
+ * (sefersiz, etkin) sevk kaydı olan satırlar.
+ */
+export type GridSahaKapsam = 'bekleyen' | 'tumu' | 'irsaliyesiz';
 /** Ürün listesinin sıralama alanı; 'son-mal-kabul' en son mal kabul tarihine göre (tarihi olmayan satırlar sonda). */
 export type GridSahaSiralama = 'proje' | 'bekleyen' | 'sandik' | 'son-mal-kabul';
 /** Mal kabul kayıtlarının türü: yalnız mal kabul (varsayılan), yalnız toplu sevk ya da ikisi. */
@@ -33,6 +36,8 @@ export interface GridSahaOzetDto {
   projeSayisi: number;
   eksikGelenSatir: number;
   bugunMalKabul: number;
+  /** İrsaliyesiz (sefersiz, geri alınmamış) sevk kaydı sayısı; süzgeçten bağımsız. */
+  irsaliyesizSevkSayisi: number;
 }
 
 export interface GridSahaUrunDto {
@@ -62,6 +67,29 @@ export interface GridSahaUrunDto {
   sonMalKabulPersoneli?: string | null;
   sahayaAktarildiMi: boolean;
   gridAciklama?: string | null;
+  /**
+   * Bu satır için şimdi irsaliyeye yeni Grid sevki olarak girebilecek miktar (sunucunun Grid sevk kurallarıyla
+   * hesaplanır). Engel varsa 0'dır.
+   */
+  irsaliyeyeGirebilirMiktar: number;
+  /** Yeni sevkin engeli (Türkçe kısa neden; ör. "Önceki sevk 3K'da işlemde"); engel yoksa null. */
+  irsaliyeEngeli: string | null;
+  /** Satırın irsaliyesiz (sefersiz, etkin) sevk kayıtlarının toplam miktarı. */
+  irsaliyesizYoldaMiktar: number;
+  /** Satırın aktif Grid sevk partisindeki etkin kayıtlar (Grid/3K ürün listelerindeki modelle aynı). */
+  aktifSevkSeferleri: GridSatirSeferi[];
+  /**
+   * Satırın irsaliyesiz (sefersiz, etkin) sevk kayıtlarının kimlikleri; yoksa boş dizi. "İrsaliyesiz X de eklensin"
+   * seçeneği bunları gövdenin `kayitIdler`'ine koyar; boş dizide seçenek sunulmaz.
+   */
+  irsaliyesizKayitIdler: number[];
+}
+
+/** GET api/grid/saha/irsaliyesiz-sevkler sorgusu (grid-saha-gorunumu R): sefersiz, etkin kayıtlar, en yeni önce. */
+export interface GridIrsaliyesizSevkParams {
+  arama?: string;
+  sayfa?: number;
+  boyut?: number;
 }
 
 export interface GridSahaUrunleriDto {
@@ -265,23 +293,12 @@ export interface GridDurumGuncelleDto {
   gridSevkDurumuId?: number;
   sevkMiktari?: number;
   aciklama?: string;
-  /** Sevkin konduğu Grid seferi (araç); seçilmediyse alan gövdeye hiç konmaz ve sevk bugünkü gibi sefersiz yazılır. */
-  gridSeferiId?: number;
-  /**
-   * Yalnız yola çıkmış (Yolda) sefer seçildiyse `true` gider: ürün kesilmiş irsaliyeye ek olarak eklenir. Yükleniyor
-   * seçiminde ve sefersizde alan hiç konmaz; sefer Yolda iken onay yoksa sunucu 409 döner.
-   */
-  irsaliyeyeEkOnayi?: true;
 }
 
 export interface GridTopluSevkDto {
   projeId: number;
   cekiSatiriIdler: number[];
   aciklama?: string;
-  /** Sevkin konduğu Grid seferi (araç); seçilmediyse alan gövdeye hiç konmaz. */
-  gridSeferiId?: number;
-  /** Yalnız Yolda sefer seçildiyse `true`; aksi hâlde alan hiç konmaz (bkz. GridDurumGuncelleDto). */
-  irsaliyeyeEkOnayi?: true;
 }
 
 export interface GridDurumSifirlaDto {

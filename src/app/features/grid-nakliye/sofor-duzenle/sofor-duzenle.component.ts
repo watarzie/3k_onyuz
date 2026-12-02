@@ -29,8 +29,8 @@ import {
   soforTcZorunlu,
   sorunMetinleri,
 } from '../ortak/arac-sofor-formlari';
-import { TanimPenceresiDirective } from '../ortak/tanim-penceresi.directive';
-import { TC_KIMLIK_NO_UZUNLUGU, tcKimlikNoGirdisi, tcMaskele } from '../ortak/tc-kimlik-no';
+import { TanimPenceresiDirective } from '../../../shared/directives/tanim-penceresi.directive';
+import { TC_KIMLIK_NO_UZUNLUGU, tcKimlikNoGirdisi, tcMaskele } from '../../../shared/utils/tc-kimlik-no';
 
 /**
  * Şoför ekleme / düzenleme penceresi. Çağrılan uçlar arac-sofor-tanimlari W ister; pencereyi yalnız o izne sahip

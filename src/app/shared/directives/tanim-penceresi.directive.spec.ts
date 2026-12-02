@@ -120,6 +120,27 @@ describe('TanimPenceresiDirective', () => {
     expect(document.activeElement).toBe(menu.querySelector('.islemler-tetik'));
   });
 
+  it('odak üstte açılan başka bir modal pencerede (ConfirmService) iken Tab ve Esc o pencereye bırakılır', () => {
+    ac();
+    const onay = document.createElement('div');
+    onay.setAttribute('aria-modal', 'true');
+    const dugme = document.createElement('button');
+    onay.appendChild(dugme);
+    document.body.appendChild(onay);
+    try {
+      dugme.focus();
+      expect(tus('Tab')).withContext('odak onay penceresinde kalır').toBeFalse();
+      expect(document.activeElement).toBe(dugme);
+      tus('Escape');
+      expect(fixture.componentInstance.escSayisi()).withContext('Esc onay penceresinindir').toBe(0);
+      oge('son').focus();
+      tus('Escape');
+      expect(fixture.componentInstance.escSayisi()).withContext('odak geri dönünce pencere Esc alır').toBe(1);
+    } finally {
+      onay.remove();
+    }
+  });
+
   it('pencere kaldırıldıktan sonra tuşlar dinlenmez', () => {
     ac();
     fixture.componentInstance.acik.set(false);

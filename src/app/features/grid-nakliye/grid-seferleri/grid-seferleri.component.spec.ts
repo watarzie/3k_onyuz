@@ -1,26 +1,16 @@
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
-import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
 import { GridSeferService } from '../../../core/services/grid-sefer.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { GridSeferDetayi, GridSeferDurum, GridSeferOzeti, PaginatedList } from '../../../shared/models/index';
-import { GridSeferDuzenleComponent } from '../grid-sefer-duzenle/grid-sefer-duzenle.component';
+import { GridSeferDurum, GridSeferOzeti, PaginatedList } from '../../../shared/models/index';
 import { ARAMA_GECIKMESI_MS } from '../ortak/tanim-listesi';
 import { GridSeferleriComponent } from './grid-seferleri.component';
-
-@Component({ selector: 'app-grid-sefer-duzenle', standalone: true, changeDetection: ChangeDetectionStrategy.OnPush, template: '' })
-class SahteSeferDuzenleComponent {
-  readonly kayit = input<GridSeferOzeti | null>(null);
-  readonly guncelSurum = input<number | null>(null);
-  readonly kaydedildi = output<GridSeferDetayi>();
-  readonly cakisma = output<void>();
-  readonly kapandi = output<void>();
-}
 
 const SEFER: GridSeferOzeti = {
   id: 45, seferNo: 'GS-2026-000045', durum: GridSeferDurum.Yolda, aracId: 3, aracPlaka: '34 ABC 123', soforId: 7,
@@ -37,8 +27,10 @@ describe('GridSeferleriComponent', () => {
   let fixture: ComponentFixture<GridSeferleriComponent>;
   /** grid-seferleri R; dönem raporu düğmelerinin koşulu. */
   let okuma: boolean;
+  /** grid-saha-gorunumu R; bilgi notundaki Grid Sahası bağlantısının koşulu. */
+  let sahaOkuma: boolean;
 
-  function kur(yazma: boolean, sorgu: Record<string, string> = {}, items: GridSeferOzeti[] = [SEFER]): GridSeferleriComponent {
+  function kur(yazma: boolean, _sorgu: Record<string, string> = {}, items: GridSeferOzeti[] = [SEFER]): GridSeferleriComponent {
     api = jasmine.createSpyObj<GridSeferService>('GridSeferService', ['liste', 'donemRaporu', 'downloadErrorMessage']);
     toast = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error', 'info']);
     api.liste.and.returnValue(of({ isSuccess: true, value: sayfa(items) }));
@@ -51,30 +43,27 @@ describe('GridSeferleriComponent', () => {
         {
           provide: PermissionService,
           useValue: {
-            hasAccess: (kod: string) => okuma && kod === YETKI.GRID_NAKLIYE.GRID_SEFERLERI,
+            hasAccess: (kod: string) =>
+              (okuma && kod === YETKI.GRID_NAKLIYE.GRID_SEFERLERI) || (sahaOkuma && kod === YETKI.SANDIK.GRID_SAHA_GORUNUMU),
             canWrite: (kod: string) => yazma && kod === YETKI.GRID_NAKLIYE.GRID_SEFERLERI,
             isReadOnly: () => !yazma,
           },
         },
         { provide: TranslationService, useValue: { currentLang: signal('tr'), translate: (a: string) => a } },
-        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(sorgu), data: {} } } },
       ],
     });
-    TestBed.overrideComponent(GridSeferleriComponent, {
-      remove: { imports: [GridSeferDuzenleComponent] },
-      add: { imports: [SahteSeferDuzenleComponent] },
-    });
     fixture = TestBed.createComponent(GridSeferleriComponent);
-    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     fixture.detectChanges();
     return fixture.componentInstance;
   }
 
-  beforeEach(() => (okuma = true));
+  beforeEach(() => {
+    okuma = true;
+    sahaOkuma = true;
+  });
 
   const kok = () => fixture.nativeElement as HTMLElement;
   const sonSuzgec = () => api.liste.calls.mostRecent().args[0];
-  const pencere = () => fixture.debugElement.query((d) => d.componentInstance instanceof SahteSeferDuzenleComponent);
 
   it('ilk istek süzgeçsizdir (durum Tümü, tarih ve arama boş); sayfa 1, boyut 25', () => {
     kur(false);
@@ -92,11 +81,12 @@ describe('GridSeferleriComponent', () => {
     expect(kok().querySelector('[data-yolda]')?.textContent?.trim()).toBe('3 GRID_SEFER.KALEM_YOLDA');
   });
 
-  it('durum süzgeci tek durum gönderir ve ilk sayfaya döner', () => {
+  it('durum süzgeci tek durum gönderir ve ilk sayfaya döner; Yükleniyor seçeneği yok', () => {
     const c = kur(false);
+    expect(Array.from(kok().querySelectorAll('[data-durum]')).map((d) => d.getAttribute('data-durum'))).toEqual(['tumu', '2', '3']);
     c.sayfa.set(3);
-    kok().querySelector<HTMLButtonElement>('[data-durum="1"]')!.click();
-    expect([sonSuzgec().durum, sonSuzgec().sayfa]).toEqual([GridSeferDurum.Yukleniyor, 1]);
+    kok().querySelector<HTMLButtonElement>('[data-durum="2"]')!.click();
+    expect([sonSuzgec().durum, sonSuzgec().sayfa]).toEqual([GridSeferDurum.Yolda, 1]);
     kok().querySelector<HTMLButtonElement>('[data-durum="tumu"]')!.click();
     expect(sonSuzgec().durum).toBeNull();
   });
@@ -124,33 +114,19 @@ describe('GridSeferleriComponent', () => {
     expect(kutu.getAttribute('maxlength')).toBe('100');
   }));
 
-  it('"Yeni sefer" yalnız grid-seferleri W iznine görünür ve pencereyi açar', () => {
-    kur(false);
+  it('"Yeni sefer" düğmesi yok (W ile de); bilgi notu Grid Sahası bağlantısı verir', () => {
+    kur(true);
     expect(kok().querySelector('[data-yeni-sefer]')).toBeNull();
-    TestBed.resetTestingModule();
-    kur(true);
-    kok().querySelector<HTMLButtonElement>('[data-yeni-sefer]')!.click();
-    fixture.detectChanges();
-    expect(pencere()).toBeTruthy();
+    expect(kok().querySelector('app-grid-sefer-duzenle')).toBeNull();
+    expect(kok().querySelector('[data-sefer-bilgisi]')?.textContent).toContain('GRID_SEFER.BILGI_IRSALIYEDEN');
+    expect(kok().querySelector('[data-grid-saha-bag]')?.getAttribute('href')).toBe('/grid-saha');
   });
 
-  it('?yeni=1 ile gelinince W varsa pencere açık başlar ve parametre adresten silinir; W yoksa açılmaz', () => {
-    kur(true, { yeni: '1' });
-    expect(pencere()).toBeTruthy();
-    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: { yeni: null } }));
-    TestBed.resetTestingModule();
-    kur(false, { yeni: '1' });
-    expect(pencere()).toBeFalsy();
-  });
-
-  it('sefer açılınca pencere kapanır ve sefer detayına gidilir', () => {
-    kur(true);
-    kok().querySelector<HTMLButtonElement>('[data-yeni-sefer]')!.click();
-    fixture.detectChanges();
-    (pencere().componentInstance as SahteSeferDuzenleComponent).kaydedildi.emit({ ...SEFER, id: 46 } as GridSeferDetayi);
-    fixture.detectChanges();
-    expect(pencere()).toBeFalsy();
-    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/grid-seferleri', 46]);
+  it('grid-saha-gorunumu R yoksa bilgi notu kalır, Grid Sahası bağlantısı çıkmaz', () => {
+    sahaOkuma = false;
+    kur(false);
+    expect(kok().querySelector('[data-sefer-bilgisi]')).not.toBeNull();
+    expect(kok().querySelector('[data-grid-saha-bag]')).toBeNull();
   });
 
   it('boş sonuçta süzgece göre açıklama seçilir', () => {

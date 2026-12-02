@@ -9,11 +9,6 @@
     </div>
     <div class="d-flex align-items-center gap-2 flex-wrap">
       <app-readonly-banner [menuKod]="izin.GRID_SEFERLERI" />
-      @if (yazabilir()) {
-        <button type="button" class="tz-btn tz-btn--primary" data-yeni-sefer (click)="yeni()">
-          <i class="ri-add-line" aria-hidden="true"></i>{{ 'GRID_SEFER.YENI_SEFER' | translate }}
-        </button>
-      }
     </div>
   </div>
 </div>
@@ -45,6 +40,15 @@
       </div>
     }
   </header>
+
+  <!-- Sefer burada açılmaz: Grid Sahası'nda irsaliye oluşturulunca açılır. -->
+  <div class="gs-bilgi" role="note" data-sefer-bilgisi>
+    <i class="ri-information-line" aria-hidden="true"></i>
+    <span>{{ 'GRID_SEFER.BILGI_IRSALIYEDEN' | translate }}</span>
+    @if (gridSahasiErisimi()) {
+      <a routerLink="/grid-saha" data-grid-saha-bag>{{ 'GRID_SEFER.GRID_SAHASINA_GIT' | translate }}<i class="ri-arrow-right-line" aria-hidden="true"></i></a>
+    }
+  </div>
 
   <div class="tl-arac-cubugu gs-suzgec">
     <div class="tz-segmented gs-durumlar" role="group" [attr.aria-label]="'GRID_SEFER.KOLON_DURUM' | translate">
@@ -155,7 +159,3 @@
     </div>
   }
 </section>
-
-@if (yeniPencere()) {
-  <app-grid-sefer-duzenle (kaydedildi)="acildi($event)" (cakisma)="yukle()" (kapandi)="yeniPencere.set(false)" />
-}

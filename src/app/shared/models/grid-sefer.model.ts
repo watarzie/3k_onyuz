@@ -1,8 +1,12 @@
 // ===== Grid Nakliye: Grid seferleri (sunucu: api/grid-seferleri) =====
-// Bir Grid seferi, bir aracın Grid → 3K taşımasıdır (araç + şoför + durum). Proje sevkiyatlarıyla (3K → müşteri,
-// Sevkiyatlar sayfası) ilgisi yoktur. Sevk kayıtları Grid/3K sayaçlarının girdisi değildir; yalnız iz ve gösterimdir.
+// Bir Grid seferi, bir aracın Grid → 3K taşımasıdır (araç + şoför + irsaliye). Sefer yalnız Grid Sahası'nda irsaliye
+// oluşturulunca açılır ve doğrudan Yolda'dır (sefer = irsaliye). Proje sevkiyatlarıyla (3K → müşteri, Sevkiyatlar
+// sayfası) ilgisi yoktur. Sevk kayıtları Grid/3K sayaçlarının girdisi değildir; yalnız iz ve gösterimdir.
 
-/** Sefer durumu; sayılar sunucu sözleşmesidir, etiketler çeviriden gelir (GRID_SEFER.DURUM_*). */
+/**
+ * Sefer durumu; sayılar sunucu sözleşmesidir, etiketler çeviriden gelir (GRID_SEFER.DURUM_*). `Yukleniyor` yalnız eski
+ * kayıtlar için sözleşmede kalır; yeni sefer bu durumda açılmaz.
+ */
 export enum GridSeferDurum {
   Yukleniyor = 1,
   Yolda = 2,
@@ -35,7 +39,7 @@ export interface GridSeferOzeti {
   seferNo: string;
   durum: GridSeferDurum;
   aracId: number;
-  /** Plakanın gösterim biçimi (sefer açılırken kopyalanır; Yolda'dan sonra değişmez). */
+  /** Plakanın gösterim biçimi (sefer açılırken kopyalanır; düzenlemede araç değişirse yeniden kopyalanır). */
   aracPlaka: string;
   soforId: number;
   soforAdSoyad: string;
@@ -47,32 +51,14 @@ export interface GridSeferOzeti {
   toplamMiktar: number;
   teslimAlinanMiktar: number;
   yoldaKalemSayisi: number;
-  /** `IRS-{yıl}-{sıra:D6}`; sefer yola çıkınca verilir (Yukleniyor ve yola çıkmadan iptal edilen seferde null). */
+  /** `IRS-{yıl}-{sıra:D6}`; irsaliye oluşturulurken verilir (yalnız eski Yukleniyor ve İptal seferde null olabilir). */
   irsaliyeNo: string | null;
   /** İrsaliye tarihi = çıkış anı; irsaliye yoksa null. */
   irsaliyeTarihi: string | null;
-  /** İlk kesim 0; yola çıktıktan sonra sefere kalem eklendikçe (sevkte ya da bağlamada) bir artar. */
+  /** İlk kesim 0; mevcut irsaliyeye her ekte ve araç ya da şoför değişikliğinde bir artar (açıklama artırmaz). */
   irsaliyeRevizyonNo: number;
   /** Eşzamanlılık sürümü; sefer komutlarında geri gönderilir, kayıt arada değiştiyse sunucu 409 döner. */
   version: number;
-}
-
-/**
- * Sevk penceresindeki seçim listesinin öğesi: Yukleniyor seferler (en yeni önce) ve ardından çıkışı son 30 gün içindeki
- * Yolda seferler (en yeni çıkış önce; ürün mevcut irsaliyeye ek olarak eklenir).
- */
-export interface GridSeferSecenegi {
-  id: number;
-  seferNo: string;
-  aracPlaka: string;
-  soforAdSoyad: string;
-  kalemSayisi: number;
-  durum: GridSeferDurum;
-  /** Yolda seferin irsaliye numarası; Yukleniyor seferde null. */
-  irsaliyeNo: string | null;
-  cikisTarihi: string | null;
-  /** Yolda seferin güncel irsaliye revizyonu (ilk kesim 0); ek yapılırsa N + 1 olur. */
-  irsaliyeRevizyonNo: number;
 }
 
 /** Seferdeki tek sevk kaydı: bir çeki satırının bir Grid sevk partisinin (tamamı ya da parçası). */
@@ -96,12 +82,17 @@ export interface GridSevkKaydi {
   durum: GridSevkKaydiDurum;
   sevkTarihi: string;
   sevkEden: string | null;
-  /** Kayıt sefere irsaliye kesildikten sonra (Yolda seferde) eklendi: irsaliyede "Sonradan eklendi" yazılır. */
+  /** Kayıt sefere irsaliye kesildikten sonra eklendi: irsaliyede "Sonradan eklendi" yazılır. */
   irsaliyeSonrasiEklendi: boolean;
   /** Kaydın sefere eklendiği an (sonradan eklenen kayıtta dolu). */
   sefereEklenmeTarihi: string | null;
   /** Kaydı sefere ekleyen kullanıcının adı. */
   sefereEkleyen: string | null;
+  /**
+   * Kaydın irsaliyeye girdiği revizyon: irsaliye kesiminde girenler 0, sonradan eklenenler eklendikleri revizyon. Faz 5
+   * betiğinden önce sonradan eklenmiş kayıtlarda null (tahmin yapılmaz). İrsaliyesiz kayıtta da null.
+   */
+  eklendigiRevizyonNo: number | null;
 }
 
 /**
@@ -115,25 +106,27 @@ export interface GridSeferDetayi extends GridSeferOzeti {
   cikaran: string | null;
   gizliKalemSayisi: number;
   kayitlar: GridSevkKaydi[];
+  /**
+   * Ek kalemi olan irsaliye revizyonları (artan). "Rev. N ekleri" Excel'i yalnız bunlar için sunulur; ek kalemi olmayan
+   * revizyon için sunucu 404 döner.
+   */
+  ekRevizyonlari: number[];
 }
 
-/** GET api/grid-seferleri/secenekler: sefer penceresinin araç ve şoför seçenekleri (yalnız aktifler; sıralı). */
+/**
+ * GET api/grid-seferleri/secenekler (grid-seferleri W): irsaliye ve sefer düzenleme pencerelerinin araç ve şoför
+ * seçenekleri (yalnız aktifler; sıralı).
+ */
 export interface GridSeferSecenekleri {
   araclar: { id: number; plakaGosterim: string }[];
   /** Yalnız aktif ve kimliği kayıtlı şoförler (süzme sunucudadır). */
   soforler: { id: number; adSoyad: string }[];
 }
 
-/** POST api/grid-seferleri/{id}/yola-cikti gövdesi: ekranda görülen özet; sunucudakiyle uyuşmazsa 409. */
-export interface GridSeferYolaCiktiIstegi {
-  version: number;
-  kalemSayisi: number;
-  toplamMiktar: number;
-}
-
 /**
- * Grid ve 3K ürün satırının aktif Grid sevk partisindeki etkin kayıtlarından biri. Sefersiz sevkte `seferId`,
- * `seferNo` ve `aracPlaka` null'dır. Parti satır düzeyindedir: çok sandıklı satırda her sandık satırı aynı listeyi taşır.
+ * Grid ve 3K ürün satırının aktif Grid sevk partisindeki etkin kayıtlarından biri. İrsaliyesiz (sefersiz) sevkte
+ * `seferId`, `seferNo` ve `aracPlaka` null'dır. Parti satır düzeyindedir: çok sandıklı satırda her sandık satırı aynı
+ * listeyi taşır.
  */
 export interface GridSatirSeferi {
   seferId: number | null;
@@ -155,15 +148,69 @@ export interface GridSeferListeSuzgeci {
   boyut?: number;
 }
 
-/** POST api/grid-seferleri gövdesi. */
-export interface GridSeferOlusturIstegi {
+/**
+ * PUT api/grid-seferleri/{id} gövdesi: araç, şoför ve açıklama. Yola çıkmış (Yolda) seferde yalnız araç ya da şoför
+ * değişirse irsaliye revizyonu bir artar; açıklama irsaliyede olmadığı için artırmaz. Değişiklik yoksa sürüm değişmez.
+ */
+export interface GridSeferGuncelleIstegi {
   aracId: number;
   soforId: number;
   aciklama?: string | null;
+  version: number;
 }
 
-/** PUT api/grid-seferleri/{id} gövdesi (yalnız Yukleniyor seferde). */
-export interface GridSeferGuncelleIstegi extends GridSeferOlusturIstegi {
+/** İrsaliyeye giren yeni Grid sevki: çeki satırı ve sevk miktarı (> 0, ≤ irsaliyeye girebilir, en çok 4 ondalık). */
+export interface GridIrsaliyeKalemi {
+  cekiSatiriId: number;
+  miktar: number;
+}
+
+/**
+ * POST api/grid-seferleri/irsaliye gövdesi (Grid Sahası; grid-seferleri W ve her satırın proje tipinin Grid W'si). Sefer
+ * bu istekle açılır ve doğrudan Yolda'dır. En az bir kalem ya da kayıt; en çok 500 kalem + 500 kayıt; aynı satır iki kez
+ * yok. Hepsi ya da hiçbiri: bir satırda engel varsa 400/409 ile `issues` (bkz. GridIrsaliyeEngeli). Aynı `islemAnahtari`
+ * ve aynı gövde aynı seferi döndürür (ikinci sefer açılmaz); farklı gövde 409.
+ */
+export interface GridIrsaliyeOlusturIstegi {
+  islemAnahtari: string;
+  aracId: number;
+  soforId: number;
+  aciklama?: string | null;
+  kalemler: GridIrsaliyeKalemi[];
+  /** Bağlanacak irsaliyesiz (sefersiz, etkin) sevk kayıtları; miktarları değişmez, tamamı irsaliyeye girer. */
+  kayitIdler: number[];
+}
+
+/**
+ * POST api/grid-seferleri/{id}/irsaliyeye-ekle gövdesi: yalnız Yolda ve çıkışı son 30 gün içindeki sefere. Revizyon bu
+ * işlemde bir kez artar ve eklenenler o revizyonla işaretlenir; kurallar irsaliye oluşturmayla aynıdır.
+ */
+export interface GridIrsaliyeyeEkleIstegi {
+  islemAnahtari: string;
+  kalemler: GridIrsaliyeKalemi[];
+  kayitIdler: number[];
+  version: number;
+}
+
+/** 400/409 yanıtındaki `issues` öğesi: engel ya bir çeki satırında ya bir sevk kaydındadır. */
+export interface GridIrsaliyeEngeli {
+  cekiSatiriId?: number | null;
+  kayitId?: number | null;
+  mesaj: string;
+}
+
+/**
+ * GET api/grid-seferleri/eklenebilir (grid-seferleri W): çıkışı son 30 gün içindeki Yolda seferler (en yeni çıkış önce,
+ * en çok 100); "Mevcut irsaliyeye ekle" seçimi.
+ */
+export interface GridEklenebilirSefer {
+  id: number;
+  seferNo: string;
+  irsaliyeNo: string;
+  irsaliyeRevizyonNo: number;
+  aracPlaka: string;
+  soforAdSoyad: string;
+  cikisTarihi: string;
   version: number;
 }
 
@@ -172,20 +219,6 @@ export type GridSeferRaporSuzgeci = Omit<GridSeferListeSuzgeci, 'sayfa' | 'boyut
 
 /** Dönem raporunun biçimi (sunucu rota parçası). */
 export type GridSeferRaporBicimi = 'pdf' | 'excel';
-
-/** GET api/grid-seferleri/{id}/baglanabilir-kayitlar sorgusu: sefersiz, geri alınmamış kayıtlar (en yeni sevk önce). */
-export interface GridSeferBaglanabilirSuzgeci {
-  /** Proje no, barkod ya da ürün açıklaması (≤ 100). */
-  arama?: string;
-  sayfa?: number;
-  boyut?: number;
-}
-
-/** POST api/grid-seferleri/{id}/kayit-bagla gövdesi (en çok 200 kayıt; hepsi bağlanır ya da hiçbiri). */
-export interface GridSeferKayitBaglaIstegi {
-  kayitIdler: number[];
-  version: number;
-}
 
 // ----- Etiketler (enum adı ekranda gösterilmez; sayı → çeviri anahtarı) -----
 
@@ -238,44 +271,12 @@ export function gridSeferMiktarMetni(miktar: number, dil: string): string {
 }
 
 /**
- * Satırdaki sefer rozetinin metni: "GS-2026-000045 · 34 ABC 123 · 6". Sefersiz kayıtta sefer ve plaka yerine
- * `seferYokMetni` ("Araç seçilmedi") yazılır.
+ * Satırdaki sefer rozetinin metni: "GS-2026-000045 · 34 ABC 123 · 6". İrsaliyesiz (sefersiz) kayıtta sefer ve plaka
+ * yerine `seferYokMetni` ("İrsaliyesiz") yazılır.
  */
 export function gridSatirSeferiMetni(kayit: GridSatirSeferi, seferYokMetni: string, dil: string): string {
   const miktar = gridSeferMiktarMetni(kayit.miktar, dil);
   if (kayit.seferId == null) return `${seferYokMetni} · ${miktar}`;
   const parcalar = [kayit.seferNo, kayit.aracPlaka].filter((p): p is string => !!p?.trim());
   return [...parcalar, miktar].join(' · ');
-}
-
-/**
- * Sevk penceresindeki seçeneğin metni: "GS-2026-000045 · 34 ABC 123 · Ad Soyad". Yola çıkmış seferde irsaliye no ve
- * çıkış günü de yazılır: "… · IRS-2026-000012 · 27.11.2026".
- */
-export function gridSeferSecenegiMetni(secenek: GridSeferSecenegi): string {
-  const parcalar = [secenek.seferNo, secenek.aracPlaka, secenek.soforAdSoyad];
-  if (secenek.durum === GridSeferDurum.Yolda) parcalar.push(secenek.irsaliyeNo ?? '', gunMetni(secenek.cikisTarihi));
-  return parcalar.filter((p) => !!p?.trim()).join(' · ');
-}
-
-/** Sevk penceresindeki seçeneklerin iki grubu; sunucu sırası grup içinde korunur. */
-export interface GridSeferSecenekGruplari {
-  /** Yükleniyor: sevk sefere normal biçimde konur. */
-  yukleniyor: GridSeferSecenegi[];
-  /** Yola çıkmış (son 30 gün): sevk kesilmiş irsaliyeye ek olarak eklenir. */
-  yolda: GridSeferSecenegi[];
-}
-
-/** Seçenekleri durumlarına göre ayırır; tanınmayan durumdaki seçenek (sunucu göndermez) listeye girmez. */
-export function gridSeferSecenekGruplari(liste: readonly GridSeferSecenegi[]): GridSeferSecenekGruplari {
-  return {
-    yukleniyor: liste.filter((s) => s.durum === GridSeferDurum.Yukleniyor),
-    yolda: liste.filter((s) => s.durum === GridSeferDurum.Yolda),
-  };
-}
-
-/** Sunucu tarihinin (`yyyy-MM-ddTHH:mm:ss`, Türkiye saati) gün kısmı "gg.aa.yyyy"; boş ya da biçimsizse boş metin. */
-function gunMetni(tarih: string | null): string {
-  const eslesme = tarih ? /^(\d{4})-(\d{2})-(\d{2})/.exec(tarih) : null;
-  return eslesme ? `${eslesme[3]}.${eslesme[2]}.${eslesme[1]}` : '';
 }

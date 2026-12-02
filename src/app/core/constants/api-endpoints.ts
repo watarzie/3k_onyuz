@@ -246,6 +246,8 @@ export const API = {
     IS_LISTESI: `${BASE}/grid/is-listesi`,
     SAHA_URUNLER: `${BASE}/grid/saha/urunler`,
     SAHA_MAL_KABUL: `${BASE}/grid/saha/mal-kabul`,
+    /** GET: irsaliyesiz (sefersiz, etkin) sevk kayıtları (arama, sayfa, boyut; grid-saha-gorunumu R; en yeni önce). */
+    SAHA_IRSALIYESIZ_SEVKLER: `${BASE}/grid/saha/irsaliyesiz-sevkler`,
     DURUM_GUNCELLE: `${BASE}/grid/durum-guncelle`,
     DURUM_SIFIRLA: `${BASE}/grid/durum-sifirla`,
     TOPLU_SEVK: `${BASE}/grid/toplu-sevk`,
@@ -404,39 +406,37 @@ export const API = {
     KIMLIK_SIL: (id: number) => `${BASE}/soforler/${id}/kimlik-sil`,
   },
   /**
-   * Grid seferleri (grid-seferleri: R liste ve detay, W aç/düzenle/yola çıktı/iptal). Açık sefer listesi sevk
-   * penceresindeki seçim içindir: üç Grid modülünden birinin W'si ya da grid-seferleri R yeter.
+   * Grid seferleri (grid-seferleri: R liste, detay ve raporlar; W irsaliye oluşturma/ek, düzenleme, iptal). Sefer yalnız
+   * Grid Sahası'nda irsaliye oluşturulunca açılır (sefer = irsaliye).
    */
   GRID_SEFER: {
     /** GET: sayfalı liste (durum, baslangic, bitis, arama, sayfa, boyut); en yeni önce. */
     LISTE: `${BASE}/grid-seferleri`,
-    /**
-     * GET: Yukleniyor seferler (en yeni önce) ve çıkışı son 30 gün içindeki Yolda seferler (en yeni çıkış önce); en çok
-     * 100 + 100. Any: Grid modüllerinden birinin W'si ya da grid-seferleri R.
-     */
-    ACIK: `${BASE}/grid-seferleri/acik`,
-    /** GET: sefer penceresinin araç ve şoför seçenekleri (grid-seferleri W). */
+    /** GET: irsaliye ve sefer düzenleme pencerelerinin araç ve şoför seçenekleri (grid-seferleri W). */
     SECENEKLER: `${BASE}/grid-seferleri/secenekler`,
+    /**
+     * POST: Grid Sahası'nda irsaliye oluşturur (= sefer; doğrudan Yolda). Gövde { islemAnahtari, aracId, soforId,
+     * aciklama?, kalemler, kayitIdler }; grid-seferleri W ve her satırın proje tipinin Grid W'si. Engelde 400/409 + issues.
+     */
+    IRSALIYE_OLUSTUR: `${BASE}/grid-seferleri/irsaliye`,
+    /** GET: çıkışı son 30 gün içindeki Yolda seferler (en yeni çıkış önce, en çok 100; grid-seferleri W). */
+    EKLENEBILIR: `${BASE}/grid-seferleri/eklenebilir`,
     /** GET: detay ve bütün kayıtlar. */
     DETAY: (id: number) => `${BASE}/grid-seferleri/${id}`,
-    /** POST: yeni sefer (aracId, soforId, aciklama). */
-    OLUSTUR: `${BASE}/grid-seferleri`,
-    /** PUT: yalnız Yukleniyor seferde; version uyuşmazsa 409. */
+    /** PUT: araç, şoför, açıklama ({ ..., version }); Yolda seferde araç ya da şoför değişirse revizyon +1 (açıklama artırmaz); sürüm uymazsa 409. */
     GUNCELLE: (id: number) => `${BASE}/grid-seferleri/${id}`,
-    /**
-     * POST: Yukleniyor → Yolda ({ version, kalemSayisi, toplamMiktar }); irsaliye no ve tarihi verilir. Yoldaki kayıt
-     * yoksa ya da özet uyuşmazsa 409.
-     */
-    YOLA_CIKTI: (id: number) => `${BASE}/grid-seferleri/${id}/yola-cikti`,
-    /** POST: Yukleniyor → İptal (gerekçe 5–500); etkin kaydı varsa 409. */
+    /** POST: iptal (gerekçe 5–500); etkin kaydı varsa 409. */
     IPTAL: (id: number) => `${BASE}/grid-seferleri/${id}/iptal`,
-    /** GET: sefere bağlanabilecek sefersiz kayıtlar (arama, sayfa, boyut; grid-seferleri W). */
-    BAGLANABILIR_KAYITLAR: (id: number) => `${BASE}/grid-seferleri/${id}/baglanabilir-kayitlar`,
     /**
-     * POST: sefersiz kayıtları sefere bağlar ({ kayitIdler, version }; en çok 200; grid-seferleri W). Sefer Yukleniyor ya
-     * da çıkışı 30 gün içindeki Yolda olmalı; sürüm ya da kayıt uymazsa 409, hiçbiri bağlanmaz.
+     * POST: mevcut irsaliyeye ek ({ islemAnahtari, kalemler, kayitIdler, version }); yalnız Yolda ve çıkışı 30 gün içinde.
+     * Revizyon bir artar; izin ve engel kuralları irsaliye oluşturmayla aynı.
      */
-    KAYIT_BAGLA: (id: number) => `${BASE}/grid-seferleri/${id}/kayit-bagla`,
+    IRSALIYEYE_EKLE: (id: number) => `${BASE}/grid-seferleri/${id}/irsaliyeye-ekle`,
+    /**
+     * GET: irsaliye kalemleri Excel'i (grid-seferleri R; TC yok). `revizyon` boş → tüm etkin kalemler, dolu (≥ 1) → yalnız
+     * o revizyonda eklenenler. Yalnız Yolda seferde; hız sınırlı (429).
+     */
+    IRSALIYE_EXCEL: (id: number) => `${BASE}/grid-seferleri/${id}/irsaliye-excel`,
     /** GET: irsaliye PDF'i (tam TC içerir; grid-sefer-irsaliye R). Yalnız Yolda seferde, değilse 409; hız sınırlı (429). */
     IRSALIYE: (id: number) => `${BASE}/grid-seferleri/${id}/irsaliye`,
     /** GET: tek sefer raporu PDF'i (TC'siz; grid-seferleri R; her durumda). */

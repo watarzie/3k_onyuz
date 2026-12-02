@@ -9,24 +9,22 @@ import {
   GridSevkPartiTuru,
   gridSatirSeferiMetni,
   gridSeferDurumEtiketi,
-  gridSeferSecenegiMetni,
-  gridSeferSecenekGruplari,
   gridSevkKaydiDurumEtiketi,
   gridSevkPartiTuruAnahtari,
 } from '../../../shared/models/index';
 import {
+  SEFER_DURUM_SUZGECLERI,
   geriAlinanSayisi,
   iptalGerekcesiGecerli,
+  irsaliyeEkRevizyonlari,
   irsaliyeRevizyonu,
+  seferDuzenlemesiRevizyonArtirir,
   seferDuzenlenebilir,
   seferGorunenDurumu,
   seferIlerlemesi,
   seferIptalEdilebilir,
   seferIrsaliyesiVar,
-  seferKayitBaglanabilir,
-  secenekSuz,
   seferProjeGruplari,
-  seferYolaCikabilir,
   tarihAraligiGecersiz,
 } from './grid-sefer-gorunumu';
 
@@ -36,18 +34,18 @@ function sevkKaydi(degerler: Partial<GridSevkKaydi> = {}): GridSevkKaydi {
     id: 1, projeId: 10, projeNo: 'P-100', projeTipiId: ProjeTipi.Normal, cekiSatiriId: 500, barkodNo: 'BRK-1',
     urunAciklama: 'Radyatör', sandikNo: '4', birim: 'Adet', partiNo: 1, partiTuru: GridSevkPartiTuru.IlkSevk, miktar: 6,
     teslimAlinanMiktar: 0, durum: GridSevkKaydiDurum.Yolda, sevkTarihi: '2026-11-27T10:00:00', sevkEden: 'Grid Personeli',
-    irsaliyeSonrasiEklendi: false, sefereEklenmeTarihi: null, sefereEkleyen: null,
+    irsaliyeSonrasiEklendi: false, sefereEklenmeTarihi: null, sefereEkleyen: null, eklendigiRevizyonNo: 0,
     ...degerler,
   };
 }
 
 function seferDetayi(degerler: Partial<GridSeferDetayi> = {}): GridSeferDetayi {
   return {
-    id: 45, seferNo: 'GS-2026-000045', durum: GridSeferDurum.Yukleniyor, aracId: 3, aracPlaka: '34 ABC 123', soforId: 7,
-    soforAdSoyad: 'Ayşe Örnek', aciklama: null, olusturmaTarihi: '2026-11-27T08:00:00', cikisTarihi: null, projeSayisi: 1,
+    id: 45, seferNo: 'GS-2026-000045', durum: GridSeferDurum.Yolda, aracId: 3, aracPlaka: '34 ABC 123', soforId: 7,
+    soforAdSoyad: 'Ayşe Örnek', aciklama: null, olusturmaTarihi: '2026-11-27T08:00:00', cikisTarihi: '2026-11-27T08:00:00', projeSayisi: 1,
     kalemSayisi: 1, toplamMiktar: 6, teslimAlinanMiktar: 0, yoldaKalemSayisi: 1, version: 11, iptalGerekcesi: null,
-    olusturan: 'Yönetici', cikaran: null, gizliKalemSayisi: 0, kayitlar: [sevkKaydi()],
-    irsaliyeNo: null, irsaliyeTarihi: null, irsaliyeRevizyonNo: 0,
+    olusturan: 'Yönetici', cikaran: 'Yönetici', gizliKalemSayisi: 0, kayitlar: [sevkKaydi()],
+    irsaliyeNo: 'IRS-2026-000045', irsaliyeTarihi: '2026-11-27T08:00:00', irsaliyeRevizyonNo: 0, ekRevizyonlari: [],
     ...degerler,
   };
 }
@@ -64,85 +62,49 @@ describe('Grid seferi görünüm kuralları', () => {
     expect(gridSevkPartiTuruAnahtari(99 as GridSevkPartiTuru)).toBe('GRID_SEFER.PARTI_BILINMIYOR');
   });
 
-  it('satır rozeti "sefer no · plaka · miktar", sefersiz kayıtta "Araç seçilmedi · miktar" yazar', () => {
+  it('satır rozeti "sefer no · plaka · miktar", irsaliyesiz kayıtta "İrsaliyesiz · miktar" yazar', () => {
     const kayit: GridSatirSeferi = {
       seferId: 45, seferNo: 'GS-2026-000045', aracPlaka: '34 ABC 123', miktar: 6, teslimAlinanMiktar: 0,
       durum: GridSevkKaydiDurum.Yolda,
     };
-    expect(gridSatirSeferiMetni(kayit, 'Araç seçilmedi', 'tr')).toBe('GS-2026-000045 · 34 ABC 123 · 6');
-    expect(gridSatirSeferiMetni({ ...kayit, seferId: null, seferNo: null, aracPlaka: null, miktar: 2.5 }, 'Araç seçilmedi', 'tr'))
-      .toBe('Araç seçilmedi · 2,5');
+    expect(gridSatirSeferiMetni(kayit, 'İrsaliyesiz', 'tr')).toBe('GS-2026-000045 · 34 ABC 123 · 6');
+    expect(gridSatirSeferiMetni({ ...kayit, seferId: null, seferNo: null, aracPlaka: null, miktar: 2.5 }, 'İrsaliyesiz', 'tr'))
+      .toBe('İrsaliyesiz · 2,5');
     expect(gridSatirSeferiMetni({ ...kayit, miktar: 1250.5 }, '-', 'en')).toBe('GS-2026-000045 · 34 ABC 123 · 1,250.5');
   });
 
-  it('sevk seçeneği "sefer no · plaka · şoför" metnidir; yola çıkmış seferde irsaliye no ve çıkış günü eklenir', () => {
-    const secenek = {
-      id: 45, seferNo: 'GS-2026-000045', aracPlaka: '34 ABC 123', soforAdSoyad: 'Ad Soyad', kalemSayisi: 2,
-      durum: GridSeferDurum.Yukleniyor, irsaliyeNo: null, cikisTarihi: null, irsaliyeRevizyonNo: 0,
-    };
-    expect(gridSeferSecenegiMetni(secenek)).toBe('GS-2026-000045 · 34 ABC 123 · Ad Soyad');
-    expect(gridSeferSecenegiMetni({ ...secenek, durum: GridSeferDurum.Yolda, irsaliyeNo: 'IRS-2026-000012', cikisTarihi: '2026-11-27T23:30:00' }))
-      .withContext('gün saat dilimine göre kaymaz').toBe('GS-2026-000045 · 34 ABC 123 · Ad Soyad · IRS-2026-000012 · 27.11.2026');
-    expect(gridSeferSecenegiMetni({ ...secenek, durum: GridSeferDurum.Yolda, irsaliyeNo: null, cikisTarihi: null }))
-      .withContext('eksik irsaliye alanı boş parça bırakmaz').toBe('GS-2026-000045 · 34 ABC 123 · Ad Soyad');
-  });
-
-  it('sevk seçenekleri Yükleniyor ve Yolda gruplarına sunucu sırası korunarak ayrılır; başka durum listeye girmez', () => {
-    const temel = { seferNo: 'GS', aracPlaka: 'P', soforAdSoyad: 'S', kalemSayisi: 0, irsaliyeNo: null, cikisTarihi: null, irsaliyeRevizyonNo: 0 };
-    const liste = [
-      { ...temel, id: 3, durum: GridSeferDurum.Yukleniyor },
-      { ...temel, id: 1, durum: GridSeferDurum.Yolda },
-      { ...temel, id: 2, durum: GridSeferDurum.Yukleniyor },
-      { ...temel, id: 4, durum: GridSeferDurum.Iptal },
-      { ...temel, id: 5, durum: GridSeferDurum.Yolda },
-    ];
-    const gruplar = gridSeferSecenekGruplari(liste);
-    expect([gruplar.yukleniyor.map((s) => s.id), gruplar.yolda.map((s) => s.id)]).toEqual([[3, 2], [1, 5]]);
-  });
-
   it('irsaliye yalnız Yolda seferde vardır; "Rev. N" yalnız N > 0 iken', () => {
-    expect(seferIrsaliyesiVar(seferDetayi({ durum: GridSeferDurum.Yolda }))).toBeTrue();
-    expect(seferIrsaliyesiVar(seferDetayi())).toBeFalse();
+    expect(seferIrsaliyesiVar(seferDetayi())).toBeTrue();
+    expect(seferIrsaliyesiVar(seferDetayi({ durum: GridSeferDurum.Yukleniyor }))).withContext('eski kayıt').toBeFalse();
     expect(seferIrsaliyesiVar(seferDetayi({ durum: GridSeferDurum.Iptal }))).toBeFalse();
     expect(irsaliyeRevizyonu(seferDetayi({ irsaliyeRevizyonNo: 0 }))).toBeNull();
     expect(irsaliyeRevizyonu(seferDetayi({ irsaliyeRevizyonNo: 2 }))).toBe(2);
   });
 
-  it('kayıt bağlama: Yukleniyor her zaman; Yolda yalnız çıkıştan itibaren 30 gün içinde; İptal hiçbir zaman', () => {
-    const simdi = new Date('2026-12-27T12:00:00');
-    expect(seferKayitBaglanabilir(seferDetayi(), simdi)).toBeTrue();
-    const yolda = (cikisTarihi: string | null) => seferDetayi({ durum: GridSeferDurum.Yolda, cikisTarihi });
-    expect(seferKayitBaglanabilir(yolda('2026-11-28T12:00:00'), simdi)).withContext('tam 29 gün').toBeTrue();
-    expect(seferKayitBaglanabilir(yolda('2026-11-27T12:00:00'), simdi)).withContext('tam 30 gün').toBeTrue();
-    expect(seferKayitBaglanabilir(yolda('2026-11-27T11:59:00'), simdi)).withContext('30 günü aştı').toBeFalse();
-    expect(seferKayitBaglanabilir(yolda(null), simdi)).withContext('çıkış tarihi yok').toBeFalse();
-    expect(seferKayitBaglanabilir(seferDetayi({ durum: GridSeferDurum.Iptal }), simdi)).toBeFalse();
+  it('irsaliye Excel ek seçenekleri yalnız sunucunun bildirdiği ek kalemli revizyonlardır (1..N değil)', () => {
+    expect(irsaliyeEkRevizyonlari(seferDetayi())).toEqual([]);
+    expect(irsaliyeEkRevizyonlari(seferDetayi({ irsaliyeRevizyonNo: 3, ekRevizyonlari: [3, 1] }))).toEqual([1, 3]);
+    expect(irsaliyeEkRevizyonlari(seferDetayi({ irsaliyeRevizyonNo: 3, ekRevizyonlari: [0, 2] }))).toEqual([2]);
   });
 
-  it('düzenleme ve yola çıktı yalnız Yukleniyor seferde; yola çıktı en az bir Yolda kayıt ister', () => {
+  it('durum süzgecinde Yükleniyor seçeneği yok', () => {
+    expect(SEFER_DURUM_SUZGECLERI).toEqual([null, GridSeferDurum.Yolda, GridSeferDurum.Iptal]);
+  });
+
+  it('düzenleme iptal edilmemiş seferde; Yolda ve irsaliyeli seferde revizyon artırır', () => {
     expect(seferDuzenlenebilir(seferDetayi())).toBeTrue();
-    expect(seferDuzenlenebilir(seferDetayi({ durum: GridSeferDurum.Yolda }))).toBeFalse();
-    expect(seferYolaCikabilir(seferDetayi())).toBeTrue();
-    expect(seferYolaCikabilir(seferDetayi({ kayitlar: [] }))).withContext('kayıt yok').toBeFalse();
-    expect(seferYolaCikabilir(seferDetayi({ kayitlar: [sevkKaydi({ durum: GridSevkKaydiDurum.TeslimAlindi })] })))
-      .withContext('yoldaki kayıt yok').toBeFalse();
-    expect(seferYolaCikabilir(seferDetayi({ durum: GridSeferDurum.Iptal }))).toBeFalse();
+    expect(seferDuzenlenebilir(seferDetayi({ durum: GridSeferDurum.Yukleniyor }))).withContext('eski kayıt').toBeTrue();
+    expect(seferDuzenlenebilir(seferDetayi({ durum: GridSeferDurum.Iptal }))).toBeFalse();
+    expect(seferDuzenlemesiRevizyonArtirir(seferDetayi())).toBeTrue();
+    expect(seferDuzenlemesiRevizyonArtirir(seferDetayi({ durum: GridSeferDurum.Yukleniyor, irsaliyeNo: null }))).toBeFalse();
   });
 
-  it('iptal yalnız Yukleniyor ve etkin kaydı yokken; geri alınmış kayıt iptali engellemez', () => {
+  it('iptal yalnız etkin kaydı (görünmeyen dahil) yokken; geri alınmış kayıt iptali engellemez; iptal edilmiş sefer olmaz', () => {
     expect(seferIptalEdilebilir(seferDetayi())).withContext('etkin kayıt var').toBeFalse();
     expect(seferIptalEdilebilir(seferDetayi({ kayitlar: [] }))).toBeTrue();
     expect(seferIptalEdilebilir(seferDetayi({ kayitlar: [sevkKaydi({ durum: GridSevkKaydiDurum.GeriAlindi })] }))).toBeTrue();
-    expect(seferIptalEdilebilir(seferDetayi({ kayitlar: [], durum: GridSeferDurum.Yolda }))).toBeFalse();
-  });
-
-  it('seçenek süzgeci büyük/küçük harf ve boşluk ayırt etmez; boş arama hepsini döndürür', () => {
-    const liste = [{ metin: '34 ABC 123' }, { metin: '06 XYZ 987' }, { metin: 'İsmail Işık' }];
-    const al = (arama: string) => secenekSuz(liste, arama, (o) => o.metin).map((o) => o.metin);
-    expect(al('')).toEqual(['34 ABC 123', '06 XYZ 987', 'İsmail Işık']);
-    expect(al('34abc')).toEqual(['34 ABC 123']);
-    expect(al(' xyz 9')).toEqual(['06 XYZ 987']);
-    expect(al('ışık')).toEqual(['İsmail Işık']);
+    expect(seferIptalEdilebilir(seferDetayi({ kayitlar: [], gizliKalemSayisi: 1 }))).withContext('görünmeyen etkin kalem').toBeFalse();
+    expect(seferIptalEdilebilir(seferDetayi({ kayitlar: [], durum: GridSeferDurum.Iptal }))).toBeFalse();
   });
 
   it('iptal gerekçesi kırpılınca 5–500 karakterdir', () => {

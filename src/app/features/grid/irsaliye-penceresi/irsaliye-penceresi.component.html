@@ -1,0 +1,213 @@
+<div class="tz-modal-backdrop" (click)="kapat()"></div>
+<!-- appTanimPenceresi: Tab pencere içinde döner, Esc kapatır, kapanınca odak pencereyi açan öğeye döner. -->
+<div appTanimPenceresi class="tz-modal tz-modal--lg ip" [attr.data-ton]="sonuc() ? 'success' : null" role="dialog"
+     aria-modal="true" aria-labelledby="irsaliye-penceresi-baslik" tabindex="-1" (kapatIstendi)="kapat()"
+     [attr.data-irsaliye-penceresi]="kip()">
+  <div class="tz-modal__header">
+    <span class="tz-modal__icon" aria-hidden="true">
+      <i [class]="sonuc() ? 'ri-checkbox-circle-line' : kip() === 'yeni' ? 'ri-file-list-3-line' : 'ri-file-add-line'"></i>
+    </span>
+    <div class="tz-modal__title">
+      <h5 id="irsaliye-penceresi-baslik">
+        {{ (sonuc() ? (kip() === 'yeni' ? 'GRID_SAHA.IRS_BASARI_BASLIK' : 'GRID_SAHA.IRS_EK_BASARI_BASLIK')
+          : kip() === 'yeni' ? 'GRID_SAHA.IRS_OLUSTUR' : 'GRID_SAHA.IRS_MEVCUTA_EKLE') | translate }}
+      </h5>
+      <p>{{ (sonuc() ? (kip() === 'yeni' ? 'GRID_SAHA.IRS_BASARI_ACIKLAMA' : 'GRID_SAHA.IRS_EK_BASARI_ACIKLAMA')
+        : kip() === 'yeni' ? 'GRID_SAHA.IRS_PENCERE_ACIKLAMA' : 'GRID_SAHA.IRS_EK_PENCERE_ACIKLAMA') | translate }}</p>
+    </div>
+    <button type="button" class="tz-modal__close" [attr.aria-label]="'GRID_SAHA.IRS_KAPAT' | translate" (click)="kapat()">
+      <i class="ri-close-line" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  @if (sonuc(); as d) {
+    <!-- Başarı görünümü: irsaliye no, dosyalar ve sefer detayı. -->
+    <div class="tz-modal__body" data-irsaliye-basari>
+      <div class="tz-summary" data-ton="success">
+        <i class="ri-file-list-3-line" aria-hidden="true"></i>
+        <div>
+          <span>{{ 'GRID_SEFER.ALAN_IRSALIYE' | translate }}</span>
+          <strong data-sonuc-irsaliye-no>{{ d.irsaliyeNo ?? '—' }}
+            @if (d.irsaliyeRevizyonNo > 0) { <small class="ip-rev" data-sonuc-revizyon>{{ sonucRevizyonu() }}</small> }
+          </strong>
+        </div>
+      </div>
+      <dl class="ip-bilgi">
+        <div><dt>{{ 'GRID_SEFER.KOLON_SEFER_NO' | translate }}</dt><dd data-sonuc-sefer-no>{{ d.seferNo }}</dd></div>
+        <div><dt>{{ 'GRID_SEFER.KOLON_PLAKA' | translate }}</dt><dd>{{ d.aracPlaka }}</dd></div>
+        <div><dt>{{ 'GRID_SEFER.KOLON_SOFOR' | translate }}</dt><dd>{{ d.soforAdSoyad }}</dd></div>
+        <div><dt>{{ 'GRID_SEFER.KOLON_CIKIS' | translate }}</dt><dd>{{ (d.cikisTarihi ?? d.olusturmaTarihi) | date: 'dd.MM.yyyy HH:mm' }}</dd></div>
+      </dl>
+      <div class="ip-dosyalar">
+        @if (excelIndirilebilir()) {
+          @if (kip() === 'ek' && buEkVar()) {
+            <button type="button" class="tz-btn" data-ek-excel [disabled]="indiriliyor() !== null" (click)="excelIndir(true)">
+              <i [class]="indiriliyor() === 'excel-ek' ? 'ri-loader-4-line tz-spin' : 'ri-file-excel-2-line tz-ico-success'" aria-hidden="true"></i>
+              {{ 'GRID_SAHA.IRS_BU_EK_EXCEL' | translate }}
+            </button>
+          }
+          <button type="button" class="tz-btn" data-tum-excel [disabled]="indiriliyor() !== null || tumKalemlerKapali()"
+                  [attr.title]="tumKalemlerKapali() ? ('GRID_SEFER.EXCEL_TUMU_GIZLI' | translate) : null" (click)="excelIndir(false)">
+            <i [class]="indiriliyor() === 'excel' ? 'ri-loader-4-line tz-spin' : 'ri-file-excel-2-line tz-ico-success'" aria-hidden="true"></i>
+            {{ (kip() === 'ek' ? 'GRID_SAHA.IRS_TUM_EXCEL' : 'GRID_SAHA.IRS_EXCEL_INDIR') | translate }}
+          </button>
+        }
+        @if (pdfIndirilebilir()) {
+          <button type="button" class="tz-btn" data-irsaliye-pdf [disabled]="indiriliyor() !== null"
+                  [title]="'GRID_SEFER.IRSALIYE_IPUCU' | translate" (click)="pdfIndir()">
+            <i [class]="indiriliyor() === 'pdf' ? 'ri-loader-4-line tz-spin' : 'ri-file-pdf-2-line tz-ico-danger'" aria-hidden="true"></i>
+            {{ 'GRID_SAHA.IRS_PDF_INDIR' | translate }}
+          </button>
+        }
+        @if (excelIndirilebilir()) {
+          <a class="tz-btn" data-sefer-detayi [routerLink]="['/grid-seferleri', d.id]" (click)="kapandi.emit()">
+            <i class="ri-route-line tz-ico-primary" aria-hidden="true"></i>{{ 'GRID_SAHA.IRS_SEFER_DETAYI' | translate }}
+          </a>
+        }
+      </div>
+    </div>
+    <div class="tz-modal__footer">
+      <button #kapatDugmesi type="button" class="tz-btn tz-btn--primary" data-kapat (click)="kapat()">{{ 'GRID_SAHA.IRS_KAPAT' | translate }}</button>
+    </div>
+  } @else {
+    <form class="tz-modal__body" novalidate autocomplete="off" (submit)="$event.preventDefault(); gonder()">
+      @let h = hatalar();
+
+      @if (bilinmiyor()) {
+        <!-- Yanıt alınamadı: istek sunucuda uygulanmış olabilir. Aynı iş aynı tekrar anahtarıyla gider. -->
+        <div class="ip-bilinmiyor" role="alert" data-sonuc-bilinmiyor>
+          <i class="ri-question-line" aria-hidden="true"></i>
+          <div>
+            <strong>{{ 'GRID_SAHA.IRS_SONUC_BILINMIYOR' | translate }}</strong>
+            @if (hata(); as mesaj) { <span>{{ mesaj }}</span> }
+            @if (kilitli()) { <span class="ip-hata__not" data-liste-bekleniyor>{{ 'GRID_SAHA.IRS_LISTE_BEKLENIYOR' | translate }}</span> }
+          </div>
+        </div>
+      } @else if (hata(); as mesaj) {
+        <div class="ip-hata" role="alert" data-pencere-hatasi>
+          <i class="ri-close-circle-line" aria-hidden="true"></i>
+          <div>
+            <strong>{{ mesaj }}</strong>
+            @if (engeller().length) {
+              <ul class="ip-engeller" data-engel-listesi>
+                @for (e of engeller(); track e.anahtar) {
+                  <li [attr.data-engel]="e.anahtar"><b>{{ e.baslik }}</b> <span>{{ e.mesaj }}</span></li>
+                }
+              </ul>
+              <span class="ip-hata__not">{{ 'GRID_SAHA.IRS_ENGEL_NOTU' | translate }}</span>
+            }
+            @if (kilitli()) { <span class="ip-hata__not" data-liste-bekleniyor>{{ 'GRID_SAHA.IRS_LISTE_BEKLENIYOR' | translate }}</span> }
+          </div>
+        </div>
+      }
+
+      <div class="tz-form">
+        @if (kip() === 'yeni') {
+          @if (secenekHatasi() !== null) {
+            <div class="ip-not" role="alert" data-secenek-hatasi>
+              <i class="ri-error-warning-line" aria-hidden="true"></i>{{ secenekHatasi() || ('GRID_SEFER.SECENEK_HATASI' | translate) }}
+            </div>
+          }
+          <app-arac-sofor-secici [secenekler]="secenekler()" [(arac)]="arac" [(sofor)]="sofor"
+                                 [aracHatasi]="h['arac']" [soforHatasi]="h['sofor']" />
+          <label class="tz-field">
+            <span>{{ 'GRID_SEFER.ALAN_ACIKLAMA' | translate }} <em class="ip-istege-bagli">· {{ 'GRID_SEFER.ISTEGE_BAGLI' | translate }}</em></span>
+            <textarea #aciklamaKutu class="form-control" rows="2" data-alan="aciklama" [attr.maxlength]="SINIR.aciklama"
+                      [value]="aciklama()" [attr.aria-invalid]="h['aciklama'] ? 'true' : null"
+                      (input)="aciklama.set(aciklamaKutu.value)"></textarea>
+            @if (h['aciklama']; as anahtar) { <small class="ip-alan-hatasi">{{ anahtar | translate }}</small> }
+          </label>
+        } @else {
+          <div class="tz-field" data-alan="sefer">
+            <span>{{ 'GRID_SAHA.IRS_SEFER_SEC' | translate }} <b>*</b></span>
+            <label class="ip-arama">
+              <i class="ri-search-line" aria-hidden="true"></i>
+              <input #ilkAlan #seferKutu type="search" class="form-control" data-sefer-ara maxlength="100"
+                     [placeholder]="'GRID_SAHA.IRS_SEFER_ARA' | translate" [attr.aria-label]="'GRID_SAHA.IRS_SEFER_ARA' | translate"
+                     [value]="seferArama()" (input)="seferAramaYaz(seferKutu.value)" />
+            </label>
+            @if (eklenebilirHatasi() !== null) {
+              <div class="ip-not" role="alert" data-eklenebilir-hatasi>
+                <i class="ri-error-warning-line" aria-hidden="true"></i>{{ eklenebilirHatasi() || ('GRID_SAHA.IRS_EKLENEBILIR_HATA' | translate) }}
+              </div>
+            }
+            <div class="ip-seferler" role="radiogroup" [attr.aria-label]="'GRID_SAHA.IRS_SEFER_SEC' | translate">
+              @for (s of seferSatirlari(); track s.id) {
+                <label class="ip-sefer" [class.ip-sefer--secili]="seciliSeferId() === s.id" data-eklenebilir-sefer>
+                  <input type="radio" name="eklenecekSefer" class="form-check-input" [checked]="seciliSeferId() === s.id"
+                         (change)="seferSec(s.id)" />
+                  <span class="ip-sefer__metin">
+                    <strong>{{ s.irsaliyeNo }}@if (s.irsaliyeRevizyonNo > 0) { <small class="ip-rev">Rev. {{ s.irsaliyeRevizyonNo }}</small> }</strong>
+                    <small>{{ s.seferNo }} · {{ s.aracPlaka }} · {{ s.soforAdSoyad }} · {{ s.cikisTarihi | date: 'dd.MM.yyyy HH:mm' }}</small>
+                  </span>
+                </label>
+              } @empty {
+                <span class="ip-bos">
+                  @if (eklenebilir() === null) { {{ 'GRID_SEFER.YUKLENIYOR' | translate }} }
+                  @else { {{ 'GRID_SAHA.IRS_EKLENEBILIR_YOK' | translate }} }
+                </span>
+              }
+            </div>
+            @if (h['sefer']; as anahtar) { <small class="ip-alan-hatasi">{{ anahtar | translate }}</small> }
+          </div>
+          @if (seciliSefer(); as s) {
+            <div class="ip-not" role="note" data-ek-uyarisi>
+              <i class="ri-error-warning-line" aria-hidden="true"></i>
+              {{ 'GRID_SAHA.IRS_EK_UYARISI' | translate }} (Rev. {{ s.irsaliyeRevizyonNo + 1 }})
+            </div>
+          }
+        }
+
+        @let o = ozet();
+          <section class="ip-ozet" data-irsaliye-ozeti>
+            <h6 class="tz-section"><i class="ri-list-check-2" aria-hidden="true"></i>{{ 'GRID_SAHA.IRS_OZET' | translate }}</h6>
+            <table class="ip-ozet__tablo">
+              <thead>
+                <tr>
+                  <th>{{ 'GRID_SAHA.COL_PROJECT' | translate }}</th>
+                  <th class="text-end">{{ 'GRID_SEFER.KOLON_KALEM' | translate }}</th>
+                  <th class="text-end">{{ 'GRID_SEFER.KOLON_MIKTAR' | translate }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of o.projeler; track p.projeNo) {
+                  <tr data-ozet-proje>
+                    <td><strong>{{ p.projeNo }}</strong> <small>{{ p.tipAdi }}</small></td>
+                    <td class="text-end">{{ p.kalemSayisi }}</td>
+                    <td class="text-end">{{ p.toplam || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr data-ozet-toplam>
+                  <th>{{ 'GRID_SAHA.IRS_TOPLAM' | translate }}</th>
+                  <th class="text-end">{{ o.kalemSayisi }}</th>
+                  <th class="text-end">{{ o.genel || '—' }}</th>
+                </tr>
+              </tfoot>
+            </table>
+            @if (o.eksikMiktar) {
+              <p class="ip-ozet__not" data-ozet-eksik><i class="ri-information-line" aria-hidden="true"></i>{{ 'GRID_SAHA.IRS_OZET_EKSIK_MIKTAR' | translate }}</p>
+            }
+          </section>
+        @if (kip() === 'yeni') {
+          <p class="tz-note ip-geri-alinamaz" data-geri-alinamaz>
+            <i class="ri-error-warning-line" aria-hidden="true"></i>{{ 'GRID_SAHA.IRS_GERI_ALINAMAZ' | translate }}
+          </p>
+        }
+      </div>
+      <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
+    </form>
+
+    <div class="tz-modal__footer">
+      <button type="button" class="tz-btn" data-vazgec [disabled]="gonderiliyor()" (click)="kapat()">
+        {{ 'GRID_SEFER.VAZGEC' | translate }}
+      </button>
+      <button type="button" class="tz-btn tz-btn--primary" data-gonder [disabled]="gonderKapali()" (click)="gonder()">
+        @if (gonderiliyor()) { <i class="ri-loader-4-line tz-spin" aria-hidden="true"></i> }
+        @else { <i [class]="kip() === 'yeni' ? 'ri-file-list-3-line' : 'ri-file-add-line'" aria-hidden="true"></i> }
+        {{ (kip() === 'yeni' ? 'GRID_SAHA.IRS_OLUSTUR' : 'GRID_SAHA.IRS_EKLE_DUGME') | translate }}
+      </button>
+    </div>
+  }
+</div>

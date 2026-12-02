@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { Subject, debounceTime, finalize, map, switchMap } from 'rxjs';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
 import { dosyaAdiBasliktan, dosyayiKaydet } from '../../../core/services/dosya-kaydet';
@@ -14,7 +14,6 @@ import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/bread
 import { ReadOnlyBannerComponent } from '../../../shared/components/readonly-banner/readonly-banner.component';
 import { ServerPagerComponent } from '../../../shared/components/server-pager/server-pager.component';
 import {
-  GridSeferDetayi,
   GridSeferDurum,
   GridSeferListeSuzgeci,
   GridSeferOzeti,
@@ -25,7 +24,6 @@ import {
   gridSeferMiktarMetni,
 } from '../../../shared/models/index';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
-import { GridSeferDuzenleComponent } from '../grid-sefer-duzenle/grid-sefer-duzenle.component';
 import {
   GRID_SEFER_SINIRI,
   SEFER_DURUM_SUZGECLERI,
@@ -34,7 +32,7 @@ import {
   tarihAraligiGecersiz,
 } from '../ortak/grid-sefer-gorunumu';
 import { ARAMA_GECIKMESI_MS, SAYFA_BOYUTLARI } from '../ortak/tanim-listesi';
-import { tcMaskele } from '../ortak/tc-kimlik-no';
+import { tcMaskele } from '../../../shared/utils/tc-kimlik-no';
 
 /** Tablodaki sefer satırı: durum etiketi ve teslim ilerlemesi hazır gelir. */
 export interface GridSeferSatiri extends GridSeferOzeti {
@@ -51,8 +49,9 @@ export interface GridSeferSatiri extends GridSeferOzeti {
 /**
  * Grid Seferleri (rota /grid-seferleri, grid-seferleri): araçların Grid → 3K taşımaları. Liste sunucu sayfalıdır;
  * durum (tek durum ya da tümü), oluşturma tarihi aralığı ve arama (sefer no, plaka, şoför, proje no) sunucuda süzülür.
- * R listeyi ve detayı görür; W "Yeni sefer" açar (`?yeni=1` ile gelindiyse pencere açık başlar: sevk penceresindeki
- * "yeni sefer" bağlantısı). İstekler `switchMap` ile sıralanır; eski süzgecin yanıtı yenisinin üzerine yazmaz.
+ * Ekran raporlama ve takip içindir: sefer burada açılmaz, Grid Sahası'nda irsaliye oluşturulunca açılır (bilgi notu ve
+ * grid-saha-gorunumu R varsa Grid Sahası bağlantısı). İstekler `switchMap` ile sıralanır; eski süzgecin yanıtı
+ * yenisinin üzerine yazmaz.
  *
  * "Dönem raporu" PDF ve Excel (grid-seferleri R) ekrandaki listeyi üreten son süzgeçle (durum, tarih aralığı, arama;
  * sayfasız, sunucuda en çok 1000 sefer, aşarsa 400 "Süzgeci daraltın") iner: gecikmeli arama henüz gitmeden basılırsa
@@ -69,7 +68,6 @@ export interface GridSeferSatiri extends GridSeferOzeti {
     ReadOnlyBannerComponent,
     ServerPagerComponent,
     TranslatePipe,
-    GridSeferDuzenleComponent,
   ],
   templateUrl: './grid-seferleri.component.html',
   styleUrls: ['../ortak/tanim-listesi.scss', '../ortak/grid-sefer.scss', './grid-seferleri.component.scss'],
@@ -79,8 +77,6 @@ export class GridSeferleriComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly translation = inject(TranslationService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   readonly permissions = inject(PermissionService);
   readonly izin = YETKI.GRID_NAKLIYE;
 
@@ -91,7 +87,8 @@ export class GridSeferleriComponent implements OnInit {
     anahtar: durum === null ? 'GRID_SEFER.TUMU' : gridSeferDurumEtiketi(durum).anahtar,
   }));
 
-  readonly yazabilir = computed(() => this.permissions.canWrite(this.izin.GRID_SEFERLERI));
+  /** Bilgi notundaki Grid Sahası bağlantısı: rotanın kendi izni (grid-saha-gorunumu R). */
+  readonly gridSahasiErisimi = computed(() => this.permissions.hasAccess(YETKI.SANDIK.GRID_SAHA_GORUNUMU));
   /** Dönem raporu grid-seferleri R ister (ekranın kendi izni). */
   readonly raporIndirilebilir = computed(() => this.permissions.hasAccess(this.izin.GRID_SEFERLERI));
   /** Süren dönem raporu indirmesi; aynı anda ikincisi başlatılmaz. */
@@ -135,9 +132,6 @@ export class GridSeferleriComponent implements OnInit {
     { label: this.translation.translate('MENU.GRID_SEFERLERI') },
   ]);
 
-  /** "Yeni sefer" penceresi açık mı (listeden yalnız yeni sefer açılır; düzenleme detaydadır). */
-  readonly yeniPencere = signal(false);
-
   private readonly istek = new Subject<GridSeferListeSuzgeci>();
   private readonly aramaAkisi = new Subject<void>();
 
@@ -171,11 +165,6 @@ export class GridSeferleriComponent implements OnInit {
 
   ngOnInit(): void {
     this.yukle();
-    if (this.route.snapshot.queryParamMap.get('yeni') === '1') {
-      // Bağlantıyla gelindi: W varsa pencere açılır; sorgu parametresi adresten silinir (yenileyince tekrar açılmaz).
-      if (this.yazabilir()) this.yeniPencere.set(true);
-      void this.router.navigate([], { relativeTo: this.route, queryParams: { yeni: null }, replaceUrl: true });
-    }
   }
 
   /** Geçerli süzgeç ve sayfayla listeyi çeker; tarih aralığı geçersizse istek gönderilmez (sunucu 400 verir). */
@@ -221,16 +210,6 @@ export class GridSeferleriComponent implements OnInit {
   boyutDegisti(boyut: number): void {
     this.boyut.set(boyut);
     this.ilkSayfadanYukle();
-  }
-
-  yeni(): void {
-    if (this.yazabilir()) this.yeniPencere.set(true);
-  }
-
-  /** Sefer açıldı: pencere kapanır ve sefer detayına gidilir (sevkler oradan izlenir). */
-  acildi(detay: GridSeferDetayi): void {
-    this.yeniPencere.set(false);
-    void this.router.navigate(['/grid-seferleri', detay.id]);
   }
 
   /**

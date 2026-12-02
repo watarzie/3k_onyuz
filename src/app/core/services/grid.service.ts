@@ -6,12 +6,13 @@ import { HttpParams } from '@angular/common/http';
 import {
   ApiResult, GridUrunDto, GridDurumGuncelleDto, GridTopluSevkDto, GridDurumSifirlaDto, KaliteDurumGuncelleDto, SurecDurumGuncelleDto,
   GridIsListesiDto, GridSahaUrunleriParams, GridSahaUrunleriDto, GridMalKabulParams, GridMalKabulGecmisiDto,
+  GridIrsaliyesizSevkParams, GridSevkKaydi, PaginatedList,
 } from '../../shared/models/index';
 
 /**
  * GridController endpoints:
  *  GET  /api/grid/urunler/{projeId}
- *  GET  /api/grid/saha/urunler, GET /api/grid/saha/mal-kabul (Grid Sahası, salt okuma)
+ *  GET  /api/grid/saha/urunler, GET /api/grid/saha/mal-kabul, GET /api/grid/saha/irsaliyesiz-sevkler (Grid Sahası okumaları)
  *  PUT  /api/grid/durum-guncelle
  *  PUT  /api/grid/durum-sifirla
  *  POST /api/grid/toplu-sevk
@@ -69,7 +70,8 @@ export class GridService {
     let query = new HttpParams()
       .set('pageNumber', String(params.pageNumber ?? 1))
       .set('pageSize', String(params.pageSize ?? 25));
-    if (params.kapsam === 'tumu') query = query.set('kapsam', 'tumu');
+    // Varsayılan kapsam ("bekleyen") sunucudadır; yalnız diğerleri yazılır.
+    if (params.kapsam && params.kapsam !== 'bekleyen') query = query.set('kapsam', params.kapsam);
     query = metinEkle(query, 'arama', params.arama);
     query = sayiEkle(query, 'projeTipiId', params.projeTipiId);
     query = sayiEkle(query, 'projeId', params.projeId);
@@ -93,6 +95,13 @@ export class GridService {
     query = metinEkle(query, 'arama', params.arama);
     if (params.tur && params.tur !== 'mal-kabul') query = query.set('tur', params.tur);
     return this.api.get<GridMalKabulGecmisiDto>(API.GRID.SAHA_MAL_KABUL, { params: query });
+  }
+
+  /** Grid Sahası: irsaliyesiz (sefersiz, geri alınmamış) sevk kayıtları; en yeni önce, sunucu sayfalı. */
+  getIrsaliyesizSevkler(params: GridIrsaliyesizSevkParams = {}): Observable<ApiResult<PaginatedList<GridSevkKaydi>>> {
+    let query = new HttpParams().set('sayfa', String(params.sayfa ?? 1)).set('boyut', String(params.boyut ?? 25));
+    query = metinEkle(query, 'arama', params.arama);
+    return this.api.get<PaginatedList<GridSevkKaydi>>(API.GRID.SAHA_IRSALIYESIZ_SEVKLER, { params: query });
   }
 
   /** Tekli ürün durumu güncelle */

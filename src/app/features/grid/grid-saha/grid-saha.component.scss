@@ -363,3 +363,46 @@ td.gs-degisim { display: table-cell; }
 .gs-trafo-not { color: #1d5fb5 !important; font-weight: 600; }
 .gs-grid-not { display: block; margin-top: 2px; color: var(--gs-muted); max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gs-kapsam, .gs-mk-tur { flex-wrap: nowrap; }
+
+// ===== İrsaliye seçimi (grid-seferleri W) =====
+.gs-irsaliye-grubu .tz-btn { min-height: 34px; }
+.gs-sec {
+  width: 42px;
+  text-align: center;
+  .form-check-input { float: none; margin: 0; cursor: pointer; }
+  .form-check-input:disabled { cursor: not-allowed; }
+}
+.gs-satir--secili td { background: color-mix(in srgb, var(--primaryColor) 5%, var(--whiteColor)); }
+.gs-th-girebilir, .gs-girebilir { background: color-mix(in srgb, var(--primaryColor) 4%, var(--whiteColor)); }
+.gs-girebilir strong { color: var(--primaryColor); font-size: 14px; }
+.gs-irsaliyesiz { color: color-mix(in srgb, var(--infoColor) 80%, var(--blackColor)) !important; font-weight: 600; }
+.gs-engel {
+  display: flex !important;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  max-width: 220px;
+  margin-left: auto;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--dangerColor) 85%, var(--blackColor)) !important;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gs-yolda app-grid-sefer-rozeti { display: block; margin-top: 4px; text-align: left; }
+.gs-sekme-sayi {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--infoColor) 14%, var(--whiteColor));
+  color: color-mix(in srgb, var(--infoColor) 80%, var(--blackColor));
+  font-size: 11px;
+  font-weight: 700;
+}
+@media (max-width: 575.98px) {
+  .gs-irsaliye-grubu { width: 100%; }
+  .gs-irsaliye-grubu .tz-btn { flex: 1 1 auto; }
+}

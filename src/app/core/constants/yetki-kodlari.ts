@@ -101,9 +101,9 @@ export const YETKI = {
     /** Araç ve şoför tanımları: R ekranı ve listeleri görür; W ekler, düzenler, pasife alır/aktif eder, şoför kimliğini siler. */
     ARAC_SOFOR_TANIMLARI: 'arac-sofor-tanimlari',
     /**
-     * Grid seferleri: R liste ve detayı, sefer raporunu ve dönem raporunu görür; W sefer açar, düzenler, yola çıkarır,
-     * iptal eder ve sefersiz sevk kayıtlarını sefere bağlar. Sevkte sefer seçmek bu izni istemez (sevk komutunun izni
-     * projenin Grid W'sidir).
+     * Grid seferleri: R liste ve detayı, sefer raporunu, dönem raporunu ve irsaliye Excel'ini görür; W Grid Sahası'nda
+     * irsaliye oluşturur (= sefer) ve mevcut irsaliyeye ekler (her satırın proje tipinin Grid W'siyle birlikte),
+     * seferi düzenler ve iptal eder.
      */
     GRID_SEFERLERI: 'grid-seferleri',
     /** Sefer irsaliyesi (grid-seferleri altında, rotasız): R irsaliye PDF'ini indirir. PDF şoförün tam TC'sini içerir. */

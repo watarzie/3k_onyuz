@@ -83,3 +83,34 @@
   .gs-rapor__etiket { flex: 1 1 100%; }
   .gs-rapor .tz-btn { flex: 1 1 0; justify-content: center; }
 }
+
+// Bilgi notu: seferler Grid Sahası'nda irsaliye oluşturulunca açılır.
+.gs-bilgi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 20px 14px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--infoColor) 25%, var(--borderColor));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--infoColor) 6%, var(--whiteColor));
+  color: var(--blackColor);
+  font-size: 12.5px;
+  line-height: 1.5;
+
+  > i { color: var(--infoColor); font-size: 16px; }
+  > span { flex: 1 1 260px; }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--primaryColor);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover { text-decoration: underline; }
+  }
+}
