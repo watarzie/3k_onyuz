@@ -125,6 +125,14 @@ export const routes: Routes = [
         data: { menuKod: YETKI.SANDIK.GRID_SAHA_GORUNUMU },
       },
       {
+        // 3K Sahası: proje tipinden bağımsız salt görüntüleme; sunucu ağacında rotasız, proje listesinden açılır.
+        path: 'uck-saha',
+        canActivate: [menuGuard],
+        loadComponent: () =>
+          import('./features/uck/uck-saha/uck-saha.component').then(m => m.UcKSahaComponent),
+        data: { menuKod: YETKI.SANDIK.UCK_SAHA_GORUNUMU },
+      },
+      {
         // Barkodla ürün arama: proje tipinden bağımsız salt görüntüleme; kenar menüde yok, genel aramadan açılır.
         path: 'barkod-arama',
         canActivate: [menuGuard],

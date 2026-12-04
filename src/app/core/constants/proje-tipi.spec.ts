@@ -42,6 +42,17 @@ describe('Proje tipi bağlamı', () => {
     }
   });
 
+  it('sandık izni, tipin proje sandık listesi rotasının guard izniyle aynıdır', () => {
+    for (const tip of [ProjeTipi.Normal, ProjeTipi.Saha, ProjeTipi.Yedek]) {
+      const b = PROJE_TIPI_BAGLAMLARI[tip];
+      const r = ekranlar.find(e => `/${e.path}` === `${b.yonetimRotasi}/:projeId`);
+      expect(r?.data?.['menuKod']).withContext(b.yonetimRotasi).toBe(b.yetki.sandiklar);
+    }
+    expect(PROJE_TIPI_BAGLAMLARI[ProjeTipi.Normal].yetki.sandiklar).toBe(YETKI.SANDIK.YONETIMI);
+    expect(PROJE_TIPI_BAGLAMLARI[ProjeTipi.Saha].yetki.sandiklar).toBe(YETKI.SAHA.SANDIKLAR);
+    expect(PROJE_TIPI_BAGLAMLARI[ProjeTipi.Yedek].yetki.sandiklar).toBe(YETKI.YEDEK.SANDIKLAR);
+  });
+
   it('yönetim, Grid ve 3K ekranlarının hiçbiri proje tipini bildirmeden tanımlanmaz', () => {
     const tumKokler = [ProjeTipi.Normal, ProjeTipi.Saha, ProjeTipi.Yedek].flatMap(kokleri);
     const tipsiz = ekranlar

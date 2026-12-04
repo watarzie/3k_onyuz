@@ -1,0 +1,422 @@
+<div class="us-page">
+  <div class="page-title-area mb-4">
+    <div class="d-flex align-items-start justify-content-between flex-wrap gap-3">
+      <div class="sayfa-baslik">
+        <span class="sayfa-ikon" style="--ton: var(--us-ton)"><i class="ri-archive-drawer-line" aria-hidden="true"></i></span>
+        <div>
+          <h2 class="fw-bold mb-1">{{ t('UCK_SAHA.TITLE') }}</h2>
+          <app-breadcrumb [items]="breadcrumb()" />
+        </div>
+      </div>
+      <div class="us-head-actions">
+        <app-readonly-banner [menuKod]="izin.UCK_SAHA_GORUNUMU" />
+        <button type="button" class="tz-btn us-yenile" [disabled]="aktifYukleniyor()" (click)="aktifSekmeyiYenile()">
+          <i class="ri-refresh-line tz-ico-primary" [class.tz-spin]="aktifYukleniyor()" aria-hidden="true"></i>{{ t('UCK_SAHA.REFRESH') }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI'lar süzgeç ve aramadan bağımsızdır: her zaman 3K'daki bütün ürünlerin toplamı. -->
+  <div class="us-kpi" [attr.aria-busy]="urunYukleniyor()">
+    <app-stat-card [loading]="urunYukleniyor()" [value]="ozet()?.satirSayisi ?? '—'" [label]="t('UCK_SAHA.KPI_ROWS')"
+      [hint]="t('UCK_SAHA.KPI_HINT')" icon="ri-archive-drawer-line" color="primary" />
+    <app-stat-card [loading]="urunYukleniyor()" [value]="ozet() ? ((ozet()!.toplamMiktar | number: '1.0-4') ?? '0') : '—'"
+      [label]="t('UCK_SAHA.KPI_QTY')" [hint]="t('UCK_SAHA.KPI_QTY_HINT')" icon="ri-stack-line" color="info" />
+    <app-stat-card [loading]="urunYukleniyor()" [value]="ozet()?.projeSayisi ?? '—'" [label]="t('UCK_SAHA.KPI_PROJECTS')"
+      icon="ri-folder-3-line" color="secondary" />
+    <app-stat-card [loading]="urunYukleniyor()" [value]="ozet()?.sandikDisiSatir ?? '—'" [label]="t('UCK_SAHA.KPI_OUTSIDE')"
+      [hint]="t('UCK_SAHA.KPI_OUTSIDE_HINT')" icon="ri-inbox-unarchive-line" color="warning" />
+    <app-stat-card [loading]="urunYukleniyor()" [value]="ozet()?.bugunKarsilama ?? '—'" [label]="t('UCK_SAHA.KPI_TODAY')"
+      [hint]="t('UCK_SAHA.KPI_TODAY_HINT')" icon="ri-calendar-check-line" color="success" />
+  </div>
+
+  <section class="trezo-card border-0 bg-white us-card">
+    <header class="us-card__head">
+      <div class="us-card__title">
+        <span class="us-card__icon" aria-hidden="true"><i class="ri-building-2-line"></i></span>
+        <div>
+          <h3>{{ t(sekme() === 'urunler' ? 'UCK_SAHA.TAB_PRODUCTS' : 'UCK_SAHA.TAB_FULFILMENTS') }}</h3>
+          <p>{{ t(sekme() === 'urunler' ? 'UCK_SAHA.SUBTITLE' : 'UCK_SAHA.FULFILMENT_SUBTITLE') }}</p>
+        </div>
+      </div>
+      <!-- Roving tabindex: yalnız seçili sekme Tab sırasındadır; ok sağ/sol, Home/End sekmeyi değiştirir. -->
+      <div class="tz-segmented us-sekmeler" role="tablist" [attr.aria-label]="t('UCK_SAHA.TITLE')" (keydown)="sekmeTusu($event)">
+        <button #sekmeDugmesi type="button" role="tab" id="us-sekme-urunler" class="us-sekme-urunler" [class.active]="sekme() === 'urunler'"
+          [attr.aria-selected]="sekme() === 'urunler'" [attr.tabindex]="sekme() === 'urunler' ? 0 : -1" aria-controls="us-panel"
+          (click)="sekmeDegistir('urunler')">
+          <i class="ri-archive-drawer-line" aria-hidden="true"></i>{{ t('UCK_SAHA.TAB_PRODUCTS') }}
+        </button>
+        <button #sekmeDugmesi type="button" role="tab" id="us-sekme-karsilama" class="us-sekme-karsilama" [class.active]="sekme() === 'karsilama'"
+          [attr.aria-selected]="sekme() === 'karsilama'" [attr.tabindex]="sekme() === 'karsilama' ? 0 : -1" aria-controls="us-panel"
+          (click)="sekmeDegistir('karsilama')">
+          <i class="ri-history-line" aria-hidden="true"></i>{{ t('UCK_SAHA.TAB_FULFILMENTS') }}
+        </button>
+      </div>
+    </header>
+
+    <div id="us-panel" role="tabpanel" [attr.aria-labelledby]="sekme() === 'urunler' ? 'us-sekme-urunler' : 'us-sekme-karsilama'">
+    @switch (sekme()) {
+      @case ('urunler') {
+        <div class="us-filtreler">
+          <div class="tz-field">
+            <span>{{ t('UCK_SAHA.SCOPE') }}</span>
+            <div class="tz-segmented us-kapsam" role="group" [attr.aria-label]="t('UCK_SAHA.SCOPE')">
+              <button type="button" class="us-kapsam-tumu" [class.active]="kapsam() === 'tumu'" [attr.aria-pressed]="kapsam() === 'tumu'"
+                [title]="t('UCK_SAHA.SCOPE_ALL_HINT')" (click)="kapsamDegisti('tumu')">{{ t('UCK_SAHA.SCOPE_ALL') }}</button>
+              <button type="button" class="us-kapsam-sandik-disi" [class.active]="kapsam() === 'sandik-disi'"
+                [attr.aria-pressed]="kapsam() === 'sandik-disi'" [title]="t('UCK_SAHA.SCOPE_OUTSIDE_HINT')"
+                (click)="kapsamDegisti('sandik-disi')">{{ t('UCK_SAHA.SCOPE_OUTSIDE') }}</button>
+            </div>
+          </div>
+          <label class="search-box us-arama">
+            <i class="ri-search-line" aria-hidden="true"></i>
+            <input #aramaGirdi type="search" [placeholder]="t('UCK_SAHA.SEARCH')" [attr.aria-label]="t('UCK_SAHA.SEARCH')" [value]="arama()"
+              (input)="aramaDegisti(aramaGirdi.value)" />
+          </label>
+          <label class="tz-field">
+            <span>{{ t('UCK_SAHA.PROJECT_TYPE') }}</span>
+            <select #tipGirdi class="form-select us-proje-tipi" [value]="projeTipiId() ?? ''" (change)="projeTipiDegisti(tipGirdi.value)">
+              @for (secenek of projeTipiSecenekleri; track secenek.deger) {
+                <option [value]="secenek.deger ?? ''" [selected]="secenek.deger === projeTipiId()">{{ t(secenek.etiket) }}</option>
+              }
+            </select>
+          </label>
+          <label class="tz-field">
+            <span>{{ t('UCK_SAHA.STATUS') }}</span>
+            <select #durumGirdi class="form-select us-durum" [value]="ucKDurumuId() ?? ''" (change)="durumDegisti(durumGirdi.value)">
+              <option value="" [selected]="ucKDurumuId() === null">{{ t('UCK_SAHA.ALL_STATUSES') }}</option>
+              @for (s of durumSecenekleri; track s.deger) {
+                <option [value]="s.deger" [selected]="s.deger === ucKDurumuId()">{{ t(s.etiket) }}</option>
+              }
+            </select>
+          </label>
+          <div class="tz-field">
+            <label for="us-siralama-alani">{{ t('UCK_SAHA.SORT') }}</label>
+            <div class="us-siralama">
+              <select #siralamaGirdi id="us-siralama-alani" class="form-select us-siralama-alani" [value]="siralama()"
+                (change)="siralamaDegisti(siralamaGirdi.value)">
+                @for (s of siralamaSecenekleri; track s.deger) {
+                  <option [value]="s.deger" [selected]="s.deger === siralama()">{{ t(s.etiket) }}</option>
+                }
+              </select>
+              <button type="button" class="tz-btn tz-btn--sm us-azalan" [class.active]="azalan()" [attr.aria-pressed]="azalan()"
+                [title]="t('UCK_SAHA.DESC')" [attr.aria-label]="t('UCK_SAHA.DESC')" (click)="azalanDegistir()">
+                <i [class]="azalan() ? 'ri-sort-desc' : 'ri-sort-asc'" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+          <label class="tz-field">
+            <span>{{ t('UCK_SAHA.LAST_FROM') }}</span>
+            <input #basGirdi type="date" class="form-control us-karsilama-baslangic" [value]="karsilamaBaslangic()" [max]="karsilamaBitis() || null"
+              [title]="t('UCK_SAHA.LAST_RANGE_HINT')" (change)="karsilamaTarihiDegisti('karsilamaBaslangic', basGirdi.value)" />
+          </label>
+          <label class="tz-field">
+            <span>{{ t('UCK_SAHA.LAST_TO') }}</span>
+            <input #bitGirdi type="date" class="form-control us-karsilama-bitis" [value]="karsilamaBitis()" [min]="karsilamaBaslangic() || null"
+              [title]="t('UCK_SAHA.LAST_RANGE_HINT')" (change)="karsilamaTarihiDegisti('karsilamaBitis', bitGirdi.value)" />
+          </label>
+          @if (filtreVar()) {
+            <button type="button" class="tz-btn us-temizle" (click)="filtreleriTemizle()">
+              <i class="ri-filter-off-line" aria-hidden="true"></i>{{ t('UCK_SAHA.CLEAR_FILTERS') }}
+            </button>
+          }
+        </div>
+
+        @if (urunYukleniyor()) {
+          <div class="us-state" role="status"><span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>{{ t('UCK_SAHA.LOADING') }}</div>
+        } @else if (urunHata()) {
+          <div class="us-state us-state--hata" role="alert">
+            <i class="ri-error-warning-line" aria-hidden="true"></i>{{ urunHata() }}
+            <button type="button" class="tz-btn tz-btn--sm" (click)="yukle()">{{ t('UCK_SAHA.RETRY') }}</button>
+          </div>
+        } @else if (satirlar().length === 0) {
+          <div class="us-empty">
+            <span class="us-empty__icon" aria-hidden="true"><i class="ri-inbox-line"></i></span>
+            <h4>{{ t('UCK_SAHA.EMPTY_TITLE') }}</h4>
+            <p>{{ t(filtreVar() ? 'UCK_SAHA.EMPTY_FILTERED' : kapsam() === 'sandik-disi' ? 'UCK_SAHA.EMPTY_OUTSIDE' : 'UCK_SAHA.EMPTY') }}</p>
+          </div>
+        } @else {
+          <div class="table-responsive">
+            <table class="us-table us-urunler">
+              <caption class="visually-hidden">{{ t('UCK_SAHA.TAB_PRODUCTS') }}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('UCK_SAHA.COL_PROJECT') }}</th>
+                  <th scope="col">{{ t('UCK_SAHA.COL_CRATE') }}</th>
+                  <th scope="col" class="text-end">{{ t('UCK_SAHA.COL_ROW') }}</th>
+                  <th scope="col">{{ t('UCK_SAHA.COL_BARCODE') }}</th>
+                  <th scope="col">{{ t('UCK_SAHA.COL_PRODUCT') }}</th>
+                  <th scope="col" class="text-end">{{ t('UCK_SAHA.COL_REQUESTED') }}</th>
+                  <th scope="col" class="text-end us-th-mevcut" [title]="t('UCK_SAHA.COL_IN_3K_HINT')">{{ t('UCK_SAHA.COL_IN_3K') }}</th>
+                  <th scope="col" class="text-end" [title]="t('UCK_SAHA.COL_IN_CRATE_HINT')">{{ t('UCK_SAHA.COL_IN_CRATE') }}</th>
+                  <th scope="col" class="text-end us-th-disarida" [title]="t('UCK_SAHA.COL_OUTSIDE_HINT')">{{ t('UCK_SAHA.COL_OUTSIDE') }}</th>
+                  <th scope="col" class="text-end">{{ t('UCK_SAHA.COL_REMAINING') }}</th>
+                  <th scope="col">{{ t('UCK_SAHA.COL_STATUS') }}</th>
+                  <th scope="col">{{ t('UCK_SAHA.COL_GRID_STATUS') }}</th>
+                  <th scope="col">{{ t('UCK_SAHA.COL_LAST') }}</th>
+                  <th scope="col" class="text-end"><span class="visually-hidden">{{ t('UCK_SAHA.COL_ACTIONS') }}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (g of satirlar(); track g.satir.cekiSatiriId) {
+                  <tr class="us-satir" [attr.data-proje-tipi]="g.satir.projeTipiId">
+                    <td>
+                      <div class="us-proje">
+                        @if (g.ucKRotasi; as rota) {
+                          <a class="us-proje-link" [routerLink]="rota" [queryParams]="g.odak">{{ g.satir.projeNo }}</a>
+                        } @else {
+                          <strong class="us-proje-metin" [title]="t('UCK_SAHA.NO_3K_ACCESS')">{{ g.satir.projeNo }}</strong>
+                          <span class="visually-hidden us-proje-ipucu">{{ t('UCK_SAHA.NO_3K_ACCESS') }}</span>
+                        }
+                        <span class="us-tip">{{ g.tipAdi }}</span>
+                        @if (g.satir.musteri) { <small>{{ g.satir.musteri }}</small> }
+                      </div>
+                    </td>
+                    <td><span class="us-sandik">{{ g.satir.sandikNo || '—' }}</span></td>
+                    <td class="text-end">{{ g.satir.siraNo }}</td>
+                    <td><code class="us-barkod">{{ g.satir.barkodNo || '—' }}</code></td>
+                    <td class="us-urun">
+                      <div class="us-urun__ad">{{ g.satir.aciklama }}</div>
+                      @if (g.satir.olcuResmiPozNo) { <small>{{ g.satir.olcuResmiPozNo }}</small> }
+                      @if (g.satir.sahayaAktarildiMi) {
+                        <span class="us-rozet us-rozet--saha" [title]="t('UCK_SAHA.FIELD_BADGE_HINT')">
+                          <i class="ri-map-pin-line" aria-hidden="true"></i>{{ t('UCK_SAHA.FIELD_BADGE') }}
+                        </span>
+                      }
+                      @if (g.satir.ucKAciklama) { <small class="us-not" [title]="g.satir.ucKAciklama">{{ g.satir.ucKAciklama }}</small> }
+                    </td>
+                    <td class="text-end">{{ g.satir.istenenAdet | number: '1.0-4' }}<small class="us-birim">{{ g.satir.birim }}</small></td>
+                    <td class="text-end us-mevcut">
+                      <strong>{{ g.satir.ucKMevcutMiktar | number: '1.0-4' }}</strong>
+                      @if (g.kaynaklar.length) {
+                        <small class="us-kaynaklar">
+                          @for (k of g.kaynaklar; track k.anahtar) {
+                            <span>{{ t(k.anahtar) }} {{ k.eksi ? '−' : '' }}{{ k.deger | number: '1.0-4' }}</span>
+                          }
+                        </small>
+                      }
+                    </td>
+                    <td class="text-end">{{ g.satir.sandigaKonanMiktar | number: '1.0-4' }}</td>
+                    <td class="text-end us-disarida">
+                      @if (g.satir.sandikDisiMiktar > 0) { <strong>{{ g.satir.sandikDisiMiktar | number: '1.0-4' }}</strong> }
+                      @else { <span class="us-yok">0</span> }
+                    </td>
+                    <td class="text-end">{{ g.satir.kalanMiktar | number: '1.0-4' }}</td>
+                    <td>
+                      <span class="us-hap" [attr.data-ton]="g.durumTonu">
+                        <span class="us-hap__nokta" aria-hidden="true"></span>{{ g.satir.ucKDurumuMetni }}
+                      </span>
+                      @if (g.satir.ucKKarsilamaTipiMetni) { <small>{{ g.satir.ucKKarsilamaTipiMetni }}</small> }
+                    </td>
+                    <td>{{ g.satir.gridDurumuMetni || '—' }}</td>
+                    <td class="us-tarih">
+                      @if (g.satir.sonKarsilamaTarihi) {
+                        <strong>{{ g.satir.sonKarsilamaTarihi | date: 'dd.MM.yyyy HH:mm' }}</strong>
+                        <small>{{ g.satir.sonKarsilamaPersoneli || '—' }}</small>
+                      } @else {
+                        <span class="us-yok us-kayit-yok" [title]="t('UCK_SAHA.NO_RECORD_HINT')">{{ t('UCK_SAHA.NO_RECORD') }}</span>
+                      }
+                    </td>
+                    <td class="text-end">
+                      @if (g.ucKRotasi || g.projeRotasi) {
+                        <app-islemler-menusu>
+                          @if (g.ucKRotasi; as rota) {
+                            <a class="us-islem-uck" [routerLink]="rota" [queryParams]="g.odak"><i class="ri-building-2-line" aria-hidden="true"></i>{{ t('UCK_SAHA.GO_3K') }}</a>
+                          }
+                          @if (g.projeRotasi; as rota) {
+                            <a class="us-islem-proje" [routerLink]="rota"><i class="ri-folder-open-line" aria-hidden="true"></i>{{ t('UCK_SAHA.GO_PROJECT') }}</a>
+                          }
+                        </app-islemler-menusu>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (urunler(); as u) {
+            <footer class="us-card__foot">
+              <app-server-pager [pageNumber]="u.liste.pageNumber" [pageSize]="u.liste.pageSize"
+                [totalCount]="u.liste.totalCount" [totalPages]="u.liste.totalPages"
+                [hasPreviousPage]="u.liste.hasPreviousPage" [hasNextPage]="u.liste.hasNextPage"
+                [pageSizeOptions]="[15, 25, 50, 100]" (pageChange)="sayfaDegisti($event)" (pageSizeChange)="sayfaBoyutuDegisti($event)" />
+            </footer>
+          }
+        }
+      }
+
+      @case ('karsilama') {
+        <div class="us-filtreler">
+          <div class="tz-field">
+            <span>{{ t('UCK_SAHA.KIND') }}</span>
+            <div class="tz-segmented us-k-tur" role="group" [attr.aria-label]="t('UCK_SAHA.KIND')">
+              @for (s of turSecenekleri; track s.deger) {
+                <button type="button" [class]="'us-k-tur-' + s.deger" [class.active]="kTur() === s.deger" [attr.aria-pressed]="kTur() === s.deger"
+                  (click)="kTurDegisti(s.deger)">{{ t(s.etiket) }}</button>
+              }
+            </div>
+          </div>
+          <label class="search-box us-k-arama">
+            <i class="ri-search-line" aria-hidden="true"></i>
+            <input #kAramaGirdi type="search" [placeholder]="t('UCK_SAHA.FULFILMENT_SEARCH')" [attr.aria-label]="t('UCK_SAHA.FULFILMENT_SEARCH')" [value]="kArama()"
+              (input)="kAramaDegisti(kAramaGirdi.value)" />
+          </label>
+          <label class="tz-field">
+            <span>{{ t('UCK_SAHA.FROM') }}</span>
+            <input #kBasGirdi type="date" class="form-control us-k-baslangic" [value]="kBaslangic()" [max]="kBitis() || null"
+              (change)="kTarihDegisti('kBaslangic', kBasGirdi.value)" />
+          </label>
+          <label class="tz-field">
+            <span>{{ t('UCK_SAHA.TO') }}</span>
+            <input #kBitGirdi type="date" class="form-control us-k-bitis" [value]="kBitis()" [min]="kBaslangic() || null"
+              (change)="kTarihDegisti('kBitis', kBitGirdi.value)" />
+          </label>
+          <label class="tz-field">
+            <span>{{ t('UCK_SAHA.PERSONNEL') }}</span>
+            <select #personelGirdi class="form-select us-k-personel" [value]="kKullaniciId() ?? ''" (change)="kPersonelDegisti(personelGirdi.value)">
+              <option value="" [selected]="kKullaniciId() === null">{{ t('UCK_SAHA.ALL_PERSONNEL') }}</option>
+              @for (p of personelSecenekleri(); track p.kullaniciId) {
+                <option [value]="p.kullaniciId" [selected]="p.kullaniciId === kKullaniciId()">{{ p.kullaniciAdi }}</option>
+              }
+            </select>
+          </label>
+          @if (kFiltreVar()) {
+            <button type="button" class="tz-btn us-k-temizle" (click)="kFiltreleriTemizle()">
+              <i class="ri-filter-off-line" aria-hidden="true"></i>{{ t('UCK_SAHA.CLEAR_FILTERS') }}
+            </button>
+          }
+        </div>
+
+        @if (kYukleniyor()) {
+          <div class="us-state" role="status"><span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>{{ t('UCK_SAHA.LOADING') }}</div>
+        } @else if (kHata()) {
+          <div class="us-state us-state--hata" role="alert">
+            <i class="ri-error-warning-line" aria-hidden="true"></i>{{ kHata() }}
+            <button type="button" class="tz-btn tz-btn--sm" (click)="kYukle()">{{ t('UCK_SAHA.RETRY') }}</button>
+          </div>
+        } @else if (karsilama(); as k) {
+          <p class="us-bilgi"><i class="ri-information-line" aria-hidden="true"></i>
+            {{ t('UCK_SAHA.FULFILMENT_RANGE', { baslangic: (k.baslangic | date: 'dd.MM.yyyy') ?? '', bitis: (k.bitis | date: 'dd.MM.yyyy') ?? '', n: k.liste.totalCount }) }}
+          </p>
+          <div class="us-k">
+            <div class="us-k__liste">
+              @if (gunGruplari().length === 0) {
+                <div class="us-empty">
+                  <span class="us-empty__icon" aria-hidden="true"><i class="ri-history-line"></i></span>
+                  <h4>{{ t('UCK_SAHA.FULFILMENT_EMPTY_TITLE') }}</h4>
+                  <p>{{ t('UCK_SAHA.FULFILMENT_EMPTY') }}</p>
+                </div>
+              } @else {
+                <div class="table-responsive">
+                  <table class="us-table us-karsilama">
+                    <caption class="visually-hidden">{{ t('UCK_SAHA.TAB_FULFILMENTS') }}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">{{ t('UCK_SAHA.COL_TIME') }}</th>
+                        <th scope="col" [title]="t('UCK_SAHA.COL_USER_HINT')">{{ t('UCK_SAHA.COL_USER') }}</th>
+                        <th scope="col">{{ t('UCK_SAHA.COL_PROJECT') }}</th>
+                        <th scope="col">{{ t('UCK_SAHA.COL_PRODUCT_CRATE') }}</th>
+                        <th scope="col">{{ t('UCK_SAHA.COL_OPERATION') }}</th>
+                        <th scope="col" class="text-end">{{ t('UCK_SAHA.COL_FULFILLED_QTY') }}</th>
+                        <th scope="col">{{ t('UCK_SAHA.COL_NOTE') }}</th>
+                      </tr>
+                    </thead>
+                    <!-- Her gün kendi satır grubudur: gün başlığı (rowgroup) yalnız o günün kayıtlarını kapsar. -->
+                    @for (gun of gunGruplari(); track gun.gun) {
+                      <tbody class="us-gun-grubu">
+                        <tr class="us-gun">
+                          <th scope="rowgroup" colspan="7"><i class="ri-calendar-line" aria-hidden="true"></i>{{ gun.etiket }}
+                            <span>{{ gun.hareketler.length }} {{ t('UCK_SAHA.RECORDS') }}</span></th>
+                        </tr>
+                        @for (g of gun.hareketler; track g.hareket.anahtar) {
+                          <tr class="us-hareket" [class.is-arsiv]="g.arsiv">
+                            <td class="us-tarih"><strong>{{ g.hareket.tarih | date: 'HH:mm' }}</strong><small>{{ g.hareket.tarih | date: 'dd.MM.yyyy' }}</small></td>
+                            <td>
+                              <div class="us-kullanici">
+                                <span class="us-avatar" aria-hidden="true">{{ g.harf }}</span>
+                                <span>{{ g.hareket.kullaniciAdi || '—' }}</span>
+                              </div>
+                            </td>
+                            <td>
+                              <div class="us-proje">
+                                @if (g.ucKRotasi; as rota) {
+                                  <a class="us-proje-link" [routerLink]="rota" [queryParams]="g.odak">{{ g.hareket.projeNo }}</a>
+                                } @else {
+                                  <strong class="us-proje-metin">{{ g.hareket.projeNo }}</strong>
+                                }
+                                @if (g.tipAdi) { <span class="us-tip">{{ g.tipAdi }}</span> }
+                                @if (g.arsiv) {
+                                  <span class="us-rozet us-rozet--arsiv" [title]="t('UCK_SAHA.ARCHIVED_HINT')"><i class="ri-archive-line" aria-hidden="true"></i>{{ t('UCK_SAHA.ARCHIVED') }}</span>
+                                }
+                              </div>
+                            </td>
+                            <td class="us-urun">
+                              <div class="us-urun__ad">{{ g.hareket.urunMetni }}</div>
+                              @if (g.hareket.sandikNo) { <small>{{ t('UCK_SAHA.COL_CRATE') }} {{ g.hareket.sandikNo }}</small> }
+                            </td>
+                            <td>
+                              <div class="us-degisim">
+                                @if (g.hareket.oncekiDurumMetni) {
+                                  <span class="us-degisim__eski">{{ g.hareket.oncekiDurumMetni }}</span>
+                                  <i class="ri-arrow-right-line" aria-hidden="true"></i>
+                                }
+                                <span class="us-hap" [attr.data-ton]="g.ton"><span class="us-hap__nokta" aria-hidden="true"></span>{{ g.hareket.islemMetni }}</span>
+                                @if (g.hareket.topluMu) { <span class="us-rozet us-rozet--toplu">{{ t('UCK_SAHA.BULK') }}</span> }
+                              </div>
+                            </td>
+                            <td class="text-end us-karsilanan">
+                              @if (g.hareket.karsilananAdet != null) {
+                                <strong>{{ g.hareket.karsilananAdet | number: '1.0-4' }}</strong>
+                              } @else if (g.hareket.topluUrunSayisi != null) {
+                                <span class="us-yok">{{ t('UCK_SAHA.BULK_COUNT', { n: g.hareket.topluUrunSayisi }) }}</span>
+                              } @else {
+                                <span class="us-yok us-miktar-yok" [title]="t('UCK_SAHA.NO_QTY_HINT')"><span aria-hidden="true">—</span><span class="visually-hidden">{{ t('UCK_SAHA.NO_QTY_HINT') }}</span></span>
+                              }
+                            </td>
+                            <td class="us-aciklama" [title]="g.hareket.aciklama ?? ''">{{ g.hareket.aciklama || '—' }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    }
+                  </table>
+                </div>
+                <footer class="us-card__foot">
+                  <app-server-pager [pageNumber]="k.liste.pageNumber" [pageSize]="k.liste.pageSize" [totalCount]="k.liste.totalCount"
+                    [totalPages]="k.liste.totalPages" [hasPreviousPage]="k.liste.hasPreviousPage" [hasNextPage]="k.liste.hasNextPage"
+                    [pageSizeOptions]="[15, 25, 50, 100]" (pageChange)="kSayfaDegisti($event)" (pageSizeChange)="kSayfaBoyutuDegisti($event)" />
+                </footer>
+              }
+            </div>
+            <aside class="us-k__ozet" [attr.aria-label]="t('UCK_SAHA.PERSONNEL_SUMMARY')">
+              <h4><i class="ri-team-line" aria-hidden="true"></i>{{ t('UCK_SAHA.PERSONNEL_SUMMARY') }}</h4>
+              <p class="us-ozet-not">{{ t('UCK_SAHA.PERSONNEL_SUMMARY_HINT') }}</p>
+              @if (personelOzeti().length === 0) {
+                <p class="us-yok">—</p>
+              } @else {
+                <ul class="us-personel-listesi">
+                  @for (p of personelOzeti(); track p.kullaniciId) {
+                    <li>
+                      <button type="button" class="us-personel" [class.active]="p.kullaniciId === kKullaniciId()"
+                        [attr.aria-pressed]="p.kullaniciId === kKullaniciId()" (click)="kPersonelSec(p.kullaniciId)">
+                        <span class="us-avatar" aria-hidden="true">{{ p.harf }}</span>
+                        <span class="us-personel-ad">{{ p.kullaniciAdi }}</span>
+                        <span class="us-personel-sayi">
+                          <b>{{ p.kayitSayisi }}</b>
+                          @if (p.karsilananAdet != null) {
+                            <small>{{ t('UCK_SAHA.PERSONNEL_QTY', { n: (p.karsilananAdet | number: '1.0-4') ?? '' }) }}</small>
+                          }
+                        </span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+            </aside>
+          </div>
+        }
+      }
+    }
+    </div>
+  </section>
+</div>

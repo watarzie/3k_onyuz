@@ -417,6 +417,28 @@ describe('Proje listesi: sevk edilen saha/yedek görünürlüğü (G1) ve toplu 
     expect(dugme(fixture)).toBeNull();
   });
 
+  it('3K Sahası "Diğer" menüsünde Sandık Yönetimi ve Projeler listesinde, yalnız uck-saha-gorunumu izniyle çıkar', () => {
+    const dugme = (f: { nativeElement: HTMLElement }) =>
+      f.nativeElement.querySelector<HTMLAnchorElement>('.pl-diger a.uck-saha-trigger');
+    // Grid Sahası izni 3K Sahası bağlantısını açmaz.
+    okuma.add(YETKI.SANDIK.GRID_SAHA_GORUNUMU);
+    let { fixture } = setup({ menuKod: YETKI.SANDIK.YONETIMI, projeTipi: ProjeTipi.Normal });
+    expect(dugme(fixture)).toBeNull();
+    TestBed.resetTestingModule();
+
+    okuma.add(YETKI.SANDIK.UCK_SAHA_GORUNUMU);
+    for (const data of [{ menuKod: YETKI.SANDIK.YONETIMI, projeTipi: ProjeTipi.Normal }, { menuKod: YETKI.PROJE.AKTIF_PROJELER }]) {
+      ({ fixture } = setup(data));
+      expect(dugme(fixture)?.getAttribute('href')).withContext(data.menuKod).toBe('/uck-saha');
+      // Etiket TR/EN sözlüğünden gelir (çeviri anahtarı açıkta kalmaz).
+      expect(dugme(fixture)?.textContent).withContext(data.menuKod).toMatch(/3K (Sahası|Site)/);
+      TestBed.resetTestingModule();
+    }
+    // Saha ve yedek listeleri tip bağlamlıdır; tipten bağımsız ekranın girişi orada yoktur.
+    ({ fixture } = setup({ menuKod: YETKI.SAHA.YONETIMI, projeTipi: ProjeTipi.Saha }));
+    expect(dugme(fixture)).toBeNull();
+  });
+
   it('3K ve Grid İş Listesi Sandık Yönetimi başlığında ayrı düğmedir, "Diğer" menüsünde değildir; her biri kendi izniyle', () => {
     const baslik = (f: { nativeElement: HTMLElement }, sec: string) => f.nativeElement.querySelector<HTMLAnchorElement>(`.pl-hero__eylem > ${sec}`);
     const menude = (f: { nativeElement: HTMLElement }, rota: string) => f.nativeElement.querySelector(`.pl-diger a[href="${rota}"]`);

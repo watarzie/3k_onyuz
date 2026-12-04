@@ -649,8 +649,7 @@ export class GridSahaComponent implements OnInit {
   /** Satırın proje sandık listesi rotası; rota guard'ıyla aynı izin (Normal sandik-yonetimi, Saha/Yedek sandıklar) yoksa null. */
   projeRotasi(satir: { projeTipiId?: number | null; projeId: number }): string[] | null {
     const baglam = projeTipiBaglami(satir.projeTipiId);
-    const izin = baglam.tip === ProjeTipi.Saha ? YETKI.SAHA.SANDIKLAR : baglam.tip === ProjeTipi.Yedek ? YETKI.YEDEK.SANDIKLAR : YETKI.SANDIK.YONETIMI;
-    return this.permissions.hasAccess(izin) ? [baglam.yonetimRotasi, String(satir.projeId)] : null;
+    return this.permissions.hasAccess(baglam.yetki.sandiklar) ? [baglam.yonetimRotasi, String(satir.projeId)] : null;
   }
 
   gridOdak(satir: GridSahaUrunDto | GridMalKabulHareketDto): Record<string, number> | null {

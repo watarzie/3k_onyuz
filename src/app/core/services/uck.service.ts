@@ -1,13 +1,19 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpParams } from '@angular/common/http';
 import { Observable, Subject } from 'rxjs';
 import { BaseApiService } from './base-api.service';
+import { metinEkle, sayiEkle } from './http-parametreleri';
 import { API } from '../constants/api-endpoints';
 import { ApiResult, UcKUrunDto, UcKDurumGuncelleDto, TopluTamGeldiDto, UcKDurumSifirlaDto, UcKIsListesiDto, UcKTopluSecimDto, ProjedenKarsilamaKaynakDto } from '../../shared/models/index';
+import {
+  UcKKarsilamaGecmisiDto, UcKKarsilamaParams, UcKSahaUrunleriDto, UcKSahaUrunleriParams,
+} from '../../shared/models/index';
 
 /**
  * UcKController:
  *  GET  /api/uck/{projeId}/urunler
  *  GET  /api/uck/{projeId}/projeden-karsilama-kaynaklari?kaynakProjeId=
+ *  GET  /api/uck/saha/urunler, GET /api/uck/saha/karsilama (3K Sahası okumaları)
  *  PUT  /api/uck/durum-guncelle
  *  PUT  /api/uck/durum-sifirla
  *  POST /api/uck/toplu-tam-geldi
@@ -68,6 +74,39 @@ export class UcKService {
     }
 
     return this.api.get<UcKIsListesiDto>(`${API.UCK.IS_LISTESI}?${query.toString()}`);
+  }
+
+  /** 3K Sahası: 3K'daki ürünler (sevk edilmemiş, 3K miktarı > 0; proje tipinden bağımsız, sunucu sayfalı) ve özet. */
+  getSahaUrunleri(params: UcKSahaUrunleriParams = {}): Observable<ApiResult<UcKSahaUrunleriDto>> {
+    let query = new HttpParams()
+      .set('pageNumber', String(params.pageNumber ?? 1))
+      .set('pageSize', String(params.pageSize ?? 25));
+    // Varsayılan kapsam ("tumu") sunucudadır; yalnız diğeri yazılır.
+    if (params.kapsam && params.kapsam !== 'tumu') query = query.set('kapsam', params.kapsam);
+    query = metinEkle(query, 'arama', params.arama);
+    query = sayiEkle(query, 'projeTipiId', params.projeTipiId);
+    query = sayiEkle(query, 'projeId', params.projeId);
+    query = sayiEkle(query, 'ucKDurumuId', params.ucKDurumuId);
+    query = metinEkle(query, 'siralama', params.siralama);
+    if (params.azalan) query = query.set('azalan', 'true');
+    query = metinEkle(query, 'karsilamaBaslangic', params.karsilamaBaslangic);
+    query = metinEkle(query, 'karsilamaBitis', params.karsilamaBitis);
+    return this.api.get<UcKSahaUrunleriDto>(API.UCK.SAHA_URUNLER, { params: query });
+  }
+
+  /** 3K Sahası: karşılama hareketleri (canlı + arşiv; varsayılan son 30 gün) ve personel özeti, sunucu sayfalı. */
+  getKarsilamaKayitlari(params: UcKKarsilamaParams = {}): Observable<ApiResult<UcKKarsilamaGecmisiDto>> {
+    let query = new HttpParams()
+      .set('pageNumber', String(params.pageNumber ?? 1))
+      .set('pageSize', String(params.pageSize ?? 25));
+    query = metinEkle(query, 'baslangic', params.baslangic);
+    query = metinEkle(query, 'bitis', params.bitis);
+    // Varsayılan tür ("karsilama") sunucudadır; yalnız diğerleri yazılır.
+    if (params.tur && params.tur !== 'karsilama') query = query.set('tur', params.tur);
+    query = sayiEkle(query, 'kullaniciId', params.kullaniciId);
+    query = sayiEkle(query, 'projeId', params.projeId);
+    query = metinEkle(query, 'arama', params.arama);
+    return this.api.get<UcKKarsilamaGecmisiDto>(API.UCK.SAHA_KARSILAMA, { params: query });
   }
 
   durumGuncelle(dto: UcKDurumGuncelleDto): Observable<ApiResult<unknown>> {

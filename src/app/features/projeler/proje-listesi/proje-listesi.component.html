@@ -56,6 +56,11 @@
           <i class="ri-inbox-archive-line toolbar-icon is-grid"></i>{{ 'MENU.GRID_SAHA_GORUNUMU' | translate }}
         </a>
       }
+      @if (canSeeUcKSaha()) {
+        <a routerLink="/uck-saha" class="uck-saha-trigger">
+          <i class="ri-archive-drawer-line toolbar-icon is-3k"></i>{{ 'MENU.UCK_SAHA_GORUNUMU' | translate }}
+        </a>
+      }
       @if (canSeeSandikAcilisIstatistigi()) {
         <a routerLink="/sandik-acilis-istatistigi" class="pl-diger-acilis-istatistigi">
           <i class="ri-bar-chart-box-line toolbar-icon"></i>{{ 'MENU.SANDIK_ACILIS_ISTATISTIGI' | translate }}

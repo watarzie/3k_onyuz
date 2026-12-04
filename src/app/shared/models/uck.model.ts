@@ -1,6 +1,132 @@
 // ===== 3K (UcK) =====
 import { SahaTamamlamaIzDto } from './saha-iz.model';
 import { GridSatirSeferi } from './grid-sefer.model';
+import { PaginatedList } from './common.model';
+
+// ===== 3K Sahası (GET api/uck/saha/urunler, GET api/uck/saha/karsilama; uck-saha-gorunumu R, salt okunur) =====
+
+/** Ürün listesi kapsamı: 3K'daki bütün ürünler (varsayılan) ya da yalnız sandık dışında miktarı olanlar. */
+export type UcKSahaKapsam = 'tumu' | 'sandik-disi';
+/** Ürün listesinin sıralama alanı; 'son-karsilama' tarihi olmayan satırlar iki yönde de sondadır. */
+export type UcKSahaSiralama = 'proje' | 'sandik' | 'miktar' | 'son-karsilama';
+/** Karşılama kayıtlarının türü: karşılama hareketleri (varsayılan), eski toplu kayıtlar ya da ikisi. */
+export type UcKKarsilamaTuru = 'karsilama' | 'toplu' | 'hepsi';
+
+export interface UcKSahaUrunleriParams {
+  pageNumber?: number;
+  pageSize?: number;
+  kapsam?: UcKSahaKapsam;
+  arama?: string;
+  projeTipiId?: number | null;
+  projeId?: number | null;
+  /** Yalnız sunucunun izin verdiği küme: 2, 3, 8, 9, 10, 14, 12. */
+  ucKDurumuId?: number | null;
+  siralama?: UcKSahaSiralama;
+  azalan?: boolean;
+  /** Son karşılama tarihi süzgeci (yyyy-MM-dd); verilince karşılama kaydı olmayan satır düşer. */
+  karsilamaBaslangic?: string;
+  karsilamaBitis?: string;
+}
+
+/** Süzgeç ve aramadan bağımsız özet. */
+export interface UcKSahaOzetDto {
+  satirSayisi: number;
+  toplamMiktar: number;
+  projeSayisi: number;
+  sandikDisiSatir: number;
+  bugunKarsilama: number;
+}
+
+export interface UcKSahaUrunDto {
+  cekiSatiriId: number;
+  projeId: number;
+  projeNo: string;
+  projeTipiId: number;
+  musteri: string;
+  sandikNo: string;
+  siraNo: number;
+  barkodNo: string;
+  olcuResmiPozNo?: string | null;
+  aciklama: string;
+  birim: string;
+  istenenAdet: number;
+  gelenMiktar: number;
+  stokKarsilanan: number;
+  projeKarsilanan: number;
+  tedarikciKarsilanan: number;
+  projeGonderilen: number;
+  /** 3K'daki miktar = gelen + stok + proje + tedarikçi karşılanan − projeye gönderilen (sunucu hesaplar). */
+  ucKMevcutMiktar: number;
+  /** Sevk edilmemiş (veya düzeltmesi açık) sandıklardaki konulan adet toplamı. */
+  sandigaKonanMiktar: number;
+  /** max(3K'daki − sandığa konan, 0). */
+  sandikDisiMiktar: number;
+  kalanMiktar: number;
+  gridDurumuId: number;
+  gridDurumuMetni: string;
+  ucKDurumuId: number;
+  ucKDurumuMetni: string;
+  ucKKarsilamaTipiId?: number | null;
+  ucKKarsilamaTipiMetni?: string | null;
+  sonKarsilamaTarihi?: string | null;
+  sonKarsilamaPersoneli?: string | null;
+  sahayaAktarildiMi: boolean;
+  ucKAciklama?: string | null;
+}
+
+export interface UcKSahaUrunleriDto {
+  ozet: UcKSahaOzetDto;
+  liste: PaginatedList<UcKSahaUrunDto>;
+}
+
+export interface UcKKarsilamaParams {
+  pageNumber?: number;
+  pageSize?: number;
+  /** yyyy-MM-dd; verilmezse sunucu son 30 günü kullanır (en çok 366 gün). */
+  baslangic?: string;
+  bitis?: string;
+  tur?: UcKKarsilamaTuru;
+  kullaniciId?: number | null;
+  projeId?: number | null;
+  arama?: string;
+}
+
+export interface UcKKarsilamaHareketDto {
+  /** "C-{id}" canlı, "A-{id}" arşiv hareketi. */
+  anahtar: string;
+  tarih: string;
+  kullaniciId: number;
+  kullaniciAdi: string;
+  projeId: number;
+  projeNo: string;
+  projeTipiId?: number | null;
+  islemMetni: string;
+  ucKDurumuId?: number | null;
+  topluMu: boolean;
+  cekiSatiriId?: number | null;
+  urunMetni: string;
+  sandikNo?: string | null;
+  oncekiDurumMetni?: string | null;
+  /** Açıklamanın sonundaki "Karşılanan: N" eki; eki olmayan eski kayıtta null. */
+  karsilananAdet?: number | null;
+  topluUrunSayisi?: number | null;
+  aciklama?: string | null;
+}
+
+/** Personel süzgecinden bağımsız özet. */
+export interface UcKKarsilamaPersonelDto {
+  kullaniciId: number;
+  kullaniciAdi: string;
+  kayitSayisi: number;
+  karsilananAdet?: number | null;
+}
+
+export interface UcKKarsilamaGecmisiDto {
+  baslangic: string;
+  bitis: string;
+  liste: PaginatedList<UcKKarsilamaHareketDto>;
+  personelOzeti: UcKKarsilamaPersonelDto[];
+}
 
 export interface UcKUrunDto {
   cekiSatiriId: number;

@@ -204,6 +204,9 @@ export class ProjeListesiComponent implements OnInit {
   /** Grid Sahası kenar menüde yoktur; Sandık Yönetimi ve Projeler listesindeki düğmeyle açılır. */
   canSeeGridSaha = computed(() =>
     (this.isSandikYonetimi() || this.isAktifProjeler()) && this.permissions.hasAccess(YETKI.SANDIK.GRID_SAHA_GORUNUMU));
+  /** 3K Sahası da kenar menüde yoktur (rotasız düğüm); Grid Sahası gibi bu listenin "Diğer" menüsünden açılır. */
+  canSeeUcKSaha = computed(() =>
+    (this.isSandikYonetimi() || this.isAktifProjeler()) && this.permissions.hasAccess(YETKI.SANDIK.UCK_SAHA_GORUNUMU));
   /** Sandık açılış/kapanış istatistiği kenar menüde yoktur; Grid Sahası gibi bu listenin "Diğer" menüsünden açılır. */
   canSeeSandikAcilisIstatistigi = computed(() =>
     (this.isSandikYonetimi() || this.isAktifProjeler()) && this.permissions.hasAccess(YETKI.SANDIK.SANDIK_ACILIS_ISTATISTIGI));

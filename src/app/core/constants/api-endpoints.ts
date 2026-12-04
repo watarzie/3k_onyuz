@@ -279,6 +279,10 @@ export const API = {
     TOPLU_TAM_GELDI: `${BASE}/uck/toplu-tam-geldi`,
     TOPLU_TEDARIKCI: `${BASE}/uck/toplu-tedarikci`,
     TOPLU_SIFIRLA: `${BASE}/uck/toplu-sifirla`,
+    /** GET: 3K'daki ürünler + süzgeçten bağımsız özet (uck-saha-gorunumu R; proje tipinden bağımsız, sunucu sayfalı). */
+    SAHA_URUNLER: `${BASE}/uck/saha/urunler`,
+    /** GET: 3K karşılama hareketleri (canlı + arşiv) ve personel özeti (uck-saha-gorunumu R; sunucu sayfalı). */
+    SAHA_KARSILAMA: `${BASE}/uck/saha/karsilama`,
   },
   STOK: {
     LIST: `${BASE}/stok`,
