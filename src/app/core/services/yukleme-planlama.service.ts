@@ -17,6 +17,7 @@ import {
   PaginatedList,
   PlanProjeAdayi,
   PlanYerlesimi,
+  PlanYukExcelOnizlemesi,
   PlanYukOnizlemesi,
   YuklemePlaniDetayi,
   YuklemePlaniHesaplaIstegi,
@@ -41,6 +42,19 @@ export class YuklemePlanlamaService extends BaseApiService {
   /** Seçilen projelerin güncel sandıkları varsayılan seçimlerle; hesaptan önceki yük listesidir, kayıt açmaz. */
   yukOnizleme(projeIdleri: number[]): Observable<ApiResult<PlanYukOnizlemesi>> {
     return this.post<PlanYukOnizlemesi>(API.YUKLEME_PLANLARI.YUK_ONIZLEME, { projeIdleri });
+  }
+
+  /** Excel ile toplu yük girişinin boş şablonu; dosya adı `Content-Disposition` başlığında (sınır aşılırsa 429). */
+  yukSablonu(): Observable<HttpResponse<Blob>> {
+    return this.downloadFileResponse(API.YUKLEME_PLANLARI.YUK_SABLONU);
+  }
+
+  /**
+   * Excel yük dosyasını inceler, hiçbir şey kaydetmez: sorun yoksa yükler elle yük biçiminde döner, varsa yük dönmez ve
+   * sorunlar satır numarasıyla listelenir.
+   */
+  yukExcelOnizle(dosya: File): Observable<ApiResult<PlanYukExcelOnizlemesi>> {
+    return this.postFormData<PlanYukExcelOnizlemesi>(API.YUKLEME_PLANLARI.YUK_EXCEL_ONIZLE, dosyaFormu(dosya));
   }
 
   plan(id: number): Observable<ApiResult<YuklemePlaniDetayi>> {

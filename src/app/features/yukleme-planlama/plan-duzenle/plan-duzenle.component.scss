@@ -86,10 +86,12 @@
 
   .tz-btn-group { min-height: 40px; }
 
-  // "Elle yük ekle": araç çubuğunun altında, solda kendi satırında.
+  // "Elle yük ekle": araç çubuğunun altında, solda kendi satırında; Excel düğmeleri yanında.
   &__satir {
     display: flex;
     flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 }
 
@@ -227,6 +229,48 @@
   font-size: 11px;
 
   i { font-size: 12px; }
+}
+
+// "Excel" rozeti: Excel'den yüklenen elle yük; "Elle" rozetiyle aynı biçimde, başarı renginde.
+.yp-rozet.ys-rozet-excel { --r-ton: var(--successColor); }
+
+// Sorunlu Excel dosyasının satır numaralı sorunları: uzun listede pencere içinde kayar; dar ekranda metin sarılır.
+.ys-sorun-tablo {
+  max-height: min(52vh, 420px);
+  overflow-y: auto;
+
+  .yp-tablo td.ys-sorun-kod {
+    min-width: 72px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .yp-tablo td.ys-sorun-mesaj {
+    min-width: 150px;
+    white-space: normal;
+  }
+}
+
+// Excel yükleri için üç seçenekli sorunun açıklamaları.
+.ys-excel-secenekler {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    border: 1px solid var(--borderColor);
+    border-radius: 10px;
+  }
+
+  strong { color: var(--blackColor); font-size: 13px; font-weight: 600; }
+  span { color: var(--bodyColor); font-size: 12.5px; line-height: 1.45; }
 }
 
 // Tablonun altındaki açıklamalar: kısa, simgeli maddeler.
@@ -405,6 +449,13 @@
       grid-template-columns: minmax(0, 1fr);
       width: 100%;
     }
+  }
+
+  // Excel pencerelerinde birincil düğme dar ekranda tam satır olur, metni kesilmez.
+  .ys-excel-karar,
+  .ys-excel-sorunlar {
+    .tz-modal__footer { flex-wrap: wrap; }
+    .tz-modal__footer > .tz-btn--primary { flex-basis: 100%; order: -1; }
   }
 
   .ys-hesap {

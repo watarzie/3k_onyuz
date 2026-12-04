@@ -1,14 +1,16 @@
-import { PlanYukDurumu, PlanYukIzni, PlanYukKaynagi, PlanYukSatiri, YukTuru } from '../../../shared/models/index';
+import { PlanManuelYukKaydi, PlanYukDurumu, PlanYukIzni, PlanYukKaynagi, PlanYukSatiri, YukTuru } from '../../../shared/models/index';
 import {
   BOS_TOPLU_DUZENLEME,
   ElleYukBilgisi,
   bosElleYukFormu,
   dahilDegistir,
+  elleGrupNumaralariniEsle,
   elleYukFormu,
   elleYukHatalari,
   elleYukProjeleriniBirak,
   elleYukuSil,
   elleYukuYaz,
+  excelYukSatirlari,
   izinDegistir,
   manuelYukler,
   ortakDeger,
@@ -16,6 +18,7 @@ import {
   satirAnahtari,
   sayaclariHesapla,
   secimleriKoru,
+  sonrakiElleGrupNo,
   topluUygula,
   ustYukSiniriGecerli,
   varsayilanIzinler,
@@ -217,5 +220,45 @@ describe('elle eklenen yük', () => {
         { birimNo: 2, dahil: false, dondurulebilirMi: false, usteKonabilirMi: true, altaKalabilirMi: true, ustYukSiniriKg: 450, elleDegisenIzinler: 0 },
       ],
     }]);
+  });
+
+  describe('Excel ile toplu yük', () => {
+    const adlar = { yukTuru: (id: number) => (id === YukTuru.Trafo ? 'Trafo' : 'Sandık'), lokasyon: (id: number) => (id === 2 ? 'Seymen' : null) };
+    const excelYuk = (ek: Partial<PlanManuelYukKaydi> = {}): PlanManuelYukKaydi => ({
+      kod: 'EX-1', aciklama: 'Pano', yukTuruId: YukTuru.Sandik, boyMm: 1200, enMm: 800, yukseklikMm: 900, brutKg: 400, adet: 2,
+      projeId: null, lokasyonId: 2, ozelTasimaNotu: null,
+      birimler: [
+        { birimNo: 1, dahil: true, dondurulebilirMi: true, usteKonabilirMi: true, altaKalabilirMi: true, ustYukSiniriKg: 400, elleDegisenIzinler: PlanYukIzni.Dondurme },
+        { birimNo: 2, dahil: true, dondurulebilirMi: true, usteKonabilirMi: true, altaKalabilirMi: true, ustYukSiniriKg: 400, elleDegisenIzinler: PlanYukIzni.Dondurme },
+      ],
+      ...ek,
+    });
+
+    it('her yük sırayla yeni bir elle yük grubu olur; birim izinleri ve "elle değişti" bayrakları sunucudan gelir', () => {
+      const satirlar = excelYukSatirlari([excelYuk(), excelYuk({ kod: 'TR-1', yukTuruId: YukTuru.Trafo, adet: 1, lokasyonId: null, birimler: [] })], 3, adlar);
+      expect(satirlar.map(satirAnahtari)).toEqual(['m:3:1', 'm:3:2', 'm:4:1']);
+      expect(satirlar.map((s) => [s.kaynak, s.birimSayisi, s.projeId, s.yukTuruAdi, s.lokasyonAdi, s.durum])).toEqual([
+        [PlanYukKaynagi.Manuel, 2, null, 'Sandık', 'Seymen', PlanYukDurumu.Bekliyor],
+        [PlanYukKaynagi.Manuel, 2, null, 'Sandık', 'Seymen', PlanYukDurumu.Bekliyor],
+        [PlanYukKaynagi.Manuel, 1, null, 'Trafo', null, PlanYukDurumu.Bekliyor],
+      ]);
+      expect([satirlar[0].dondurulebilirMi, satirlar[0].elleDegisenIzinler]).toEqual([true, PlanYukIzni.Dondurme]);
+      // Birimi gelmeyen birim yük türünün varsayılanıyla kurulur (trafo: izinler kapalı, sınır boş).
+      expect([satirlar[2].usteKonabilirMi, satirlar[2].ustYukSiniriKg, satirlar[2].elleDegisenIzinler]).toEqual([false, null, PlanYukIzni.Yok]);
+      // Hesap isteğine elle yükle aynı biçimde döner.
+      expect(manuelYukler(satirlar)[0]).toEqual(excelYuk());
+    });
+
+    it('yeni grup numarası listedeki en büyük elle grubun bir fazlasıdır', () => {
+      expect(sonrakiElleGrupNo([sandik(1)])).toBe(1);
+      expect(sonrakiElleGrupNo([sandik(1), ...excelYukSatirlari([excelYuk()], 4, adlar)])).toBe(5);
+    });
+
+    it('hesaptan sonra işaretli grupların numarası sunucunun istekteki sırayla verdiği numaraya taşınır', () => {
+      const liste = [sandik(1), ...excelYukSatirlari([excelYuk()], 2, adlar), ...excelYukSatirlari([excelYuk({ kod: 'EX-2' })], 7, adlar)];
+      expect([...elleGrupNumaralariniEsle(liste, new Set([7]))]).toEqual([2]);
+      expect([...elleGrupNumaralariniEsle(liste, new Set([2, 7]))]).toEqual([1, 2]);
+      expect([...elleGrupNumaralariniEsle(liste, new Set())]).toEqual([]);
+    });
   });
 });

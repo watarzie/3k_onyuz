@@ -401,6 +401,22 @@ export interface PlanManuelYukKaydi {
   birimler: PlanManuelYukBirimi[];
 }
 
+/** Excel yük dosyasındaki sorun (sunucudaki `PlanYukExcelSorunuDto`); `satir` dosya düzeyindeki sorunda boştur. */
+export interface PlanYukExcelSorunu {
+  satir: number | null;
+  kod: string | null;
+  mesaj: string;
+}
+
+/**
+ * Excel ile toplu yük girişinin önizlemesi (sunucudaki `PlanYukExcelOnizlemesiDto`); hiçbir şey kaydedilmez. Hepsi ya
+ * da hiçbiri: `sorunlar` doluysa `yukler` boştur. Yükler elle yük biçimindedir ve projeye bağlı değildir.
+ */
+export interface PlanYukExcelOnizlemesi {
+  yukler: PlanManuelYukKaydi[];
+  sorunlar: PlanYukExcelSorunu[];
+}
+
 /** Seçilen projelerin güncel sandıkları varsayılan seçimlerle (hesaptan önceki yük listesi); kayıt açmaz. */
 export interface PlanYukOnizlemesi {
   yukler: PlanYukSatiri[];
@@ -411,7 +427,8 @@ export interface PlanYukOnizlemesi {
  * Tek adımlı hesap: projeler, taşıma ailesi/tipleri, yükleme yeri ve sandık seçimleriyle kayıt kaynaktan kurulur ve
  * yerleşim hesaplanır. `planId` ve `beklenenRevizyonNo`, ekrandaki son sonucun proje kümesi seçimle aynıysa o sonucun
  * değerleridir (arada başka biri hesapladıysa 409); değilse ikisi de boştur ve sunucu aynı proje kümesinin kaydını
- * kendisi bulur ya da yenisini açar.
+ * kendisi bulur ya da yenisini açar. Proje seçimi boş olabilir (yalnız elle/Excel yükleri); o zaman sunucu kayıt
+ * aramaz, kimlik gönderilmezse her hesapta yeni kayıt açar.
  */
 export interface YuklemePlaniHesaplaIstegi {
   planId: number | null;

@@ -348,6 +348,10 @@ export const API = {
     PROJE_ADAYLARI: `${BASE}/yukleme-planlari/proje-adaylari`,
     /** Seçilen projelerin yük listesi (hesaptan önce, kayıt açmaz). */
     YUK_ONIZLEME: `${BASE}/yukleme-planlari/yuk-onizleme`,
+    /** Excel ile toplu yük girişinin boş şablonu (R). */
+    YUK_SABLONU: `${BASE}/yukleme-planlari/yuk-sablonu`,
+    /** Excel yük dosyasının önizlemesi (W; multipart `dosya`, kaydetmez). */
+    YUK_EXCEL_ONIZLE: `${BASE}/yukleme-planlari/yuk-excel/onizle`,
     PLAN: (id: number) => `${BASE}/yukleme-planlari/${id}`,
     /** Tek adımlı hesap (kayıt yoksa açılır). */
     YERLESIM_HESAPLA: `${BASE}/yukleme-planlari/yerlesim-hesapla`,
