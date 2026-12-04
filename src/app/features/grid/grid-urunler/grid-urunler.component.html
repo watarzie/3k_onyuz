@@ -139,6 +139,37 @@
     </div>
   </div>
 
+  <!-- Grid'den sandık kapatma: süzgeçte sandık seçiliyken ve izin varken sunucunun uygunluk kararı gösterilir. -->
+  <!-- Canlı bölge kalıcıdır; içerik değişince ekran okuyucu duyurur. -->
+  <div class="sandik-kapanis-bolgesi" role="status" aria-live="polite">
+  @if (sandikKapanis(); as kapanis) {
+  <div class="sandik-kapanis" [attr.data-ton]="kapanis.ton" data-sandik-kapanis>
+    <span class="sandik-kapanis__ikon" aria-hidden="true"><i [class]="kapanis.ikon"></i></span>
+    <div class="sandik-kapanis__metin">
+      <div class="sandik-kapanis__baslik">
+        <strong>{{ kapanis.baslik }}</strong>
+        @if (kapanis.durumMetni) {
+        <span class="sandik-kapanis__hap">{{ kapanis.durumMetni }}</span>
+        }
+      </div>
+      @if (kapanis.aciklama) {
+      <small class="sandik-kapanis__neden" data-sandik-kapanis-neden>{{ kapanis.aciklama }}</small>
+      }
+    </div>
+    @if (kapanis.kapatilabilir) {
+    <button type="button" class="tz-btn tz-btn--sm sandik-kapanis__dugme" data-sandik-kapat
+      [disabled]="sandikKapatiliyor()" (click)="sandigiKapat()">
+      @if (sandikKapatiliyor()) {
+      <i class="ri-loader-4-line tz-spin"></i>{{ 'GRID_SANDIK_KAPANIS.KAPATILIYOR' | translate }}
+      } @else {
+      <i class="ri-lock-2-line tz-ico-success"></i>{{ 'GRID_SANDIK_KAPANIS.DUGME' | translate }}
+      }
+    </button>
+    }
+  </div>
+  }
+  </div>
+
   <div class="card-body p-0">
     @if (loading()) {
     <div class="text-center py-5"><span class="spinner-border text-primary"></span></div>

@@ -6,7 +6,7 @@ import { HttpParams } from '@angular/common/http';
 import {
   ApiResult, GridUrunDto, GridDurumGuncelleDto, GridTopluSevkDto, GridDurumSifirlaDto, KaliteDurumGuncelleDto, SurecDurumGuncelleDto,
   GridIsListesiDto, GridSahaUrunleriParams, GridSahaUrunleriDto, GridMalKabulParams, GridMalKabulGecmisiDto,
-  GridIrsaliyesizSevkParams, GridSevkKaydi, PaginatedList,
+  GridIrsaliyesizSevkParams, GridSevkKaydi, PaginatedList, GridSandikKapanisDurumuDto,
 } from '../../shared/models/index';
 
 /**
@@ -142,6 +142,19 @@ export class GridService {
   /** Toplu Grid durumu sıfırlama (geri alma) */
   topluSifirla(dto: { projeId: number; cekiSatiriIdler: number[]; aciklama?: string }): Observable<ApiResult<unknown>> {
     return this.api.put<unknown>(API.GRID.TOPLU_SIFIRLA, dto);
+  }
+
+  /** Sandığın Grid'den kapatılıp kapatılamayacağı ve nedeni (projenin tipinin Grid R'si). */
+  sandikKapanisDurumu(projeId: number, sandikId: number): Observable<ApiResult<GridSandikKapanisDurumuDto>> {
+    return this.api.get<GridSandikKapanisDurumuDto>(API.GRID.SANDIK_KAPANIS_DURUMU(projeId, sandikId));
+  }
+
+  /**
+   * İçindeki bütün ürünler Grid Kapandı olan sandığı 3K'nın normal Kapandı durumuna alır (tipin Grid R +
+   * grid-sandik-kapat W). Gövde yoktur; Grid'den geri açma yoktur.
+   */
+  sandikKapat(projeId: number, sandikId: number): Observable<ApiResult<unknown>> {
+    return this.api.post<unknown>(API.GRID.SANDIK_KAPAT(projeId, sandikId), {});
   }
 }
 

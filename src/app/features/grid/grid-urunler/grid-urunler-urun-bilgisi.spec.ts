@@ -33,6 +33,7 @@ describe('Grid ürün listesinde ürün bilgisi (seri no, SKT, lot)', () => {
     component.filterDurum = signal('');
     component.searchTerm = signal('');
     component.selectedSandikNo = signal('');
+    component.urunListesiSurumu = signal(0);
     component.selectedRowKeys = signal(new Set<string>());
     component.loading = signal(false);
     component.focusCekiSatiriId = signal<number | null>(null);

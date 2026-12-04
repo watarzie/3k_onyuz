@@ -60,7 +60,8 @@
   } @else if (sonuc(); as s) {
     <div class="sai-kpi mb-4">
       <app-stat-card [value]="s.ozet.kapanmaSayisi" label="Kapanma"
-        [hint]="'Toplu ' + s.ozet.topluKapanmaSayisi + ' · otomatik ' + s.ozet.otomatikKapanmaSayisi" icon="ri-lock-2-line" color="success" />
+        [hint]="'Toplu ' + s.ozet.topluKapanmaSayisi + ' · otomatik ' + s.ozet.otomatikKapanmaSayisi + ' · ' + ('SANDIK_ISTATISTIK.GRIDDEN' | translate) + ' ' + s.ozet.gridKapanmaSayisi"
+        icon="ri-lock-2-line" color="success" />
       <app-stat-card [value]="s.ozet.acilmaSayisi" label="Geri açılma"
         [hint]="'Elle ' + s.ozet.elleAcilmaSayisi + ' · otomatik ' + s.ozet.otomatikAcilmaSayisi + ' · geçmiş ' + s.ozet.gecmistenAktarilanAcilmaSayisi"
         icon="ri-lock-unlock-line" color="warning" />
@@ -77,7 +78,7 @@
             <p class="sai-kirilim">
               Geri açılma: elle {{ s.ozet.elleAcilmaSayisi }} · otomatik {{ s.ozet.otomatikAcilmaSayisi }} · geçmişten {{ s.ozet.gecmistenAktarilanAcilmaSayisi }}
               <span class="sai-ayrac" aria-hidden="true">|</span>
-              Kapanma: toplu {{ s.ozet.topluKapanmaSayisi }} · otomatik {{ s.ozet.otomatikKapanmaSayisi }} · elle/geçmiş {{ s.ozet.kapanmaSayisi - s.ozet.topluKapanmaSayisi - s.ozet.otomatikKapanmaSayisi }}
+              Kapanma: toplu {{ s.ozet.topluKapanmaSayisi }} · otomatik {{ s.ozet.otomatikKapanmaSayisi }} · {{ 'SANDIK_ISTATISTIK.GRIDDEN' | translate }} {{ s.ozet.gridKapanmaSayisi }} · elle/geçmiş {{ elleGecmisKapanma() }}
             </p>
           </div>
         </div>
@@ -286,6 +287,7 @@
       <i class="ri-information-line" aria-hidden="true"></i>
       Elle: "Geri Al" ile sebep seçilerek. Otomatik: ürün güncelleme, taşıma, saha aktarımı gibi işlemlerin sandığı kendiliğinden
       açması/kapatması. Geçmiş: sistemden önceki hareket kayıtlarından aktarılan, sebebi bilinmeyen olaylar.
+      {{ 'SANDIK_ISTATISTIK.GRID_ACIKLAMA' | translate }}
     </p>
   } @else if (yukleniyor()) {
     <section class="sai-kart">

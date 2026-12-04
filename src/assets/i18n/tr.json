@@ -1280,6 +1280,30 @@
     "KIMLIK_SILINDI": "Şoförün TC kimlik numarası silindi.",
     "KIMLIK_SILINEMEDI": "Kimlik silinemedi."
   },
+  "GRID_SANDIK_KAPANIS": {
+    "SANDIK": "Sandık {no}",
+    "DUGME": "Sandığı kapat",
+    "KAPATILIYOR": "Kapatılıyor...",
+    "UYGUN": "Bütün ürünler Grid Kapandı; sandık Grid'den kapatılabilir.",
+    "DURUM_BOS": "Boş",
+    "DURUM_HAZIRLANIYOR": "Hazırlanıyor",
+    "DURUM_KAPANDI": "Kapandı",
+    "DURUM_SEVK_EDILDI": "Sevk edildi",
+    "ONAY_BASLIK": "Sandığı Kapat",
+    "ONAY_MESAJ": "{no} içindeki bütün ürünler Grid Kapandı; sandık kapatılacak.",
+    "ONAY_UYARI": "3K'da Kapandı olur; geri açma 3K sandık ekranından yapılır.",
+    "ONAY_DUGME": "Sandığı Kapat",
+    "VAZGEC": "Vazgeç",
+    "BASARILI": "{no} kapatıldı.",
+    "ONAYA_ALINDI": "{no} kapatma isteği yetkili onayına gönderildi.",
+    "HATA": "Sandık kapatılamadı.",
+    "SUNUCU_HATASI": "Sandık kapatılırken sunucu ile iletişim kurulamadı.",
+    "DURUM_ALINAMADI": "Sandığın kapanış durumu alınamadı."
+  },
+  "SANDIK_ISTATISTIK": {
+    "GRIDDEN": "Grid'den",
+    "GRID_ACIKLAMA": "Grid'den: içindeki bütün ürünler Grid Kapandı olan sandığın Grid modülünden kapatılması."
+  },
   "GRID_SEFER": {
     "LISTE_BASLIK": "Seferler",
     "LISTE_ACIKLAMA": "Grid'den 3K'ya giden araçlar: hangi irsaliyeyle, hangi araç ve şoförle, hangi ürünlerin gittiği ve ne kadarının teslim alındığı.",
@@ -1485,6 +1509,7 @@
     "SANDIK_ACILIS_ISTATISTIGI": "Sandık Açılış/Kapanış İstatistiği",
     "BARKOD_ETIKET": "Barkod Etiketi",
     "SANDIK_KALITE_ONAYI": "Sandık Kalite Onayı",
+    "GRID_SANDIK_KAPAT": "Grid'den Sandık Kapatma",
     "YUKLEME_PLANLAMA": "Yükleme Planlama",
     "YUKLEME_PLANLARI": "Yükleme Simülasyonu",
     "EKIPMAN_KITAPLIGI": "Ekipman Kitaplığı",

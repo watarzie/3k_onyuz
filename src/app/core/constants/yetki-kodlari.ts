@@ -55,6 +55,11 @@ export const YETKI = {
      * (rotasız); onay bilgi amaçlıdır, sevki engellemez.
      */
     KALITE_ONAYI: 'sandik-kalite-onayi',
+    /**
+     * Grid'den sandık kapatma (W): içindeki bütün ürünler Grid Kapandı olan sandığı Grid modülünden 3K'nın normal
+     * Kapandı durumuna alır. Sunucu sandığın proje tipinin Grid R iznini de ister; rotasız kök düğüm.
+     */
+    GRID_SANDIK_KAPAT: 'grid-sandik-kapat',
   },
   STOK: { KOK: 'stok', SIL: 'stok-sil' },
   SAHA: {

@@ -14,6 +14,8 @@ export enum SandikDurumOlayKaynagi {
   Toplu = 2,
   Otomatik = 3,
   GecmistenAktarildi = 4,
+  /** İçindeki bütün ürünler Grid Kapandı olan sandığın Grid modülünden kapatılması (etiket sunucudan: "Grid"). */
+  Grid = 5,
 }
 
 /** Sunucudaki SandikDurumOlayKurali.NotEnFazlaUzunluk ile aynı. */
@@ -58,6 +60,8 @@ export interface SandikDurumIstatistikOzeti {
   kapanmaSayisi: number;
   topluKapanmaSayisi: number;
   otomatikKapanmaSayisi: number;
+  /** Kaynağı Grid olan Kapandı olayları (Grid modülünden sandık kapatma). */
+  gridKapanmaSayisi: number;
   acilmaSayisi: number;
   elleAcilmaSayisi: number;
   otomatikAcilmaSayisi: number;

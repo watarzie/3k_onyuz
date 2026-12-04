@@ -256,6 +256,11 @@ export const API = {
     MANUEL_EKLE: `${BASE}/grid/manuel-urun-ekle`,
     KALITE_DURUM: `${BASE}/grid/kalite-durum`,
     SUREC_DURUM: `${BASE}/grid/surec-durum`,
+    /** GET: sandığın Grid'den kapatılabilirliği ve nedeni (projenin tipinin Grid R). */
+    SANDIK_KAPANIS_DURUMU: (projeId: number, sandikId: number) =>
+      `${BASE}/grid/${projeId}/sandiklar/${sandikId}/kapanis-durumu`,
+    /** POST (gövdesiz): bütün ürünleri Grid Kapandı olan sandığı kapatır (tipin Grid R + grid-sandik-kapat W). */
+    SANDIK_KAPAT: (projeId: number, sandikId: number) => `${BASE}/grid/${projeId}/sandiklar/${sandikId}/kapat`,
   },
   UCK: {
     URUNLER: (projeId: number) => `${BASE}/uck/${projeId}/urunler`,

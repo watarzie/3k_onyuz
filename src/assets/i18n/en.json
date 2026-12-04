@@ -1280,6 +1280,30 @@
     "KIMLIK_SILINDI": "The driver’s national ID number was deleted.",
     "KIMLIK_SILINEMEDI": "The ID could not be deleted."
   },
+  "GRID_SANDIK_KAPANIS": {
+    "SANDIK": "Crate {no}",
+    "DUGME": "Close crate",
+    "KAPATILIYOR": "Closing...",
+    "UYGUN": "All products are Grid Closed; the crate can be closed from Grid.",
+    "DURUM_BOS": "Empty",
+    "DURUM_HAZIRLANIYOR": "In preparation",
+    "DURUM_KAPANDI": "Closed",
+    "DURUM_SEVK_EDILDI": "Shipped",
+    "ONAY_BASLIK": "Close Crate",
+    "ONAY_MESAJ": "All products in {no} are Grid Closed; the crate will be closed.",
+    "ONAY_UYARI": "It becomes Closed in 3K; reopening is done from the 3K crate screen.",
+    "ONAY_DUGME": "Close Crate",
+    "VAZGEC": "Cancel",
+    "BASARILI": "{no} was closed.",
+    "ONAYA_ALINDI": "The request to close {no} was sent for approval.",
+    "HATA": "The crate could not be closed.",
+    "SUNUCU_HATASI": "Could not reach the server while closing the crate.",
+    "DURUM_ALINAMADI": "The crate's closing status could not be retrieved."
+  },
+  "SANDIK_ISTATISTIK": {
+    "GRIDDEN": "from Grid",
+    "GRID_ACIKLAMA": "From Grid: a crate whose products are all Grid Closed, closed from the Grid module."
+  },
   "GRID_SEFER": {
     "LISTE_BASLIK": "Trips",
     "LISTE_ACIKLAMA": "Vehicles going from Grid to 3K: with which waybill, vehicle and driver, which products went and how much was received.",
@@ -1484,6 +1508,7 @@
     "SANDIK_ACILIS_ISTATISTIGI": "Crate Open/Close Statistics",
     "BARKOD_ETIKET": "Barcode Labels",
     "SANDIK_KALITE_ONAYI": "Crate Quality Approval",
+    "GRID_SANDIK_KAPAT": "Close Crate from Grid",
     "YUKLEME_PLANLAMA": "Load Planning",
     "YUKLEME_PLANLARI": "Load Simulation",
     "EKIPMAN_KITAPLIGI": "Equipment Library",

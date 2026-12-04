@@ -7,6 +7,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { StatCardComponent } from '../../../shared/components/stat-card/stat-card.component';
 import { ServerPagerComponent } from '../../../shared/components/server-pager/server-pager.component';
+import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { BaseApiService } from '../../../core/services/base-api.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { API } from '../../../core/constants/api-endpoints';
@@ -65,7 +66,7 @@ export class SayfaliTablo<T> {
 @Component({
   selector: 'app-sandik-acilis-istatistigi',
   standalone: true,
-  imports: [DatePipe, BreadcrumbComponent, StatCardComponent, ServerPagerComponent],
+  imports: [DatePipe, BreadcrumbComponent, StatCardComponent, ServerPagerComponent, TranslatePipe],
   templateUrl: './sandik-acilis-istatistigi.component.html',
   styleUrl: './sandik-acilis-istatistigi.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -93,6 +94,11 @@ export class SandikAcilisIstatistigiComponent implements OnInit {
   readonly sekme = signal<IstatistikSekmesi>('ozet');
 
   readonly sonuc = signal<SandikDurumIstatistigi | null>(null);
+  /** Elle ya da geçmişten aktarılan kapanmalar: toplam kapanmadan toplu, otomatik ve Grid kapanmaları düşülür. */
+  readonly elleGecmisKapanma = computed(() => {
+    const o = this.sonuc()?.ozet;
+    return o ? o.kapanmaSayisi - o.topluKapanmaSayisi - o.otomatikKapanmaSayisi - o.gridKapanmaSayisi : 0;
+  });
   readonly yukleniyor = signal(false);
   readonly indiriliyor = signal(false);
   readonly hata = signal('');

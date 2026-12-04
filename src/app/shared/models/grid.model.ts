@@ -318,3 +318,17 @@ export interface SurecDurumGuncelleDto {
   cekiSatiriIdler: number[];
   surecDurumId: number;
 }
+
+/**
+ * Sunucudaki GridSandikKapanisDurumuDto (C-18): seçili sandığın Grid'den kapatılıp kapatılamayacağı. Karar sunucunundur;
+ * ekran düğmeyi `kapatilabilir` ile gösterir, değilse `neden` metnini yazar.
+ */
+export interface GridSandikKapanisDurumuDto {
+  sandikId: number;
+  sandikNo: string;
+  /** SandikDurum sayısı: 1 Boş, 2 Hazırlanıyor, 3 Kapandı, 4 Sevk edildi. */
+  durumId: number;
+  kapatilabilir: boolean;
+  /** Kapatılamıyorsa sunucunun nedeni; kapatılabiliyorsa null. */
+  neden: string | null;
+}
