@@ -1,9 +1,23 @@
 import { DatePipe, NgClass } from '@angular/common';
-import { Component, computed, DestroyRef, effect, HostListener, inject, NgZone, OnDestroy, OnInit, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  HostListener,
+  inject,
+  NgZone,
+  OnDestroy,
+  OnInit,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subject, Subscription, switchMap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { BildirimService } from '../../core/services/bildirim.service';
+import { BildirimSesiService } from '../../core/services/bildirim-sesi.service';
 import { OnayService } from '../../core/services/onay.service';
 import { PermissionService } from '../../core/services/permission.service';
 import { TranslationService } from '../../core/services/translation.service';
@@ -27,6 +41,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
   permissions = inject(PermissionService);
   onayService = inject(OnayService);
   bildirimService = inject(BildirimService);
+  bildirimSesi = inject(BildirimSesiService);
   private router = inject(Router);
 
   isSticky = signal(false);
@@ -59,6 +74,11 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
   private approvalUpdateSubscription?: Subscription;
   private permissionUpdateSubscription?: Subscription;
+  private reconnectSubscription?: Subscription;
+  /** Son bilinen bekleyen onay sayısı; `null` iken sıradaki sayı sessiz tabandır. */
+  private onaySayisiTabani: number | null = null;
+  /** Onay sayısı istekleri tek akışta: yeni istek eskisini iptal eder, bayat yanıt yazılmaz. */
+  private readonly onaySayisiIstegi = new Subject<void>();
 
   get canSeeApprovalQueue(): boolean {
     return this.permissions.hasAccess(YETKI.ONAY.MERKEZI);
@@ -81,21 +101,36 @@ export class HeaderComponent implements OnInit, OnDestroy {
       inject(DestroyRef).onDestroy(() => masaustuSorgusu.removeEventListener('change', kirilimDegisti));
     }
 
+    this.onaySayisiIstegi
+      .pipe(
+        switchMap(() => this.onayService.getBekleyenSayisi()),
+        takeUntilDestroyed()
+      )
+      .subscribe(res => this.onaySayisiGeldi(res.isSuccess ? res.value ?? 0 : null));
+
     effect(() => {
       if (this.canSeeApprovalQueue) {
-        this.fetchApprovalCount();
+        // Yalnız izin değişimi izlenir; istek akışının okuduğu sinyaller bu effect'e bağlanmaz.
+        untracked(() => this.fetchApprovalCount());
       } else {
         this.bekleyenIslemSayisi.set(0);
+        this.onaySayisiTabani = null;
       }
     });
   }
 
   ngOnInit(): void {
+    // Yeniden bağlanınca gelen ilk sayı, bağlantı kapalıyken birikenler için çan çalmaz.
+    this.reconnectSubscription = this.bildirimService.yenidenBaglandi$.subscribe(() => {
+      this.onaySayisiTabani = null;
+    });
     this.bildirimService.connectToStream();
     this.approvalUpdateSubscription = this.bildirimService.onayGuncellendi$.subscribe(() => {
       if (this.canSeeApprovalQueue) this.fetchApprovalCount();
     });
     this.permissionUpdateSubscription = this.bildirimService.yetkiGuncellendi$.subscribe(() => {
+      // Yetki kapsamı genişleyince görünür hâle gelen eski talepler için çan çalmaz.
+      this.onaySayisiTabani = null;
       void this.permissions.refreshPermissions();
     });
   }
@@ -103,15 +138,32 @@ export class HeaderComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.approvalUpdateSubscription?.unsubscribe();
     this.permissionUpdateSubscription?.unsubscribe();
+    this.reconnectSubscription?.unsubscribe();
     this.bildirimService.disconnectStream();
   }
 
   fetchApprovalCount(): void {
     if (!this.canSeeApprovalQueue) return;
 
-    this.onayService.getBekleyenSayisi().subscribe(res => {
-      if (res.isSuccess) this.bekleyenIslemSayisi.set(res.value ?? 0);
-    });
+    this.onaySayisiIstegi.next();
+  }
+
+  private onaySayisiGeldi(sayi: number | null): void {
+    if (sayi === null || !this.canSeeApprovalQueue) return;
+
+    // Onaylayıcıya yeni talep düştüğünde çan çalar; azalma ve ilk sayı sessizdir.
+    const taban = this.onaySayisiTabani;
+    if (taban !== null && sayi > taban) this.bildirimSesi.cal();
+    this.onaySayisiTabani = sayi;
+    this.bekleyenIslemSayisi.set(sayi);
+  }
+
+  bildirimSesiniDegistir(): void {
+    this.bildirimSesi.degistir();
+  }
+
+  bildirimSesiniDinle(): void {
+    this.bildirimSesi.onizle();
   }
 
   toggle(): void {

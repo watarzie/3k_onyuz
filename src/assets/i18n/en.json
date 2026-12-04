@@ -1873,5 +1873,11 @@
   },
   "LAYOUT": {
     "ICERIGE_GEC": "Skip to content"
+  },
+  "BILDIRIM_SESI": {
+    "BASLIK": "Notification sound",
+    "ACIKLAMA": "Plays a short chime for new notifications and approval requests",
+    "DINLE": "Listen",
+    "DINLE_ETIKETI": "Play the notification sound"
   }
 }

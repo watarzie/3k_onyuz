@@ -75,6 +75,25 @@
               }
             </div>
 
+            <!-- Bildirim sesi: yeni bildirim ve onay talebinde kısa çan; tercih bu tarayıcıda saklanır. -->
+            <div class="notification-sound">
+              <i [class]="bildirimSesi.etkin() ? 'ri-volume-up-line' : 'ri-volume-mute-line'" aria-hidden="true"></i>
+              <label class="notification-sound__switch form-check form-switch">
+                <input type="checkbox" role="switch" class="form-check-input" data-bildirim-sesi
+                       [checked]="bildirimSesi.etkin()" (change)="bildirimSesiniDegistir()"
+                       aria-describedby="bildirim-sesi-aciklama" />
+                <span>
+                  <strong>{{ 'BILDIRIM_SESI.BASLIK' | translate }}</strong>
+                  <small id="bildirim-sesi-aciklama">{{ 'BILDIRIM_SESI.ACIKLAMA' | translate }}</small>
+                </span>
+              </label>
+              <button type="button" class="notification-sound__listen" data-bildirim-sesi-dinle
+                      (click)="bildirimSesiniDinle()" [title]="'BILDIRIM_SESI.DINLE_ETIKETI' | translate"
+                      [attr.aria-label]="'BILDIRIM_SESI.DINLE_ETIKETI' | translate">
+                <i class="ri-play-circle-line" aria-hidden="true"></i>{{ 'BILDIRIM_SESI.DINLE' | translate }}
+              </button>
+            </div>
+
             <a routerLink="/bildirimler" class="notification-center-link" (click)="openNotificationCenter()">
               <span>Tüm bildirimleri görüntüle</span>
               <i class="ri-arrow-right-line"></i>
