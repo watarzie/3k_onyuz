@@ -1372,6 +1372,44 @@
       "METREKUP": "Metreküp"
     }
   },
+  "SANDIK_KALITE_GECMISI": {
+    "BASLIK": "Kalite Onay Geçmişi",
+    "SANDIK": "Sandık {no}",
+    "ACIKLAMA": "Kim, ne zaman onayladı; kim, ne zaman ve neden kaldırdı.",
+    "LISTE_ETIKETI": "Kalite onay kayıtları, en yenisi önce",
+    "DUGME_ETIKETI": "Kalite onay geçmişi",
+    "DUGME_IPUCU": "Sandığın kalite onay geçmişini göster",
+    "YUKLENIYOR": "Kalite onay geçmişi yükleniyor…",
+    "YUKLENEMEDI": "Kalite onay geçmişi yüklenemedi.",
+    "TEKRAR_DENE": "Tekrar dene",
+    "GECERLI_VAR": "Geçerli kalite onayı var",
+    "GECERLI_YOK": "Geçerli kalite onayı yok",
+    "KAYIT_SAYISI": "{n} kayıt",
+    "BOS_BASLIK": "Kalite onayı kaydı yok",
+    "BOS_METIN": "Bu sandığa henüz kalite onayı verilmedi.",
+    "ONAYLAYAN": "Onaylayan",
+    "ONAY_TARIHI": "Onay tarihi",
+    "KAPANMA_TARIHI": "Sandık kapanma",
+    "KALDIRAN": "Kaldıran",
+    "KALDIRMA_TARIHI": "Kaldırma tarihi",
+    "KALDIRMA_TURU": "Kaldırma türü",
+    "GEREKCE": "Gerekçe",
+    "DUSTU_ACIKLAMA": "Sandık geri açıldığı için bu onay düştü.",
+    "KAPAT": "Kapat",
+    "DURUM": {
+      "GECERLI": "Geçerli",
+      "KALDIRILDI": "Kaldırıldı",
+      "DUSTU": "Düştü",
+      "BILINMIYOR": "Bilinmeyen durum"
+    },
+    "TUR": {
+      "ELLE_KALDIRILDI": "Elle kaldırıldı",
+      "GECERSIZLESTI": "Sandık geri açıldığı için geçersizleşti",
+      "ICERIK_DEGISTI": "Sandık içeriği değişti",
+      "DUZELTMEYE_ACILDI": "Sevk sonrası düzeltmeye açıldı",
+      "BILINMIYOR": "Diğer"
+    }
+  },
   "SANDIK_ISTATISTIK": {
     "GRIDDEN": "Grid'den",
     "GRID_ACIKLAMA": "Grid'den: içindeki bütün ürünler Grid Kapandı olan sandığın Grid modülünden kapatılması."

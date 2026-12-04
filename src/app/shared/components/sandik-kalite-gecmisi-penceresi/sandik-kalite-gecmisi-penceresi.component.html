@@ -1,0 +1,25 @@
+<div class="tz-modal-backdrop" (click)="kapat.emit()"></div>
+<!-- appTanimPenceresi: Tab pencere içinde döner, Esc kapatır, kapanınca odak pencereyi açan öğeye döner. -->
+<div appTanimPenceresi class="tz-modal tz-modal--lg" data-ton="success" role="dialog" aria-modal="true"
+  aria-labelledby="sandik-kalite-gecmisi-baslik" aria-describedby="sandik-kalite-gecmisi-aciklama" tabindex="-1"
+  (kapatIstendi)="kapat.emit()">
+  <div class="tz-modal__header">
+    <span class="tz-modal__icon" aria-hidden="true"><i class="ri-history-line"></i></span>
+    <div class="tz-modal__title">
+      <h5 id="sandik-kalite-gecmisi-baslik">{{ 'SANDIK_KALITE_GECMISI.BASLIK' | translate }}</h5>
+      <p id="sandik-kalite-gecmisi-aciklama">{{ altBaslik() }}</p>
+    </div>
+    <button #kapatDugmesi type="button" class="tz-modal__close" (click)="kapat.emit()"
+      [attr.aria-label]="'SANDIK_KALITE_GECMISI.KAPAT' | translate">
+      <i class="ri-close-line" aria-hidden="true"></i>
+    </button>
+  </div>
+  <div class="tz-modal__body">
+    <app-sandik-kalite-gecmisi [sandikId]="sandikId()" />
+  </div>
+  <div class="tz-modal__footer">
+    <button type="button" class="tz-btn skgp-kapat" (click)="kapat.emit()">
+      {{ 'SANDIK_KALITE_GECMISI.KAPAT' | translate }}
+    </button>
+  </div>
+</div>

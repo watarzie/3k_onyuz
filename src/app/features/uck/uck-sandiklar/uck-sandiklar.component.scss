@@ -468,6 +468,7 @@
 }
 .card-kalite-btn,
 .card-kalite-kaldir,
+.card-kalite-gecmis,
 .card-malzeme-btn {
   position: relative; z-index: 2; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
@@ -496,6 +497,18 @@
     border-color: color-mix(in srgb, var(--dangerColor) 40%, transparent);
     background: color-mix(in srgb, var(--dangerColor) 8%, var(--whiteColor));
     color: var(--dangerColor);
+  }
+}
+
+// Kalite onay geçmişi: yalnız ikon, görüntüleme (nötr ton); onaysız kartta da görünür.
+.card-kalite-gecmis {
+  flex-shrink: 0; width: 22px; height: 22px; padding: 0; border-radius: 6px;
+  color: var(--bodyColor); font-size: 13px; line-height: 1;
+  &:hover:not(:disabled),
+  &:focus-visible {
+    border-color: color-mix(in srgb, var(--successColor) 40%, transparent);
+    background: color-mix(in srgb, var(--successColor) 8%, var(--whiteColor));
+    color: color-mix(in srgb, var(--successColor) 62%, var(--blackColor));
   }
 }
 

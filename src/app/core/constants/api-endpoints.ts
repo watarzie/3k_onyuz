@@ -211,6 +211,8 @@ export const API = {
     KALITE_ONAYLA: `${BASE}/sandik/kalite-onayla`,
     TOPLU_KALITE_ONAYLA: `${BASE}/sandik/toplu-kalite-onayla`,
     KALITE_ONAYI_KALDIR: `${BASE}/sandik/kalite-onayi-kaldir`,
+    /** Sandığın kalite onay geçmişi (salt okunur): sandığın proje tipinin 3K/sandık görme izni yeter. */
+    KALITE_ONAY_GECMISI: (sandikId: number) => `${BASE}/sandik/${sandikId}/kalite-onay-gecmisi`,
     /**
      * Sandık malzeme kullanımı (sandik-malzeme-kullanimi R görme, W kaydetme): GET liste, PUT bütün listeyi kaydeder
      * (eski sürümde 409). Ad önerisi en fazla 20 ad döner ve W ister.

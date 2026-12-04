@@ -1,0 +1,101 @@
+<section class="skg" [attr.aria-busy]="yukleniyor()" [attr.aria-label]="'SANDIK_KALITE_GECMISI.BASLIK' | translate">
+  @if (yukleniyor() && !gecmis()) {
+    <div class="skg-durum" role="status">
+      <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>
+      {{ 'SANDIK_KALITE_GECMISI.YUKLENIYOR' | translate }}
+    </div>
+  } @else if (hata() !== null) {
+    <div class="skg-bos skg-bos--hata" role="alert">
+      <span class="skg-bos__ikon" aria-hidden="true"><i class="ri-error-warning-line"></i></span>
+      <strong>{{ 'SANDIK_KALITE_GECMISI.YUKLENEMEDI' | translate }}</strong>
+      @if (hata()) {
+        <p class="skg-hata-mesaji">{{ hata() }}</p>
+      }
+      <button type="button" class="tz-btn tz-btn--sm skg-tekrar" (click)="yenile()">
+        <i class="ri-refresh-line tz-ico-primary" aria-hidden="true"></i>{{ 'SANDIK_KALITE_GECMISI.TEKRAR_DENE' | translate }}
+      </button>
+    </div>
+  } @else if (gecmis(); as g) {
+    <div class="skg-ust">
+      @if (g.gecerliOnayVar) {
+        <span class="skg-hap skg-hap--gecerli skg-gecerli-var">
+          <i class="ri-shield-check-fill" aria-hidden="true"></i>{{ 'SANDIK_KALITE_GECMISI.GECERLI_VAR' | translate }}
+        </span>
+      } @else {
+        <span class="skg-hap skg-gecerli-yok">
+          <i class="ri-shield-line" aria-hidden="true"></i>{{ 'SANDIK_KALITE_GECMISI.GECERLI_YOK' | translate }}
+        </span>
+      }
+      <span class="skg-hap skg-kayit-sayisi">
+        <i class="ri-history-line" aria-hidden="true"></i>{{ kayitSayisiMetni() }}
+      </span>
+    </div>
+
+    @if (satirlar().length === 0) {
+      <div class="skg-bos">
+        <span class="skg-bos__ikon" aria-hidden="true"><i class="ri-shield-line"></i></span>
+        <strong>{{ 'SANDIK_KALITE_GECMISI.BOS_BASLIK' | translate }}</strong>
+        <p>{{ 'SANDIK_KALITE_GECMISI.BOS_METIN' | translate }}</p>
+      </div>
+    } @else {
+      <ol class="skg-liste" [attr.aria-label]="'SANDIK_KALITE_GECMISI.LISTE_ETIKETI' | translate">
+        @for (s of satirlar(); track s.id) {
+          <li class="skg-kayit" [attr.data-ton]="s.ton">
+            <span class="skg-kayit__nokta" aria-hidden="true"></span>
+            <div class="skg-kayit__govde">
+              <div class="skg-kayit__ust">
+                <span class="skg-rozet" [attr.data-ton]="s.ton">
+                  <span class="skg-rozet__nokta" aria-hidden="true"></span>{{ s.durumMetni }}
+                </span>
+              </div>
+
+              <dl class="skg-bilgi">
+                <div>
+                  <dt>{{ 'SANDIK_KALITE_GECMISI.ONAYLAYAN' | translate }}</dt>
+                  <dd class="skg-onaylayan">{{ s.onaylayan }}</dd>
+                </div>
+                <div>
+                  <dt>{{ 'SANDIK_KALITE_GECMISI.ONAY_TARIHI' | translate }}</dt>
+                  <dd>{{ s.onayTarihi ?? '—' }}</dd>
+                </div>
+                <div>
+                  <dt>{{ 'SANDIK_KALITE_GECMISI.KAPANMA_TARIHI' | translate }}</dt>
+                  <dd>{{ s.kapanmaTarihi ?? '—' }}</dd>
+                </div>
+              </dl>
+
+              @if (s.kaldirmaVar) {
+                <dl class="skg-bilgi skg-bilgi--kaldirma">
+                  <div>
+                    <dt>{{ 'SANDIK_KALITE_GECMISI.KALDIRAN' | translate }}</dt>
+                    <dd class="skg-kaldiran">{{ s.kaldiran ?? '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ 'SANDIK_KALITE_GECMISI.KALDIRMA_TARIHI' | translate }}</dt>
+                    <dd>{{ s.kaldirmaTarihi ?? '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ 'SANDIK_KALITE_GECMISI.KALDIRMA_TURU' | translate }}</dt>
+                    <dd class="skg-tur">{{ s.turMetni ?? '—' }}</dd>
+                  </div>
+                  @if (s.gerekce) {
+                    <div class="skg-bilgi__genis">
+                      <dt>{{ 'SANDIK_KALITE_GECMISI.GEREKCE' | translate }}</dt>
+                      <dd class="skg-gerekce">{{ s.gerekce }}</dd>
+                    </div>
+                  }
+                </dl>
+              }
+
+              @if (s.dustu) {
+                <p class="skg-not">
+                  <i class="ri-arrow-go-back-line" aria-hidden="true"></i>{{ 'SANDIK_KALITE_GECMISI.DUSTU_ACIKLAMA' | translate }}
+                </p>
+              }
+            </div>
+          </li>
+        }
+      </ol>
+    }
+  }
+</section>

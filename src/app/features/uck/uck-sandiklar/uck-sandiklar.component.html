@@ -275,9 +275,10 @@
             <i class="ri-error-warning-fill" aria-hidden="true"></i>{{ eksik }}
           </div>
           }
-          <!-- Kalite onayı: bilgi amaçlı, sevki engellemez; rozet kilitli/sevkli kartta da görünür. Yanında malzeme
-               düğmesi: onaycı sandıkta kullanılan malzemeyi onaydan önce görür (kilitli/sevkli kartta da açılır). -->
-          @if (s.kaliteOnayliMi || (canKaliteOnayla() && isKaliteOnaylanabilir(s)) || canSeeMalzeme()) {
+          <!-- Kalite onayı: bilgi amaçlı, sevki engellemez; rozet kilitli/sevkli kartta da görünür. Yanında geçmiş
+               düğmesi (onaysız sandıkta da; eski kayıt olabilir) ve malzeme düğmesi: onaycı sandıkta kullanılan
+               malzemeyi onaydan önce görür (kilitli/sevkli kartta da açılır). -->
+          @if (s.kaliteOnayliMi || (canKaliteOnayla() && isKaliteOnaylanabilir(s)) || canSeeKaliteGecmisi() || canSeeMalzeme()) {
           <div class="card-kalite-satir">
           @if (s.kaliteOnayliMi) {
           <div class="card-kalite">
@@ -308,6 +309,13 @@
               Kalite Onayla
             </button>
           </div>
+          }
+          @if (canSeeKaliteGecmisi()) {
+          <button type="button" class="card-kalite-gecmis" (click)="kaliteGecmisiniAc($event, s)"
+            [title]="'SANDIK_KALITE_GECMISI.DUGME_IPUCU' | translate"
+            [attr.aria-label]="'SANDIK_KALITE_GECMISI.DUGME_ETIKETI' | translate" aria-haspopup="dialog">
+            <i class="ri-history-line" aria-hidden="true"></i>
+          </button>
           }
           @if (canSeeMalzeme()) {
           <button type="button" class="card-malzeme-btn" (click)="malzemeleriAc($event, s)"
@@ -667,6 +675,11 @@
 <!-- ===== Sandık Malzemeleri ===== -->
 @if (malzemeSandigi(); as ms) {
 <app-sandik-malzemeleri-penceresi [sandikId]="ms.id" [sandikNo]="getDisplayNo(ms.sandikNo)" (kapat)="malzemeSandigi.set(null)" />
+}
+
+<!-- ===== Sandık Kalite Onay Geçmişi ===== -->
+@if (kaliteGecmisiSandigi(); as ks) {
+<app-sandik-kalite-gecmisi-penceresi [sandikId]="ks.id" [sandikNo]="getDisplayNo(ks.sandikNo)" (kapat)="kaliteGecmisiSandigi.set(null)" />
 }
 
 <!-- ===== Sandık Geri Açma (sebep zorunlu) ===== -->

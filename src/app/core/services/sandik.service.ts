@@ -8,7 +8,7 @@ import {
   UrunGuncelleDto, UrunTasiDto, SandikOzellikGuncelleDto, SandikIcerikBilgisiGuncelleDto,
   CekiSatiriAnaVeriGuncelleDto, CekiSatirlariSilDto, CekiSatirlariSilResultDto,
   EksikUrunForSandikDto, SandikDuzeltmeDurumuDto, SandikDurumOlayi, SandikKaliteOnaySonucDto,
-  SandikMalzemeListesiDto, SandikMalzemeleriKaydetDto
+  SandikMalzemeListesiDto, SandikMalzemeleriKaydetDto, SandikKaliteOnayGecmisiDto
 } from '../../shared/models/index';
 
 /**
@@ -139,6 +139,14 @@ export class SandikService {
   /** Kalite onayını kaldırır; gerekçe zorunludur. */
   kaliteOnayiKaldir(sandikId: number, gerekce: string): Observable<ApiResult<unknown>> {
     return this.api.post<unknown>(API.SANDIK.KALITE_ONAYI_KALDIR, { sandikId, gerekce });
+  }
+
+  /**
+   * Sandığın kalite onay geçmişi (salt okunur): kim onayladı, ne zaman; kim, ne zaman, hangi türle ve hangi gerekçeyle
+   * kaldırdı. Sunucu yalnız sandığın proje tipinin 3K/sandık görme iznini ister (kalite W gerekmez).
+   */
+  kaliteOnayGecmisi(sandikId: number): Observable<ApiResult<SandikKaliteOnayGecmisiDto>> {
+    return this.api.get<SandikKaliteOnayGecmisiDto>(API.SANDIK.KALITE_ONAY_GECMISI(sandikId));
   }
 
   // ===== Malzeme Kullanımı (sandik-malzeme-kullanimi; C-19) =====

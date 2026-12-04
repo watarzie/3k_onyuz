@@ -1372,6 +1372,44 @@
       "METREKUP": "Cubic metre"
     }
   },
+  "SANDIK_KALITE_GECMISI": {
+    "BASLIK": "Quality Approval History",
+    "SANDIK": "Crate {no}",
+    "ACIKLAMA": "Who approved it and when; who removed it, when and why.",
+    "LISTE_ETIKETI": "Quality approval records, newest first",
+    "DUGME_ETIKETI": "Quality approval history",
+    "DUGME_IPUCU": "Show the crate's quality approval history",
+    "YUKLENIYOR": "Loading quality approval history…",
+    "YUKLENEMEDI": "Quality approval history could not be loaded.",
+    "TEKRAR_DENE": "Try again",
+    "GECERLI_VAR": "Valid quality approval",
+    "GECERLI_YOK": "No valid quality approval",
+    "KAYIT_SAYISI": "Records: {n}",
+    "BOS_BASLIK": "No quality approval records",
+    "BOS_METIN": "This crate has not received a quality approval yet.",
+    "ONAYLAYAN": "Approved by",
+    "ONAY_TARIHI": "Approval date",
+    "KAPANMA_TARIHI": "Crate closed",
+    "KALDIRAN": "Removed by",
+    "KALDIRMA_TARIHI": "Removal date",
+    "KALDIRMA_TURU": "Removal type",
+    "GEREKCE": "Reason",
+    "DUSTU_ACIKLAMA": "This approval lapsed because the crate was reopened.",
+    "KAPAT": "Close",
+    "DURUM": {
+      "GECERLI": "Valid",
+      "KALDIRILDI": "Removed",
+      "DUSTU": "Lapsed",
+      "BILINMIYOR": "Unknown status"
+    },
+    "TUR": {
+      "ELLE_KALDIRILDI": "Removed manually",
+      "GECERSIZLESTI": "Invalidated because the crate was reopened",
+      "ICERIK_DEGISTI": "Crate contents changed",
+      "DUZELTMEYE_ACILDI": "Opened for post-shipment correction",
+      "BILINMIYOR": "Other"
+    }
+  },
   "SANDIK_ISTATISTIK": {
     "GRIDDEN": "from Grid",
     "GRID_ACIKLAMA": "From Grid: a crate whose products are all Grid Closed, closed from the Grid module."

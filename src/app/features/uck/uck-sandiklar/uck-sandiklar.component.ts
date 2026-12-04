@@ -23,6 +23,7 @@ import {
 } from '../../../shared/models/index';
 import { SandikGeriAcComponent } from '../../../shared/components/sandik-geri-ac/sandik-geri-ac.component';
 import { SandikMalzemeleriPenceresiComponent } from '../../../shared/components/sandik-malzemeleri-penceresi/sandik-malzemeleri-penceresi.component';
+import { SandikKaliteGecmisiPenceresiComponent } from '../../../shared/components/sandik-kalite-gecmisi-penceresi/sandik-kalite-gecmisi-penceresi.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
 import { dosyaAdiBasliktan, dosyayiKaydet } from '../../../core/services/dosya-kaydet';
@@ -35,7 +36,7 @@ type KaliteSuzgeci = 'onayli' | 'bekleyen';
   standalone: true,
   imports: [
     RouterLink, NgClass, FormsModule, TranslatePipe, BreadcrumbComponent, StatCardComponent, IslemlerMenusuComponent,
-    SandikGeriAcComponent, SandikMalzemeleriPenceresiComponent,
+    SandikGeriAcComponent, SandikMalzemeleriPenceresiComponent, SandikKaliteGecmisiPenceresiComponent,
   ],
   templateUrl: './uck-sandiklar.component.html',
   styleUrl: './uck-sandiklar.component.scss',
@@ -90,6 +91,13 @@ export class UcKSandiklarComponent implements OnInit {
   canSeeMalzeme = computed(() =>
     this.permissionService.hasAccess(YETKI.SANDIK.MALZEME_KULLANIMI) && this.permissionService.hasAccess(this.activeMenuKod)
   );
+  /**
+   * Kalite onay geçmişi (salt okunur): sunucu yalnız sandığın proje tipinin 3K/sandık görme iznini ister (kalite W
+   * gerekmez); bu ekranın rota izni (tipin 3K modülü) o kümededir. Onaysız sandıkta da geçmiş olabileceği için her kartta.
+   */
+  canSeeKaliteGecmisi = computed(() => this.permissionService.hasAccess(this.activeMenuKod));
+  /** Kalite onay geçmişi penceresi açık olan sandık. */
+  kaliteGecmisiSandigi = signal<SandikDto | null>(null);
   /** Malzeme penceresi açık olan sandık. */
   malzemeSandigi = signal<SandikDto | null>(null);
   malzemeRaporuIndiriliyor = signal<'pdf' | 'excel' | null>(null);
@@ -507,6 +515,14 @@ export class UcKSandiklarComponent implements OnInit {
     event.stopPropagation();
     if (!this.canSeeMalzeme()) return;
     this.malzemeSandigi.set(sandik);
+  }
+
+  /** Kart bir bağlantıdır; düğme sandık detayına gitmeden kalite onay geçmişi penceresini açar. */
+  kaliteGecmisiniAc(event: Event, sandik: SandikDto) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.canSeeKaliteGecmisi()) return;
+    this.kaliteGecmisiSandigi.set(sandik);
   }
 
   /** Proje sandık malzeme raporu; dosya adı sunucunun `Content-Disposition` başlığından, 429'da bekleme mesajı. */

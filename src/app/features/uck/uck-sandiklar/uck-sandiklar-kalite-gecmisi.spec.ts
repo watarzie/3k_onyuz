@@ -1,0 +1,158 @@
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { UcKSandiklarComponent } from './uck-sandiklar.component';
+import { SandikService } from '../../../core/services/sandik.service';
+import { ProjeService } from '../../../core/services/proje.service';
+import { LookupService } from '../../../core/services/lookup.service';
+import { PdfService } from '../../../core/services/pdf.service';
+import { PermissionService } from '../../../core/services/permission.service';
+import { ConfirmService } from '../../../core/services/confirm.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { TranslationService } from '../../../core/services/translation.service';
+import { ProjeTipi, SandikDurum } from '../../../core/constants/enums';
+import { YETKI } from '../../../core/constants/yetki-kodlari';
+import { SandikDto } from '../../../shared/models';
+
+describe('3K sandık listesi: kalite onay geçmişi', () => {
+  let sandikApi: jasmine.SpyObj<SandikService>;
+  let izinler: Record<string, 'R' | 'W'>;
+
+  const sandik = (id: number, durumId: number, ek: Partial<SandikDto> = {}): SandikDto => ({
+    id, sandikNo: String(id), durumId,
+    durumMetni: durumId === SandikDurum.Sevkedildi ? 'Sevkedildi' : durumId === SandikDurum.Hazir ? 'Kapandı' : 'Açık',
+    depoLokasyonId: 1, depoLokasyonMetni: '3K', urunSayisi: 1, isManuelSandik: false, silinebilirMi: false,
+    depodaSayilacakMi: true, kaliteOnayliMi: false, ...ek,
+  });
+
+  function kur(projeTipi = ProjeTipi.Normal, menuKod: string = YETKI.SANDIK.UCK_MODULU) {
+    sandikApi = jasmine.createSpyObj<SandikService>('SandikService', [
+      'getSandiklar', 'kaliteOnayGecmisi', 'getMalzemeler', 'malzemeAdlari',
+    ]);
+    sandikApi.getSandiklar.and.returnValue(of({
+      isSuccess: true,
+      value: [
+        sandik(1, SandikDurum.Hazirlaniyor),
+        sandik(2, SandikDurum.Hazir),
+        sandik(4, SandikDurum.Sevkedildi, { kaliteOnayliMi: true, kaliteOnaylayanAdi: 'Ayşe' }),
+      ],
+    }));
+    sandikApi.kaliteOnayGecmisi.and.callFake((id: number) => of({
+      isSuccess: true,
+      value: { sandikId: id, sandikNo: String(id), gecerliOnayVar: false, kayitlar: [] },
+    }));
+
+    TestBed.configureTestingModule({
+      imports: [UcKSandiklarComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { paramMap: convertToParamMap({ projeId: '10' }), data: { menuKod, projeTipi } } },
+        },
+        { provide: SandikService, useValue: sandikApi },
+        {
+          provide: ProjeService,
+          useValue: {
+            getProjeDropdownListesi: () => of({ isSuccess: true, value: [{ id: 10, projeNo: 'PA600-18', musteri: 'X' }] }),
+          },
+        },
+        { provide: LookupService, useValue: { getLookups: () => of({}) } },
+        { provide: PdfService, useValue: jasmine.createSpyObj('PdfService', ['uckSandikDurumPdf']) },
+        {
+          provide: PermissionService,
+          useValue: {
+            loaded: () => true,
+            hasAccess: (kod: string) => !!izinler[kod],
+            canWrite: (kod: string) => izinler[kod] === 'W',
+          },
+        },
+        { provide: ConfirmService, useValue: jasmine.createSpyObj('ConfirmService', ['ask', 'askWithReason']) },
+        { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error', 'info', 'warning']) },
+      ],
+    });
+    TestBed.inject(TranslationService).switchLanguage('tr');
+  }
+
+  function render() {
+    const fixture = TestBed.createComponent(UcKSandiklarComponent);
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  }
+
+  function kart(el: HTMLElement, sandikNo: string): HTMLElement {
+    const bulunan = Array.from(el.querySelectorAll<HTMLElement>('.sandik-card'))
+      .find(k => k.querySelector('.sandik-no')?.textContent?.trim() === sandikNo);
+    if (!bulunan) throw new Error(`Kart bulunamadı: ${sandikNo}`);
+    return bulunan;
+  }
+
+  beforeEach(() => {
+    izinler = { [YETKI.SANDIK.UCK_MODULU]: 'R' };
+  });
+
+  it('yalnız 3K görme izniyle her kartta (açık, onaysız kapalı, onaylı sevkli) geçmiş düğmesi; kalite W gerekmez', () => {
+    kur();
+    const { el } = render();
+    for (const no of ['1', '2', '4']) {
+      const dugme = kart(el, no).querySelector<HTMLButtonElement>('.card-kalite-satir .card-kalite-gecmis');
+      expect(dugme).withContext(`sandık ${no}`).not.toBeNull();
+      expect(dugme!.getAttribute('aria-label')).toBe('Kalite onay geçmişi');
+      expect(dugme!.getAttribute('aria-haspopup')).toBe('dialog');
+    }
+    // Kalite W yokken onay ver/kaldır düğmeleri yine görünmez; rozet görünür.
+    expect(el.querySelector('.card-kalite-btn, .card-kalite-kaldir')).toBeNull();
+    expect(kart(el, '4').querySelector('.card-kalite-rozet')).not.toBeNull();
+  });
+
+  it('kalite W ve malzeme izniyle mevcut düğmeler korunur; geçmiş rozet ile malzeme arasında', () => {
+    izinler = {
+      [YETKI.SANDIK.UCK_MODULU]: 'R', [YETKI.SANDIK.KALITE_ONAYI]: 'W', [YETKI.SANDIK.MALZEME_KULLANIMI]: 'R',
+    };
+    kur();
+    const { el } = render();
+    expect(kart(el, '2').querySelector('.card-kalite-btn')).not.toBeNull();
+    expect(kart(el, '4').querySelector('.card-kalite-kaldir')).not.toBeNull();
+    const sira = Array.from(kart(el, '4').querySelector('.card-kalite-satir')!.children).map(c => c.className);
+    expect(sira).toEqual(['card-kalite', 'card-kalite-gecmis', 'card-malzeme-btn']);
+  });
+
+  it('ekranın tip izni yoksa geçmiş düğmesi yok (sunucu 3K/Sandıklar R ister)', () => {
+    izinler = { [YETKI.SANDIK.KALITE_ONAYI]: 'W' };
+    kur();
+    const { el } = render();
+    expect(el.querySelector('.card-kalite-gecmis')).toBeNull();
+  });
+
+  it('düğme sandık detayına gitmeden pencereyi açar, geçmişi o sandık için yükler; Kapat kapatır', () => {
+    kur();
+    const { fixture, el } = render();
+    const tikla = new MouseEvent('click', { cancelable: true, bubbles: true });
+    kart(el, '2').querySelector<HTMLButtonElement>('.card-kalite-gecmis')!.dispatchEvent(tikla);
+    fixture.detectChanges();
+
+    expect(tikla.defaultPrevented).toBeTrue();
+    expect(sandikApi.kaliteOnayGecmisi).toHaveBeenCalledOnceWith(2);
+    expect(el.querySelector('app-sandik-kalite-gecmisi-penceresi #sandik-kalite-gecmisi-aciklama')!.textContent)
+      .toContain('Sandık 2');
+    expect(el.querySelector('app-sandik-kalite-gecmisi-penceresi .skg-bos')!.textContent)
+      .toContain('Kalite onayı kaydı yok');
+
+    el.querySelector<HTMLButtonElement>('.skgp-kapat')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-sandik-kalite-gecmisi-penceresi')).toBeNull();
+  });
+
+  it('saha ve yedek bağlamında tipin 3K modülü izniyle görünür', () => {
+    izinler = { [YETKI.SAHA.UCK_MODULU]: 'R' };
+    kur(ProjeTipi.Saha, YETKI.SAHA.UCK_MODULU);
+    let { el } = render();
+    expect(kart(el, '1').querySelector('.card-kalite-gecmis')).not.toBeNull();
+
+    TestBed.resetTestingModule();
+    izinler = { [YETKI.YEDEK.UCK_MODULU]: 'R' };
+    kur(ProjeTipi.Yedek, YETKI.YEDEK.UCK_MODULU);
+    ({ el } = render());
+    expect(kart(el, '1').querySelector('.card-kalite-gecmis')).not.toBeNull();
+  });
+});

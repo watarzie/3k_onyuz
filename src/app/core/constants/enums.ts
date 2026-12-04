@@ -31,6 +31,26 @@ export enum SandikDurum {
   Sevkedildi = 4,
 }
 
+// ===== Sandık Kalite Onayı (C-17) =====
+/** Sunucudaki `SandikKaliteOnayKaldirmaTuru` (`SandikKaliteOnaylari.KaldirmaTuruId`): onay kaydının neden kapandığı. */
+export enum SandikKaliteOnayKaldirmaTuru {
+  ElleKaldirildi = 1,
+  /** Sandık geri açıldığı için onay zaten geçersizdi; yeniden kapanıp yeni onay verilirken eski kayıt kapatıldı. */
+  Gecersizlesti = 2,
+  /** Sandık açılmadan içeriği (ürün/miktar) değişti. */
+  IcerikDegisti = 3,
+  /** Sevkli sandık, sevkiyat kaydı korunarak düzeltmeye açıldı. */
+  DuzeltmeyeAcildi = 4,
+}
+
+/** Sunucudaki `SandikKaliteOnayGecmisDurumu`: geçmiş kaydının bugünkü durumu (`kalite-onay-gecmisi` → `durumId`). */
+export enum SandikKaliteOnayGecmisDurumu {
+  Gecerli = 1,
+  Kaldirildi = 2,
+  /** Sandık geri açıldığı için onay düştü. */
+  Dustu = 3,
+}
+
 // ===== Sandık Tipi =====
 export enum SandikTipi {
   AhsapKapali = 1,
