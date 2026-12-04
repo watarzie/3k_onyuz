@@ -78,6 +78,13 @@ let pencereSayaci = 0;
 })
 export class SandikMalzemeleriComponent {
   readonly sandikId = input.required<number>();
+  /**
+   * Kaydet sayfanın/pencerenin birincil işlemi mi (dolu düğme). Birincil işlemi başka olan bir pencereye gömülünce
+   * (Kalite Kontrol: "Kaliteyi Onayla") false verilir; Kaydet düz `tz-btn` olur.
+   */
+  readonly birincilKaydet = input(true);
+  /** Dışarıdan kilit (ör. gömülü olduğu pencerede kalite onayı/kaldırma sürüyor): düzenleme ve Kaydet kapalı. */
+  readonly kilit = input(false);
   /** Liste kaydedildi (yeni hâli). */
   readonly kaydedildi = output<SandikMalzemeListesiDto>();
 
@@ -103,8 +110,8 @@ export class SandikMalzemeleriComponent {
   readonly kaydediliyor = signal(false);
   /** Kaydetme 409 ya da 400 döndü: taslak korunur, kullanıcı güncel listeyi yükler. */
   readonly kayitReddi = signal<KayitReddi | null>(null);
-  /** Kayıt ya da yükleme sürerken düzenleme alanları ve düğmeler kilitlidir. */
-  readonly kilitli = computed(() => this.kaydediliyor() || this.yukleniyor());
+  /** Kayıt ya da yükleme sürerken ya da dışarıdan kilitliyken düzenleme alanları ve düğmeler kilitlidir. */
+  readonly kilitli = computed(() => this.kaydediliyor() || this.yukleniyor() || this.kilit());
   /** İlk kaydetme denemesinden sonra bulgular canlı gösterilir ve düzeltildikçe kaybolur. */
   private readonly denetimGoster = signal(false);
   readonly oneriler = signal<string[]>([]);

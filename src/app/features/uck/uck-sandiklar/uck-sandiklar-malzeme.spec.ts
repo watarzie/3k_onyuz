@@ -101,8 +101,9 @@ describe('3K sandık listesi: sandık malzemeleri ve malzeme raporu', () => {
     const { el } = render();
     expect(kart(el, '2').querySelector('.card-malzeme-btn')).not.toBeNull();
     expect(kart(el, '4').querySelector('.card-malzeme-btn')).not.toBeNull();
-    // Kalite rozeti ve malzeme düğmesi aynı satırda.
-    expect(kart(el, '4').querySelector('.card-kalite-satir .card-kalite-rozet')).not.toBeNull();
+    // Kalite rozeti kartın köşesinde; malzeme düğmesi Kalite Kontrol girişiyle aynı satırda.
+    expect(kart(el, '4').querySelector('.card-kalite-rozeti app-kalite-rozeti')).not.toBeNull();
+    expect(kart(el, '4').querySelector('.card-kalite-satir .card-kalite-kontrol + .card-malzeme-btn')).not.toBeNull();
     expect(el.querySelector('.us-diger-malzeme-pdf')).not.toBeNull();
     expect(el.querySelector('.us-diger-malzeme-excel')).not.toBeNull();
   });

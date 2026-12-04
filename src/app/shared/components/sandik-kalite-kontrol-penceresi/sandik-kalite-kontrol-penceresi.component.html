@@ -1,0 +1,151 @@
+<div class="tz-modal-backdrop" (click)="kapatIste()"></div>
+<!-- appTanimPenceresi: Tab pencere içinde döner, Esc kapatmayı ister, kapanınca odak pencereyi açan öğeye döner.
+     Üstte gerekçe sorusu açıkken (ConfirmService) Tab ve Esc o pencerenindir; burada kapatma da kilitlidir. -->
+<div #pencere appTanimPenceresi class="tz-modal kk-pencere" data-ton="success" role="dialog" aria-modal="true"
+  aria-labelledby="kalite-kontrol-baslik" aria-describedby="kalite-kontrol-aciklama" tabindex="-1"
+  [attr.aria-busy]="calisiyor()" (kapatIstendi)="kapatIste()">
+  <div class="tz-modal__header">
+    <span class="tz-modal__icon" aria-hidden="true"><i class="ri-shield-check-line"></i></span>
+    <div class="tz-modal__title">
+      <h5 id="kalite-kontrol-baslik">{{ 'KALITE_KONTROL.BASLIK' | translate }}</h5>
+      <p id="kalite-kontrol-aciklama">{{ altBaslik() }}</p>
+      <ul class="kk-cipler" [attr.aria-label]="'KALITE_KONTROL.DURUM_ETIKETI' | translate">
+        @if (durumEtiketi()) {
+          <li class="kk-cip kk-cip--durum" [attr.data-ton]="durumTonu()">
+            <span class="kk-cip__nokta" aria-hidden="true"></span>{{ durumEtiketi() }}
+          </li>
+        }
+        @if (kapanmaMetni(); as kapanma) {
+          <li class="kk-cip kk-cip--kapanma" [title]="('KALITE_KONTROL.KAPANMA' | translate) + ': ' + kapanma">
+            <i class="ri-lock-2-line" aria-hidden="true"></i>
+            <span class="visually-hidden">{{ 'KALITE_KONTROL.KAPANMA' | translate }}:</span>{{ kapanma }}
+          </li>
+        }
+        <li class="kk-cip kk-cip--urun">
+          <i class="ri-file-list-3-line" aria-hidden="true"></i>{{ urunSayisiMetni() }}
+        </li>
+        @if (eksikMetni(); as eksik) {
+          <li class="kk-cip kk-cip--eksik" data-ton="uyari">
+            <i class="ri-error-warning-fill" aria-hidden="true"></i>{{ eksik }}
+          </li>
+        }
+      </ul>
+    </div>
+    <button #kapatDugmesi type="button" class="tz-modal__close" (click)="kapatIste()" [disabled]="mesgul()"
+      [attr.aria-label]="'KALITE_KONTROL.KAPAT' | translate">
+      <i class="ri-close-line" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div class="tz-modal__body">
+    <!-- Karar: onaylıysa rozet, değilse boş rozet yeri; yanında veriden hesaplanan hazırlık göstergeleri. -->
+    <section class="kk-karar" [class.is-onayli]="onayli()" aria-labelledby="kalite-kontrol-karar">
+      <div class="kk-karar__rozet">
+        @if (onayli()) {
+          <app-kalite-rozeti boyut="buyuk" [damga]="damga()" [etiket]="rozetEtiketi()" />
+        } @else {
+          <div class="kk-bos-rozet" aria-hidden="true">
+            <i class="ri-shield-line"></i>
+          </div>
+        }
+      </div>
+
+      <div class="kk-karar__govde">
+        <!-- tabindex=-1: işlemden sonra odağı taşıyan düğme kalkarsa odak buraya gelir (sonuç burada yazar). -->
+        <h6 #kararBasligiOgesi id="kalite-kontrol-karar" class="kk-karar__baslik" tabindex="-1" aria-live="polite">
+          @if (onayli()) {
+            <i class="ri-shield-check-fill" aria-hidden="true"></i>
+          } @else {
+            <i class="ri-time-line" aria-hidden="true"></i>
+          }
+          {{ kararBasligi() }}
+        </h6>
+        @if (onayli()) {
+          <p class="kk-onay-bilgisi">
+            @if (onaylayan() || onayTarihi()) {
+              @if (onaylayan(); as kim) {
+                <span><span class="kk-onay-bilgisi__etiket">{{ 'KALITE_KONTROL.ONAYLAYAN' | translate }}</span>
+                  <strong class="kk-onaylayan">{{ kim }}</strong></span>
+              }
+              @if (onayTarihi(); as tarih) {
+                <span class="kk-onay-tarihi"><i class="ri-calendar-check-line" aria-hidden="true"></i>{{ tarih }}</span>
+              }
+            } @else {
+              <span>{{ 'KALITE_KONTROL.AZ_ONCE' | translate }}</span>
+            }
+          </p>
+        } @else if (nedenMetni(); as neden) {
+          <p class="kk-neden">{{ neden }}</p>
+        } @else {
+          <p class="kk-bilgi">{{ 'KALITE_KONTROL.BILGI' | translate }}</p>
+        }
+
+        <ul class="kk-hazirlik" [attr.aria-label]="'KALITE_KONTROL.HAZIRLIK_ETIKETI' | translate">
+          @for (g of hazirlik(); track g.anahtar) {
+            <li class="kk-hazirlik__satir" [attr.data-ton]="g.ton" [attr.data-gosterge]="g.anahtar">
+              <i [class]="g.ikon" aria-hidden="true"></i><span>{{ g.metin }}</span>
+            </li>
+          }
+        </ul>
+      </div>
+    </section>
+
+    @if (malzemeGorunur()) {
+      <section class="kk-bolum kk-bolum--malzeme" aria-labelledby="kalite-kontrol-malzeme">
+        <h6 id="kalite-kontrol-malzeme" class="tz-section kk-bolum__baslik">
+          <i class="ri-tools-line" aria-hidden="true"></i>{{ 'KALITE_KONTROL.MALZEME_BASLIK' | translate }}
+        </h6>
+        <!-- Pencerenin birincil işlemi kalite onayıdır: malzeme Kaydet düz düğme; onay/kaldırma sürerken kilitli. -->
+        <app-sandik-malzemeleri [sandikId]="sandik().id" [birincilKaydet]="false" [kilit]="islem() !== null" />
+      </section>
+    }
+
+    @if (gecmisGorunur()) {
+      <section class="kk-bolum kk-bolum--gecmis">
+        <h6 class="tz-section kk-bolum__baslik">
+          <button type="button" class="kk-acilir" (click)="gecmisiAcKapat()" [attr.aria-expanded]="gecmisAcik()"
+            aria-controls="kalite-kontrol-gecmis">
+            <i class="ri-history-line" aria-hidden="true"></i>{{ 'KALITE_KONTROL.GECMIS_BASLIK' | translate }}
+            <i class="kk-acilir__ok ri-arrow-down-s-line" aria-hidden="true"></i>
+          </button>
+        </h6>
+        <div id="kalite-kontrol-gecmis" [hidden]="!gecmisAcik()">
+          @if (gecmisAcik()) {
+            <app-sandik-kalite-gecmisi [sandikId]="sandik().id" />
+          }
+        </div>
+      </section>
+    }
+  </div>
+
+  <div class="tz-modal__footer">
+    <button type="button" class="tz-btn kk-kapat" (click)="kapatIste()" [disabled]="mesgul()">
+      {{ 'KALITE_KONTROL.KAPAT' | translate }}
+    </button>
+    @if (kaldirDugmesiGorunur()) {
+      <button type="button" class="tz-btn kk-kaldir" (click)="onayiKaldir()" [disabled]="mesgul()">
+        @if (islem() === 'kaldir') {
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        } @else {
+          <i class="ri-shield-cross-line" aria-hidden="true"></i>
+        }
+        {{ 'KALITE_KONTROL.KALDIR' | translate }}
+      </button>
+    }
+    @if (onayDugmesiGorunur()) {
+      <button type="button" class="tz-btn tz-btn--primary kk-onayla" (click)="onayla()"
+        [disabled]="mesgul() || talepGonderildi()">
+        @if (islem() === 'onay') {
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          {{ 'KALITE_KONTROL.ONAYLANIYOR' | translate }}
+        } @else if (talepGonderildi()) {
+          <i class="ri-time-line" aria-hidden="true"></i>
+          {{ 'KALITE_KONTROL.ONAYA_GONDERILDI' | translate }}
+        } @else {
+          <i class="ri-shield-check-line" aria-hidden="true"></i>
+          {{ 'KALITE_KONTROL.ONAYLA' | translate }}
+        }
+      </button>
+    }
+  </div>
+</div>

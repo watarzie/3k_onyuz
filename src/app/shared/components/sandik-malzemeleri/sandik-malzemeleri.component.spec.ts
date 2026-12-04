@@ -325,6 +325,35 @@ describe('Sandık malzemeleri bileşeni (C-19)', () => {
     expect(el.querySelector<HTMLButtonElement>('.smz-satir-ekle')!.disabled).toBeFalse();
   });
 
+  it('Kaydet varsayılan olarak birincil düğmedir; birincilKaydet=false ile düz düğme olur', () => {
+    const { fixture, el } = render();
+    const kaydet = () => el.querySelector<HTMLButtonElement>('.smz-kaydet')!;
+    expect(kaydet().classList).toContain('tz-btn--primary');
+
+    fixture.componentRef.setInput('birincilKaydet', false);
+    fixture.detectChanges();
+    expect(kaydet().classList).toContain('tz-btn');
+    expect(kaydet().classList).not.toContain('tz-btn--primary');
+  });
+
+  it('dışarıdan kilit (gömülü olduğu pencerede işlem sürüyor): alanlar ve Kaydet kapalı, kaydetmez', () => {
+    const { fixture, c, el } = render();
+    yaz(el.querySelector<HTMLInputElement>('[data-satir="11"] .smz-miktar-giris')!, '2');
+    fixture.componentRef.setInput('kilit', true);
+    fixture.detectChanges();
+
+    expect(c.degisti()).toBeTrue();
+    expect(el.querySelector<HTMLFieldSetElement>('.smz-fieldset')!.disabled).toBeTrue();
+    expect(el.querySelector<HTMLButtonElement>('.smz-kaydet')!.disabled).toBeTrue();
+    expect(el.querySelector<HTMLButtonElement>('.smz-satir-ekle')!.disabled).toBeTrue();
+    c.kaydet();
+    expect(sandikApi.malzemeleriKaydet).not.toHaveBeenCalled();
+
+    fixture.componentRef.setInput('kilit', false);
+    fixture.detectChanges();
+    expect(el.querySelector<HTMLButtonElement>('.smz-kaydet')!.disabled).toBeFalse();
+  });
+
   it('100 satır sınırında "Satır ekle" kapanır ve nedenini söyler; satır silinince açılır', () => {
     liste = yeniListe({
       satirlar: Array.from({ length: 100 }, (_, i) => ({

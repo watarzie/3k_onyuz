@@ -1,4 +1,4 @@
-import { sandikEksikMetni, sandikTarihMetni } from './sandik-durum.model';
+import { sandikEksikMetni, sandikEksikSayilari, sandikTarihMetni } from './sandik-durum.model';
 
 describe('Sandık kapanma tarihi ve eksik uyarısı metinleri', () => {
   it('sunucunun saat dilimsiz zamanını gün.ay.yıl saat:dakika yazar; boş veya bozuksa null', () => {
@@ -14,5 +14,16 @@ describe('Sandık kapanma tarihi ve eksik uyarısı metinleri', () => {
     expect(sandikEksikMetni({ eksikUrunSayisi: 0, eksikAdet: 0 })).toBeNull();
     expect(sandikEksikMetni({ eksikUrunSayisi: 2, eksikAdet: 5 })).toBe('Eksik: 2 ürün / 5 adet');
     expect(sandikEksikMetni({ eksikUrunSayisi: 1, eksikAdet: 2.5 })).toBe('Eksik: 1 ürün / 2,5 adet');
+  });
+
+  it('eksik sayıları tek kaynaktan; pencere aynı sayıları seçili dilin şablonu ve sayı biçimiyle yazar', () => {
+    expect(sandikEksikSayilari({})).toBeNull();
+    expect(sandikEksikSayilari({ eksikUrunSayisi: 0, eksikAdet: 3 })).toBeNull();
+    expect(sandikEksikSayilari({ eksikUrunSayisi: 2 })).toEqual({ urun: 2, adet: 0 });
+    expect(sandikEksikSayilari({ eksikUrunSayisi: 1, eksikAdet: 1234.5 })).toEqual({ urun: 1, adet: 1234.5 });
+
+    const en = { sablon: 'Missing: {urun} products / {adet} pcs', yerel: 'en-US' };
+    expect(sandikEksikMetni({ eksikUrunSayisi: 1, eksikAdet: 1234.5 }, en)).toBe('Missing: 1 products / 1,234.5 pcs');
+    expect(sandikEksikMetni({ eksikUrunSayisi: 0, eksikAdet: 2 }, en)).toBeNull();
   });
 });

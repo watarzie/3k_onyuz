@@ -132,10 +132,41 @@ export function hataSorunMetinleri(yanit: unknown): string[] {
   return Array.isArray(issues) ? issues.filter((s): s is string => typeof s === 'string' && !!s.trim()) : [];
 }
 
-/** Sandık kartındaki eksik uyarısı ("Eksik: 2 ürün / 5 adet"); eksik yoksa null. */
-export function sandikEksikMetni(s: { eksikUrunSayisi?: number; eksikAdet?: number }): string | null {
+/** Sandığın eksik sayıları (sunucunun `eksikUrunSayisi` / `eksikAdet` alanları). */
+export interface SandikEksikSayilari {
+  urun: number;
+  adet: number;
+}
+
+/** Eksik uyarısının tek kaynağı: eksik ürün yoksa (boş ya da 0) null; adet boşsa 0. */
+export function sandikEksikSayilari(
+  s: { eksikUrunSayisi?: number; eksikAdet?: number },
+): SandikEksikSayilari | null {
   const urun = s.eksikUrunSayisi ?? 0;
   if (urun <= 0) return null;
-  const adet = (s.eksikAdet ?? 0).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
-  return `Eksik: ${urun} ürün / ${adet} adet`;
+  return { urun, adet: s.eksikAdet ?? 0 };
+}
+
+/** Eksik uyarısının metin şablonu ve sayı biçimi (varsayılan Türkçe kart metni). */
+export interface SandikEksikMetniBicimi {
+  /** `{urun}` ve `{adet}` yer tutuculu şablon. */
+  sablon: string;
+  /** Adetin sayı biçimi (ör. 'tr-TR', 'en-US'). */
+  yerel: string;
+}
+
+const EKSIK_METNI_TR: SandikEksikMetniBicimi = { sablon: 'Eksik: {urun} ürün / {adet} adet', yerel: 'tr-TR' };
+
+/**
+ * Sandık kartındaki ve Kalite Kontrol penceresindeki eksik uyarısı ("Eksik: 2 ürün / 5 adet"); eksik yoksa null.
+ * Pencere seçili dilin şablonunu ve sayı biçimini verir; sayılar {@link sandikEksikSayilari}'ndan gelir.
+ */
+export function sandikEksikMetni(
+  s: { eksikUrunSayisi?: number; eksikAdet?: number },
+  bicim: SandikEksikMetniBicimi = EKSIK_METNI_TR,
+): string | null {
+  const sayilar = sandikEksikSayilari(s);
+  if (!sayilar) return null;
+  const adet = sayilar.adet.toLocaleString(bicim.yerel, { maximumFractionDigits: 2 });
+  return bicim.sablon.replace('{urun}', String(sayilar.urun)).replace('{adet}', adet);
 }

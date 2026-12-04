@@ -152,8 +152,8 @@
               <i class="ri-arrow-go-back-line tz-ico-warning"></i>{{ 'SANDIK_MALZEME.GERI_AL' | translate }}
             </button>
           }
-          <button type="button" class="tz-btn tz-btn--sm tz-btn--primary smz-kaydet" (click)="kaydet()"
-            [disabled]="kilitli() || !degisti()">
+          <button type="button" class="tz-btn tz-btn--sm smz-kaydet" [class.tz-btn--primary]="birincilKaydet()"
+            (click)="kaydet()" [disabled]="kilitli() || !degisti()">
             @if (kaydediliyor()) {
               <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
             } @else {

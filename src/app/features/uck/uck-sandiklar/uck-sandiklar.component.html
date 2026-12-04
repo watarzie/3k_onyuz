@@ -194,8 +194,18 @@
           [queryParams]="isSandikKilitli(s) ? null : { sandikId: s.id }" class="sandik-card h-100"
           [ngClass]="'s-' + s.durumMetni.toLowerCase()" [class.is-closed]="isSandikKapandi(s)" [class.is-shipped]="isSandikSevkEdildi(s)"
           [class.is-shipment-correction]="isSandikDuzeltmeyeAcik(s)" [class.is-field-transferred]="isSandikSahayaAktarildi(s)"
+          [class.has-kalite-rozeti]="s.kaliteOnayliMi"
           [attr.aria-disabled]="isSandikKilitli(s)" (click)="onSandikCardClick($event, s)"
           style="padding-top: 1.5rem;" role="link" [attr.tabindex]="isSandikKilitli(s) ? -1 : 0">
+          <!-- Kalite onayı rozeti: kartın sağ üst köşesinde, kenardan taşar; kilitli/sevkli kartta da görünür. Pencere
+               açıkken arkada gizlenir; onay bu sayfada yeni verildiyse pencere kapanınca bir kez mühür animasyonuyla
+               gelir (animasyon bitince damga kalkar). -->
+          @if (s.kaliteOnayliMi && kaliteKontrolSandikId() !== s.id) {
+          <span class="card-kalite-rozeti" [title]="sandikKaliteOnayMetni(s)">
+            <app-kalite-rozeti boyut="kucuk" [etiket]="sandikKaliteOnayMetni(s)" [damga]="damgaliSandikIds().has(s.id)"
+              (damgaBitti)="kaliteDamgasiBitti(s.id)" />
+          </span>
+          }
           <!-- Üst — Numara + Ok -->
           <div class="card-top">
             <div class="d-flex align-items-center">
@@ -275,46 +285,14 @@
             <i class="ri-error-warning-fill" aria-hidden="true"></i>{{ eksik }}
           </div>
           }
-          <!-- Kalite onayı: bilgi amaçlı, sevki engellemez; rozet kilitli/sevkli kartta da görünür. Yanında geçmiş
-               düğmesi (onaysız sandıkta da; eski kayıt olabilir) ve malzeme düğmesi: onaycı sandıkta kullanılan
-               malzemeyi onaydan önce görür (kilitli/sevkli kartta da açılır). -->
-          @if (s.kaliteOnayliMi || (canKaliteOnayla() && isKaliteOnaylanabilir(s)) || canSeeKaliteGecmisi() || canSeeMalzeme()) {
+          <!-- Kalite Kontrol: onay, kaldırma ve geçmiş tek pencerede (onay bekleyen sandıkta onaycıya vurgulu). Malzeme
+               düğmesi malzeme giren personel için ayrıca kalır (kilitli/sevkli kartta da açılır). -->
+          @if (canSeeKaliteKontrol() || canSeeMalzeme()) {
           <div class="card-kalite-satir">
-          @if (s.kaliteOnayliMi) {
-          <div class="card-kalite">
-            <span class="card-kalite-rozet" [title]="sandikKaliteOnayMetni(s)">
-              <i class="ri-shield-check-fill" aria-hidden="true"></i>Kalite onaylı
-              <span class="visually-hidden">({{ sandikKaliteOnayMetni(s) }})</span>
-            </span>
-            @if (canKaliteOnayla()) {
-            <button type="button" class="card-kalite-kaldir" (click)="kaliteOnayiKaldir($event, s)"
-              [disabled]="isKaliteSaving(s)" title="Kalite onayını kaldır" aria-label="Kalite onayını kaldır">
-              @if (isKaliteSaving(s)) {
-              <span class="spinner-border spinner-border-sm"></span>
-              } @else {
-              <i class="ri-close-line" aria-hidden="true"></i>
-              }
-            </button>
-            }
-          </div>
-          } @else if (canKaliteOnayla() && isKaliteOnaylanabilir(s)) {
-          <div class="card-kalite">
-            <button type="button" class="card-kalite-btn" (click)="kaliteOnayla($event, s)"
-              [disabled]="isKaliteSaving(s)" title="Kalite onayı ver">
-              @if (isKaliteSaving(s)) {
-              <span class="spinner-border spinner-border-sm"></span>
-              } @else {
-              <i class="ri-shield-check-line" aria-hidden="true"></i>
-              }
-              Kalite Onayla
-            </button>
-          </div>
-          }
-          @if (canSeeKaliteGecmisi()) {
-          <button type="button" class="card-kalite-gecmis" (click)="kaliteGecmisiniAc($event, s)"
-            [title]="'SANDIK_KALITE_GECMISI.DUGME_IPUCU' | translate"
-            [attr.aria-label]="'SANDIK_KALITE_GECMISI.DUGME_ETIKETI' | translate" aria-haspopup="dialog">
-            <i class="ri-history-line" aria-hidden="true"></i>
+          @if (canSeeKaliteKontrol()) {
+          <button type="button" class="card-kalite-kontrol" [class.is-vurgulu]="canKaliteOnayla() && isKaliteOnaylanabilir(s)"
+            (click)="kaliteKontrolunuAc($event, s)" [title]="'KALITE_KONTROL.DUGME_IPUCU' | translate" aria-haspopup="dialog">
+            <i class="ri-shield-check-line" aria-hidden="true"></i>{{ 'KALITE_KONTROL.DUGME' | translate }}
           </button>
           }
           @if (canSeeMalzeme()) {
@@ -677,9 +655,11 @@
 <app-sandik-malzemeleri-penceresi [sandikId]="ms.id" [sandikNo]="getDisplayNo(ms.sandikNo)" (kapat)="malzemeSandigi.set(null)" />
 }
 
-<!-- ===== Sandık Kalite Onay Geçmişi ===== -->
-@if (kaliteGecmisiSandigi(); as ks) {
-<app-sandik-kalite-gecmisi-penceresi [sandikId]="ks.id" [sandikNo]="getDisplayNo(ks.sandikNo)" (kapat)="kaliteGecmisiSandigi.set(null)" />
+<!-- ===== Sandık Kalite Kontrol (onay, kaldırma, malzeme, geçmiş) ===== -->
+@if (kaliteKontrolSandigi(); as ks) {
+<app-sandik-kalite-kontrol-penceresi [sandik]="ks" [kilitli]="isSandikKilitli(ks)" [durumEtiketi]="getCardDurumLabel(ks)"
+  [malzemeGorunur]="canSeeMalzeme()" [gecmisGorunur]="canSeeKaliteGecmisi()"
+  (kapat)="kaliteKontrolSandikId.set(null)" (guncellendi)="kaliteKontrolGuncellendi($event)" />
 }
 
 <!-- ===== Sandık Geri Açma (sebep zorunlu) ===== -->

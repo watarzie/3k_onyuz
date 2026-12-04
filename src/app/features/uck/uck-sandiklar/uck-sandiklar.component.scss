@@ -78,7 +78,9 @@
 .sandik-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
-  gap: 12px;
+  // Satır arası, köşeden taşan kalite rozetine yer bırakır (üstteki kartın alt düğmelerine binmez).
+  gap: 24px 12px;
+  padding-top: 12px;
 
   > .position-relative:hover {
     z-index: 20;
@@ -449,66 +451,71 @@
   i { font-size: 12px; flex-shrink: 0; }
 }
 
-// Kalite onayı: eksik uyarısıyla aynı hap ölçüsü; düğmeler kartın routerLink'ine düşmez (z-index + stopPropagation).
+// Kalite satırı: Kalite Kontrol girişi ve malzeme düğmesi; düğmeler kartın routerLink'ine düşmez (z-index +
+// stopPropagation).
 .card-kalite-satir {
   margin-top: 2px; align-self: flex-start; max-width: 100%;
   display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0;
 }
-.card-kalite {
-  max-width: 100%;
-  display: inline-flex; align-items: center; gap: 4px; min-width: 0;
-}
-.card-kalite-rozet {
-  display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 8px; border-radius: 999px;
-  background: color-mix(in srgb, var(--successColor) 9%, var(--whiteColor));
-  border: 1px solid color-mix(in srgb, var(--successColor) 32%, transparent);
-  color: color-mix(in srgb, var(--successColor) 62%, var(--blackColor));
-  font-size: 10.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help;
-  i { font-size: 12px; flex-shrink: 0; }
-}
-.card-kalite-btn,
-.card-kalite-kaldir,
-.card-kalite-gecmis,
+.card-kalite-kontrol,
 .card-malzeme-btn {
   position: relative; z-index: 2; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid var(--borderColor); background: var(--whiteColor);
   transition: background .15s ease, border-color .15s ease, color .15s ease;
-  &:disabled { opacity: .7; cursor: wait; }
-  .spinner-border { width: .7rem; height: .7rem; border-width: .12em; }
 }
-.card-kalite-btn {
+
+// Kalite Kontrol: sade (görüntüleme); onaycı için onay bekleyen sandıkta yeşil kenar + yeşil yazı (dolgusuz; her
+// kartta dolu düğme gürültü yapar), üzerine gelince hafif yeşil zemin.
+.card-kalite-kontrol {
   gap: 3px; height: 22px; padding: 0 7px; border-radius: 6px;
-  border-color: color-mix(in srgb, var(--successColor) 32%, transparent);
-  background: color-mix(in srgb, var(--successColor) 6%, var(--whiteColor));
-  color: color-mix(in srgb, var(--successColor) 62%, var(--blackColor));
-  font-size: 11px; font-weight: 700; white-space: nowrap;
-  i { font-size: 12px; }
-  &:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--successColor) 13%, var(--whiteColor));
-    border-color: color-mix(in srgb, var(--successColor) 50%, transparent);
-  }
-}
-.card-kalite-kaldir {
-  flex-shrink: 0; width: 22px; height: 22px; padding: 0; border-radius: 6px;
-  color: var(--bodyColor); font-size: 13px; line-height: 1;
-  &:hover:not(:disabled),
+  color: var(--bodyColor); font-size: 11px; font-weight: 700; white-space: nowrap;
+  i { font-size: 12px; color: var(--brandColor); }
+  &:hover,
   &:focus-visible {
-    border-color: color-mix(in srgb, var(--dangerColor) 40%, transparent);
-    background: color-mix(in srgb, var(--dangerColor) 8%, var(--whiteColor));
-    color: var(--dangerColor);
+    border-color: var(--brandColorLine);
+    background: var(--brandColorSoft);
+    color: var(--brandColorHover);
+  }
+  &.is-vurgulu {
+    border-color: var(--brandColor);
+    background: var(--whiteColor);
+    color: var(--brandColor);
+    &:hover,
+    &:focus-visible {
+      border-color: var(--brandColorHover);
+      background: var(--brandColorSoft);
+      color: var(--brandColorHover);
+    }
   }
 }
 
-// Kalite onay geçmişi: yalnız ikon, görüntüleme (nötr ton); onaysız kartta da görünür.
-.card-kalite-gecmis {
-  flex-shrink: 0; width: 22px; height: 22px; padding: 0; border-radius: 6px;
-  color: var(--bodyColor); font-size: 13px; line-height: 1;
-  &:hover:not(:disabled),
-  &:focus-visible {
-    border-color: color-mix(in srgb, var(--successColor) 40%, transparent);
-    background: color-mix(in srgb, var(--successColor) 8%, var(--whiteColor));
-    color: color-mix(in srgb, var(--successColor) 62%, var(--blackColor));
+// Kalite onayı rozeti: sağ üst köşede, kart kenarından taşan, hafif eğik madalyon (bilgi amaçlı; sevki engellemez).
+.card-kalite-rozeti {
+  position: absolute;
+  top: -27px;
+  right: -11px;
+  z-index: 3;
+  display: block;
+  line-height: 0;
+  transform: rotate(-10deg);
+  transform-origin: 50% 45%;
+  filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--brandInk) 22%, transparent));
+  cursor: help;
+}
+// Rozetli kartta sağ üstteki tekil işlem düğmesi (sil, kilit aç, düzeltmeyi tamamla) rozetin soluna, üst boşluğa
+// alınır; numara satırı rozetin altına girmez.
+.sandik-card.has-kalite-rozeti {
+  .card-top-actions {
+    position: absolute;
+    top: 5px;
+    right: 60px;
+    margin: 0;
+  }
+  .card-top > .d-flex {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding-right: 30px;
   }
 }
 
@@ -536,7 +543,8 @@
 
 // Responsive
 @media (max-width: 576px) {
-  .sandik-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .sandik-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 22px 8px; }
+  .card-kalite-rozeti { top: -25px; right: -7px; }
   .sandik-card { padding: 10px 12px; }
   .sandik-no { font-size: 20px; }
 }

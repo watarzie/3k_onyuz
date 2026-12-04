@@ -19,11 +19,14 @@ import { StatCardComponent } from '../../../shared/components/stat-card/stat-car
 import {
   SandikDto, LookupResponse, ProjeDropdownDto, aktifSahaProjeleri, birNumaraliSandikMi, onayaAlindi, sandikEksikMetni,
   sandikKaliteOnayMetni, sandikKaliteOnayiBekliyorMu, sandikTarihMetni, hataSorunMetinleri,
-  SANDIK_KALITE_GEREKCE_EN_FAZLA, SANDIK_KALITE_TOPLU_EN_FAZLA
+  SANDIK_KALITE_TOPLU_EN_FAZLA
 } from '../../../shared/models/index';
 import { SandikGeriAcComponent } from '../../../shared/components/sandik-geri-ac/sandik-geri-ac.component';
 import { SandikMalzemeleriPenceresiComponent } from '../../../shared/components/sandik-malzemeleri-penceresi/sandik-malzemeleri-penceresi.component';
-import { SandikKaliteGecmisiPenceresiComponent } from '../../../shared/components/sandik-kalite-gecmisi-penceresi/sandik-kalite-gecmisi-penceresi.component';
+import {
+  KaliteKontrolSonucu, SandikKaliteKontrolPenceresiComponent,
+} from '../../../shared/components/sandik-kalite-kontrol-penceresi/sandik-kalite-kontrol-penceresi.component';
+import { KaliteRozetiComponent } from '../../../shared/components/kalite-rozeti/kalite-rozeti.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
 import { dosyaAdiBasliktan, dosyayiKaydet } from '../../../core/services/dosya-kaydet';
@@ -36,7 +39,8 @@ type KaliteSuzgeci = 'onayli' | 'bekleyen';
   standalone: true,
   imports: [
     RouterLink, NgClass, FormsModule, TranslatePipe, BreadcrumbComponent, StatCardComponent, IslemlerMenusuComponent,
-    SandikGeriAcComponent, SandikMalzemeleriPenceresiComponent, SandikKaliteGecmisiPenceresiComponent,
+    SandikGeriAcComponent, SandikMalzemeleriPenceresiComponent, SandikKaliteKontrolPenceresiComponent,
+    KaliteRozetiComponent,
   ],
   templateUrl: './uck-sandiklar.component.html',
   styleUrl: './uck-sandiklar.component.scss',
@@ -96,8 +100,19 @@ export class UcKSandiklarComponent implements OnInit {
    * gerekmez); bu ekranın rota izni (tipin 3K modülü) o kümededir. Onaysız sandıkta da geçmiş olabileceği için her kartta.
    */
   canSeeKaliteGecmisi = computed(() => this.permissionService.hasAccess(this.activeMenuKod));
-  /** Kalite onay geçmişi penceresi açık olan sandık. */
-  kaliteGecmisiSandigi = signal<SandikDto | null>(null);
+  /** Karttaki tek "Kalite Kontrol" girişi: onaycı (onay ver/kaldır) ya da geçmişi gören. */
+  canSeeKaliteKontrol = computed(() => this.canKaliteOnayla() || this.canSeeKaliteGecmisi());
+  /** Kalite Kontrol penceresi açık olan sandığın kimliği; pencere sandığı güncel listeden okur. */
+  kaliteKontrolSandikId = signal<number | null>(null);
+  kaliteKontrolSandigi = computed(() => {
+    const id = this.kaliteKontrolSandikId();
+    return id === null ? null : this.sandiklar().find(s => s.id === id) ?? null;
+  });
+  /**
+   * Bu sayfada kalite onayı yeni verilen sandıklar: kart rozeti bir kez mühür animasyonuyla gelir. Animasyon bitince
+   * (ya da pencere yeniden açılınca) kimlik çıkarılır; rozet süzgeç/pencere yüzünden yeniden çizilince tekrar oynamaz.
+   */
+  damgaliSandikIds = signal<ReadonlySet<number>>(new Set());
   /** Malzeme penceresi açık olan sandık. */
   malzemeSandigi = signal<SandikDto | null>(null);
   malzemeRaporuIndiriliyor = signal<'pdf' | 'excel' | null>(null);
@@ -141,9 +156,7 @@ export class UcKSandiklarComponent implements OnInit {
   /** Kalite süzgeci: onaylı ya da onay bekleyen (kapalı ve onaysız); null ise süzülmez. */
   kaliteSuzgeci = signal<KaliteSuzgeci | null>(null);
 
-  // Kalite onayı
-  /** Kalite işlemi süren sandıklar; aynı anda birden çok sandık ayrı ayrı işlenebilir. */
-  kaliteSavingIds = signal<ReadonlySet<number>>(new Set());
+  // Kalite onayı (tekil onay/kaldırma Kalite Kontrol penceresinde)
   topluKaliteSaving = signal(false);
   kaliteOnayliCount = computed(() => this.sandiklar().filter(s => s.kaliteOnayliMi === true).length);
   kaliteBekleyenCount = computed(() => this.sandiklar().filter(s => this.isKaliteOnaylanabilir(s)).length);
@@ -517,12 +530,34 @@ export class UcKSandiklarComponent implements OnInit {
     this.malzemeSandigi.set(sandik);
   }
 
-  /** Kart bir bağlantıdır; düğme sandık detayına gitmeden kalite onay geçmişi penceresini açar. */
-  kaliteGecmisiniAc(event: Event, sandik: SandikDto) {
+  /**
+   * Kart bir bağlantıdır; düğme sandık detayına gitmeden Kalite Kontrol penceresini açar (kilitli/sevkli kartta da:
+   * onayı kaldırmak ve geçmişi görmek için).
+   */
+  kaliteKontrolunuAc(event: Event, sandik: SandikDto) {
     event.preventDefault();
     event.stopPropagation();
-    if (!this.canSeeKaliteGecmisi()) return;
-    this.kaliteGecmisiSandigi.set(sandik);
+    if (!this.canSeeKaliteKontrol()) return;
+    this.kaliteDamgasiBitti(sandik.id);
+    this.kaliteKontrolSandikId.set(sandik.id);
+  }
+
+  /** Kart rozetinin mühür animasyonu gösterildi: kimlik setten çıkar (bir kez oynar). */
+  kaliteDamgasiBitti(sandikId: number) {
+    this.damgaliSandikIds.update(ids => {
+      if (!ids.has(sandikId)) return ids;
+      const kalan = new Set(ids);
+      kalan.delete(sandikId);
+      return kalan;
+    });
+  }
+
+  /** Pencerede kalite durumu değişti ya da istek reddedildi: liste güncel durumla yenilenir. */
+  kaliteKontrolGuncellendi(sonuc: KaliteKontrolSonucu) {
+    if (sonuc.onaylandi) {
+      this.damgaliSandikIds.update(ids => new Set(ids).add(sonuc.sandikId));
+    }
+    this.refreshSandiklar();
   }
 
   /** Proje sandık malzeme raporu; dosya adı sunucunun `Content-Disposition` başlığından, 429'da bekleme mesajı. */
@@ -705,114 +740,6 @@ export class UcKSandiklarComponent implements OnInit {
   }
 
   // ===== Kalite Onayı =====
-
-  isKaliteSaving(sandik: SandikDto): boolean {
-    return this.kaliteSavingIds().has(sandik.id);
-  }
-
-  private kaliteIsleminiIsaretle(sandikId: number, suruyor: boolean) {
-    const set = new Set(this.kaliteSavingIds());
-    if (suruyor) set.add(sandikId);
-    else set.delete(sandikId);
-    this.kaliteSavingIds.set(set);
-  }
-
-  /** Tekil kalite işlemi sunucuda reddedildi (yalnız kapalı, geçerli onay yok, 404, 409): mesaj + güncel durum. */
-  private kaliteRetBildir(mesaj: string) {
-    this.toast.error(mesaj);
-    this.refreshSandiklar();
-  }
-
-  async kaliteOnayla(event: Event, sandik: SandikDto) {
-    event.preventDefault();
-    event.stopPropagation();
-
-    if (
-      !this.canKaliteOnayla() || !this.isKaliteOnaylanabilir(sandik) ||
-      this.isKaliteSaving(sandik)
-    ) return;
-
-    const onay = await this.confirmService.ask({
-      title: 'Kalite Onayı',
-      message: `<strong>${duzMetin(sandik.sandikNo)}</strong> numaralı sandık kalite onaylı olarak işaretlenecek. Onay bilgi amaçlıdır; sevki etkilemez. Onaylıyor musunuz?`,
-      confirmText: 'Evet, Onayla',
-      cancelText: 'Vazgeç',
-      type: 'success'
-    });
-    if (!onay || this.isKaliteSaving(sandik)) return;
-
-    this.kaliteIsleminiIsaretle(sandik.id, true);
-    this.sandikService.kaliteOnayla(sandik.id).subscribe({
-      next: (res) => {
-        this.kaliteIsleminiIsaretle(sandik.id, false);
-        if (!res.isSuccess) {
-          this.kaliteRetBildir(res.error ?? 'Kalite onayı verilemedi.');
-          return;
-        }
-        if (onayaAlindi(res)) {
-          this.toast.info(`Sandık "${sandik.sandikNo}" kalite onayı talebi yetkili onayına gönderildi.`);
-          return;
-        }
-        if (res.value && res.value.onaylananSayisi === 0 && res.value.zatenOnayliSayisi > 0) {
-          this.toast.info(`Sandık "${sandik.sandikNo}" zaten kalite onaylıydı.`);
-        } else {
-          this.toast.success(`Sandık "${sandik.sandikNo}" kalite onaylandı.`);
-        }
-        this.refreshSandiklar();
-      },
-      error: () => {
-        this.kaliteIsleminiIsaretle(sandik.id, false);
-        this.toast.error('Kalite onayı verilirken sunucu ile iletişim kurulamadı.');
-      }
-    });
-  }
-
-  async kaliteOnayiKaldir(event: Event, sandik: SandikDto) {
-    event.preventDefault();
-    event.stopPropagation();
-
-    if (!this.canKaliteOnayla() || sandik.kaliteOnayliMi !== true || this.isKaliteSaving(sandik)) return;
-
-    const gerekce = await this.confirmService.askWithReason({
-      title: 'Kalite Onayını Kaldır',
-      message: `<strong>${duzMetin(sandik.sandikNo)}</strong> numaralı sandığın kalite onayı kaldırılacak.<br><small class="text-muted">${duzMetin(sandikKaliteOnayMetni(sandik))}</small>`,
-      confirmText: 'Evet, Kaldır',
-      cancelText: 'Vazgeç',
-      type: 'warning',
-      reason: { label: 'Gerekçe', hint: 'Zorunlu; onayın neden kaldırıldığı kayda yazılır.' }
-    });
-    if (!gerekce) {
-      if (gerekce === '') this.toast.error('Kalite onayını kaldırmak için gerekçe girilmelidir.');
-      return;
-    }
-    // Sunucudaki gerekçe sınırıyla aynı (onay penceresinin genel alanı daha uzun metne izin verir).
-    if (gerekce.length > SANDIK_KALITE_GEREKCE_EN_FAZLA) {
-      this.toast.error(`Gerekçe en fazla ${SANDIK_KALITE_GEREKCE_EN_FAZLA} karakter olabilir.`);
-      return;
-    }
-    if (this.isKaliteSaving(sandik)) return;
-
-    this.kaliteIsleminiIsaretle(sandik.id, true);
-    this.sandikService.kaliteOnayiKaldir(sandik.id, gerekce).subscribe({
-      next: (res) => {
-        this.kaliteIsleminiIsaretle(sandik.id, false);
-        if (!res.isSuccess) {
-          this.kaliteRetBildir(res.error ?? 'Kalite onayı kaldırılamadı.');
-          return;
-        }
-        if (onayaAlindi(res)) {
-          this.toast.info(`Sandık "${sandik.sandikNo}" kalite onayını kaldırma talebi yetkili onayına gönderildi.`);
-          return;
-        }
-        this.toast.success(`Sandık "${sandik.sandikNo}" kalite onayı kaldırıldı.`);
-        this.refreshSandiklar();
-      },
-      error: () => {
-        this.kaliteIsleminiIsaretle(sandik.id, false);
-        this.toast.error('Kalite onayı kaldırılırken sunucu ile iletişim kurulamadı.');
-      }
-    });
-  }
 
   /**
    * Seçili sandıkları tek işlemde kalite onaylar. Sunucu ya hep ya hiç çalışır: kapalı olmayan sandık varsa hiçbirini
