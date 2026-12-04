@@ -1,4 +1,5 @@
 import { Component, inject, signal, computed, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -21,8 +22,10 @@ import {
   SANDIK_KALITE_GEREKCE_EN_FAZLA, SANDIK_KALITE_TOPLU_EN_FAZLA
 } from '../../../shared/models/index';
 import { SandikGeriAcComponent } from '../../../shared/components/sandik-geri-ac/sandik-geri-ac.component';
+import { SandikMalzemeleriPenceresiComponent } from '../../../shared/components/sandik-malzemeleri-penceresi/sandik-malzemeleri-penceresi.component';
+import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
-import { dosyayiKaydet } from '../../../core/services/dosya-kaydet';
+import { dosyaAdiBasliktan, dosyayiKaydet } from '../../../core/services/dosya-kaydet';
 
 /** Kalite süzgeci: onaylı sandıklar ya da onay bekleyen (kapalı ve onaysız) sandıklar. */
 type KaliteSuzgeci = 'onayli' | 'bekleyen';
@@ -30,7 +33,10 @@ type KaliteSuzgeci = 'onayli' | 'bekleyen';
 @Component({
   selector: 'app-uck-sandiklar',
   standalone: true,
-  imports: [RouterLink, NgClass, FormsModule, BreadcrumbComponent, StatCardComponent, IslemlerMenusuComponent, SandikGeriAcComponent],
+  imports: [
+    RouterLink, NgClass, FormsModule, TranslatePipe, BreadcrumbComponent, StatCardComponent, IslemlerMenusuComponent,
+    SandikGeriAcComponent, SandikMalzemeleriPenceresiComponent,
+  ],
   templateUrl: './uck-sandiklar.component.html',
   styleUrl: './uck-sandiklar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,6 +82,17 @@ export class UcKSandiklarComponent implements OnInit {
   canSeeSandikAcilisIstatistigi = computed(() => this.permissionService.hasAccess(YETKI.SANDIK.SANDIK_ACILIS_ISTATISTIGI));
   /** Barkod etiketi kenar menüde yok; bu proje seçili olarak "Diğer" menüsünden açılır. */
   canSeeBarkodEtiket = computed(() => this.permissionService.hasAccess(YETKI.SANDIK.BARKOD_ETIKET));
+  /**
+   * Sandık malzemeleri (sandik-malzeme-kullanimi R): kalite onaycısı onaydan önce sandıkta kullanılan malzemeyi görür;
+   * proje malzeme raporu da aynı izni ister. Sunucu ayrıca sandığın proje tipinin 3K/sandık okumasını ister; bu ekranın
+   * rota izni (tipin 3K modülü) o kümededir.
+   */
+  canSeeMalzeme = computed(() =>
+    this.permissionService.hasAccess(YETKI.SANDIK.MALZEME_KULLANIMI) && this.permissionService.hasAccess(this.activeMenuKod)
+  );
+  /** Malzeme penceresi açık olan sandık. */
+  malzemeSandigi = signal<SandikDto | null>(null);
+  malzemeRaporuIndiriliyor = signal<'pdf' | 'excel' | null>(null);
   /** Sebep penceresi açık olan (geri alınacak) kapalı sandık. */
   geriAcilacakSandik = signal<SandikDto | null>(null);
   readonly sandikTarihMetni = sandikTarihMetni;
@@ -480,6 +497,40 @@ export class UcKSandiklarComponent implements OnInit {
       error: () => {
         this.downloadingSandikDurumRaporu.set(false);
         this.toast.error('Sandık durum raporu indirilirken hata oluştu.');
+      }
+    });
+  }
+
+  /** Kart bir bağlantıdır; düğme sandık detayına gitmeden pencereyi açar (kilitli/sevkli sandıkta da görüntülenir). */
+  malzemeleriAc(event: Event, sandik: SandikDto) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.canSeeMalzeme()) return;
+    this.malzemeSandigi.set(sandik);
+  }
+
+  /** Proje sandık malzeme raporu; dosya adı sunucunun `Content-Disposition` başlığından, 429'da bekleme mesajı. */
+  indirSandikMalzemeRaporu(format: 'pdf' | 'excel') {
+    if (!this.canSeeMalzeme() || this.malzemeRaporuIndiriliyor()) return;
+
+    this.malzemeRaporuIndiriliyor.set(format);
+    const projeNo = this.mevcutProje()?.projeNo ?? `Proje_${this.projeId()}`;
+    const varsayilanAd = `${projeNo}_SandikMalzemeRaporu.${format === 'pdf' ? 'pdf' : 'xlsx'}`;
+    this.pdfService.sandikMalzemeRaporu(this.projeId(), format).subscribe({
+      next: (yanit) => {
+        this.malzemeRaporuIndiriliyor.set(null);
+        // Gövdesiz ya da boş yanıt dosya değildir; boş dosya kaydedilmez.
+        if (!yanit.body || yanit.body.size === 0) {
+          this.toast.error(this.ts.translate('SANDIK_MALZEME.RAPOR_HATA'));
+          return;
+        }
+        dosyayiKaydet(yanit.body, dosyaAdiBasliktan(yanit.headers.get('Content-Disposition'), varsayilanAd));
+      },
+      error: async (hata: unknown) => {
+        this.malzemeRaporuIndiriliyor.set(null);
+        const durum = hata instanceof HttpErrorResponse ? hata.status : 0;
+        const varsayilan = this.ts.translate(durum === 429 ? 'SANDIK_MALZEME.INDIRME_SINIRI' : 'SANDIK_MALZEME.RAPOR_HATA');
+        this.toast.error(await this.pdfService.downloadErrorMessage(hata, varsayilan));
       }
     });
   }

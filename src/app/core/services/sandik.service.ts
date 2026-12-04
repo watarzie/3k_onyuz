@@ -7,7 +7,8 @@ import {
   ApiResult, SandikDto, SandikDetayDto, SandikEkleDto, ManuelUrunEkleDto,
   UrunGuncelleDto, UrunTasiDto, SandikOzellikGuncelleDto, SandikIcerikBilgisiGuncelleDto,
   CekiSatiriAnaVeriGuncelleDto, CekiSatirlariSilDto, CekiSatirlariSilResultDto,
-  EksikUrunForSandikDto, SandikDuzeltmeDurumuDto, SandikDurumOlayi, SandikKaliteOnaySonucDto
+  EksikUrunForSandikDto, SandikDuzeltmeDurumuDto, SandikDurumOlayi, SandikKaliteOnaySonucDto,
+  SandikMalzemeListesiDto, SandikMalzemeleriKaydetDto
 } from '../../shared/models/index';
 
 /**
@@ -138,6 +139,29 @@ export class SandikService {
   /** Kalite onayını kaldırır; gerekçe zorunludur. */
   kaliteOnayiKaldir(sandikId: number, gerekce: string): Observable<ApiResult<unknown>> {
     return this.api.post<unknown>(API.SANDIK.KALITE_ONAYI_KALDIR, { sandikId, gerekce });
+  }
+
+  // ===== Malzeme Kullanımı (sandik-malzeme-kullanimi; C-19) =====
+
+  /** Sandığın malzeme listesi (R): satırlar, düzenlenebilirlik ve nedeni, kaydetmede gönderilecek sürüm. */
+  getMalzemeler(sandikId: number): Observable<ApiResult<SandikMalzemeListesiDto>> {
+    return this.api.get<SandikMalzemeListesiDto>(API.SANDIK.MALZEMELER(sandikId));
+  }
+
+  /**
+   * Bütün malzeme listesini kaydeder (W); yanıt güncel listedir. Sevkli ya da kalite onaylı sandıkta 400, ekranda
+   * görülen sürüm eskiyse 409 döner.
+   */
+  malzemeleriKaydet(
+    sandikId: number,
+    dto: SandikMalzemeleriKaydetDto
+  ): Observable<ApiResult<SandikMalzemeListesiDto>> {
+    return this.api.put<SandikMalzemeListesiDto>(API.SANDIK.MALZEMELER(sandikId), dto);
+  }
+
+  /** Daha önce girilmiş malzeme adları (W; en sık kullanılan önce, en fazla 20); yazım birliği için öneri. */
+  malzemeAdlari(arama: string | null): Observable<ApiResult<string[]>> {
+    return this.api.get<string[]>(API.SANDIK.MALZEME_ADLARI, arama ? { params: { arama } } : undefined);
   }
 
   lokasyonGuncelle(sandikIds: number[], depoLokasyonId: number): Observable<ApiResult<unknown>> {

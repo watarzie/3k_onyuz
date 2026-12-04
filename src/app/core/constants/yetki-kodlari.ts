@@ -60,6 +60,11 @@ export const YETKI = {
      * Kapandı durumuna alır. Sunucu sandığın proje tipinin Grid R iznini de ister; rotasız kök düğüm.
      */
     GRID_SANDIK_KAPAT: 'grid-sandik-kapat',
+    /**
+     * Sandık malzeme kullanımı (C-19): R sandığa girilen malzemeleri ve proje malzeme raporunu görür, W girer ve
+     * düzenler (ad önerisi de W). Sunucu sandığın proje tipinin 3K/sandık okuma iznini de ister; rotasız kök düğüm.
+     */
+    MALZEME_KULLANIMI: 'sandik-malzeme-kullanimi',
   },
   STOK: { KOK: 'stok', SIL: 'stok-sil' },
   SAHA: {

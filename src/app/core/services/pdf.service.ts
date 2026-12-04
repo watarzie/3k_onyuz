@@ -76,6 +76,14 @@ export class PdfService {
     return this.api.downloadFile(API.PDF.UCK_SANDIK_DURUM(projeId));
   }
 
+  /**
+   * Proje sandık malzeme raporu (R-09; sandik-malzeme-kullanimi R). Dosya adını ({ProjeNo}_SandikMalzemeRaporu) sunucu
+   * `Content-Disposition` ile verir; dışa aktarım sınırı aşılırsa 429.
+   */
+  sandikMalzemeRaporu(projeId: number, format: 'pdf' | 'excel'): Observable<HttpResponse<Blob>> {
+    return this.api.downloadFileResponse(API.PDF.SANDIK_MALZEME(projeId, format));
+  }
+
   /** Stok raporu; durum verilirse yalnız o sekmenin kayıtları basılır. */
   stokPdf(durumId?: number | null): Observable<Blob> {
     return this.api.downloadFile(API.PDF.STOK(durumId));

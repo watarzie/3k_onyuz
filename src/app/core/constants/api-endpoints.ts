@@ -211,6 +211,12 @@ export const API = {
     KALITE_ONAYLA: `${BASE}/sandik/kalite-onayla`,
     TOPLU_KALITE_ONAYLA: `${BASE}/sandik/toplu-kalite-onayla`,
     KALITE_ONAYI_KALDIR: `${BASE}/sandik/kalite-onayi-kaldir`,
+    /**
+     * Sandık malzeme kullanımı (sandik-malzeme-kullanimi R görme, W kaydetme): GET liste, PUT bütün listeyi kaydeder
+     * (eski sürümde 409). Ad önerisi en fazla 20 ad döner ve W ister.
+     */
+    MALZEMELER: (sandikId: number) => `${BASE}/sandik/${sandikId}/malzemeler`,
+    MALZEME_ADLARI: `${BASE}/sandik/malzeme-adlari`,
     DURUM_GECMISI: (sandikId: number) => `${BASE}/sandik/${sandikId}/durum-gecmisi`,
     MANUEL_URUN_SIL: `${BASE}/sandik/manuel-urun-sil`,
     SIL: `${BASE}/sandik/sil`,
@@ -323,6 +329,8 @@ export const API = {
     SAHA_GERCEKLESEN_CEKI_LISTESI: (projeId: number) => `${BASE}/pdf/saha-gerceklesen-ceki-listesi/${projeId}`,
     SAHA_GERCEKLESEN_CEKI_LISTESI_EXCEL: (projeId: number) => `${BASE}/pdf/saha-gerceklesen-ceki-listesi/${projeId}/excel`,
     UCK_SANDIK_DURUM: (projeId: number) => `${BASE}/pdf/uck-sandik-durum/${projeId}`,
+    /** Proje sandık malzeme raporu (R-09): sandık sandık liste + proje toplamı; izin sandik-malzeme-kullanimi R. */
+    SANDIK_MALZEME: (projeId: number, format: 'pdf' | 'excel') => `${BASE}/pdf/sandik-malzeme/${projeId}/${format}`,
     STOK: (durumId?: number | null) => `${BASE}/pdf/stok${durumId ? `?durumId=${durumId}` : ''}`,
     DEPO_SANDIK: (projeTipiId?: number | null) =>
       projeTipiId ? `${BASE}/pdf/depo-sandik?projeTipiId=${projeTipiId}` : `${BASE}/pdf/depo-sandik`,

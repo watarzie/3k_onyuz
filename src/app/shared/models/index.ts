@@ -24,6 +24,7 @@ export * from './barkod-arama.model';
 export * from './barkod-etiket.model';
 export * from './genel-arama.model';
 export * from './sandik-durum.model';
+export * from './sandik-malzeme.model';
 export * from './yukleme-planlama.model';
 export * from './arac-yukleme.model';
 export * from './arac-sofor.model';

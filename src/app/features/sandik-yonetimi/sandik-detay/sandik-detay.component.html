@@ -15,6 +15,12 @@
           Düzeltmeyi Tamamla
         </button>
       }
+      @if (canSeeMalzeme() && sandik()) {
+        <button type="button" class="tz-btn sd-malzemeler" (click)="malzemePenceresiAcik.set(true)" aria-haspopup="dialog"
+          [title]="'SANDIK_MALZEME.DUGME_IPUCU' | translate">
+          <i class="ri-tools-line tz-ico-info"></i>{{ 'SANDIK_MALZEME.BASLIK' | translate }}
+        </button>
+      }
       @if (canWriteSandik()) {
       <button type="button" class="tz-btn tz-btn--primary" (click)="openUrunEkleModal()" [disabled]="isSandikKilitli()">
         <i class="ri-add-line"></i>{{ isSahaYedek ? 'Malzeme Ekle' : 'Manuel Ürün Ekle' }}
@@ -655,6 +661,11 @@
       </div>
     </div>
   }
+}
+
+<!-- ===== Sandık Malzemeleri ===== -->
+@if (malzemePenceresiAcik() && sandik(); as ms) {
+  <app-sandik-malzemeleri-penceresi [sandikId]="ms.id" [sandikNo]="ms.sandikNo" (kapat)="malzemePenceresiAcik.set(false)" />
 }
 
 <!-- ===== Sandık Geri Açma (sebep zorunlu) ===== -->

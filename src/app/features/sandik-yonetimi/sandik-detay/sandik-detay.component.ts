@@ -19,6 +19,7 @@ import {
   SandikDurumOlayi, SandikDurumOlayTuru, sandikTarihMetni
 } from '../../../shared/models/index';
 import { SandikGeriAcComponent } from '../../../shared/components/sandik-geri-ac/sandik-geri-ac.component';
+import { SandikMalzemeleriPenceresiComponent } from '../../../shared/components/sandik-malzemeleri-penceresi/sandik-malzemeleri-penceresi.component';
 import { Birim, ProjeTipi } from '../../../core/constants/enums';
 import { projeTipiBaglami, rotaProjeTipi } from '../../../core/constants/proje-tipi';
 import { SandikTopluTasiComponent } from '../sandik-toplu-tasi/sandik-toplu-tasi.component';
@@ -30,7 +31,7 @@ import { YETKI } from '../../../core/constants/yetki-kodlari';
 @Component({
   selector: 'app-sandik-detay',
   standalone: true,
-  imports: [TranslatePipe, NgClass, DatePipe, FormsModule, RouterLink, StatusBadgeComponent, BreadcrumbComponent, SandikTopluTasiComponent, IslemlerMenusuComponent, SandikGeriAcComponent],
+  imports: [TranslatePipe, NgClass, DatePipe, FormsModule, RouterLink, StatusBadgeComponent, BreadcrumbComponent, SandikTopluTasiComponent, IslemlerMenusuComponent, SandikGeriAcComponent, SandikMalzemeleriPenceresiComponent],
   templateUrl: './sandik-detay.component.html',
   styleUrl: './sandik-detay.component.scss',
 })
@@ -140,6 +141,16 @@ export class SandikDetayComponent implements OnInit {
     const menuKod = this.route.snapshot.data['menuKod'] || YETKI.SANDIK.YONETIMI;
     return this.permissionService.canWrite(menuKod);
   });
+  /**
+   * Sandık malzemeleri (sandik-malzeme-kullanimi R görür, W girer): sandığı hazırlayan personel kullanılan malzemeyi
+   * buradan girer. Sunucu ayrıca sandığın proje tipinin 3K/sandık okumasını ister; bu ekranın rota izni (tipin sandık
+   * ya da 3K modülü) o kümededir.
+   */
+  canSeeMalzeme = computed(() => {
+    const menuKod = this.route.snapshot.data['menuKod'] || YETKI.SANDIK.YONETIMI;
+    return this.permissionService.hasAccess(YETKI.SANDIK.MALZEME_KULLANIMI) && this.permissionService.hasAccess(menuKod);
+  });
+  malzemePenceresiAcik = signal(false);
   canWriteSevk = computed(() => {
     const menuKod = this.route.snapshot.data['menuKod'] || YETKI.SANDIK.YONETIMI;
     return this.permissionService.canWrite(menuKod);
