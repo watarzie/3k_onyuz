@@ -291,8 +291,10 @@
           <div class="card-kalite-satir">
           @if (canSeeKaliteKontrol()) {
           <button type="button" class="card-kalite-kontrol" [class.is-vurgulu]="canKaliteOnayla() && isKaliteOnaylanabilir(s)"
+            [class.is-onayli]="s.kaliteOnayliMi"
             (click)="kaliteKontrolunuAc($event, s)" [title]="'KALITE_KONTROL.DUGME_IPUCU' | translate" aria-haspopup="dialog">
-            <i class="ri-shield-check-line" aria-hidden="true"></i>{{ 'KALITE_KONTROL.DUGME' | translate }}
+            <span class="ckk-madalyon" aria-hidden="true"><i
+                [class]="s.kaliteOnayliMi ? 'ri-shield-check-fill' : 'ri-shield-check-line'"></i></span>{{ 'KALITE_KONTROL.DUGME' | translate }}
           </button>
           }
           @if (canSeeMalzeme()) {

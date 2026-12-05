@@ -23,7 +23,7 @@
   height: 22px;
   padding: 0 7px;
   border: 1px solid #c9ecd3;
-  border-radius: 6px;
+  border-radius: 4px;
   background: #f3fbf5;
   color: #1e8a3a;
   font-size: 11px;
@@ -48,7 +48,7 @@
   height: 28px;
   padding: 0;
   border: 1px solid var(--borderColor);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--whiteColor);
   color: var(--bodyColor);
   font-size: 14px;
@@ -90,21 +90,21 @@
 // ===== Sandık Kartı =====
 .sandik-card {
   display: flex; flex-direction: column; gap: 8px;
-  padding: 14px 16px 12px; border-radius: 10px;
+  padding: 14px 16px 12px; border-radius: 4px;
   background: var(--whiteColor); border: 1px solid #E2E8F0;
   text-decoration: none; color: inherit; cursor: pointer;
   transition: all .2s ease; position: relative;
 
   &:hover {
     border-color: var(--brandColorLine);
-    box-shadow: 0 4px 16px color-mix(in srgb, var(--primaryColor) 8%, transparent);
+    box-shadow: 0 3px 10px color-mix(in srgb, var(--primaryColor) 9%, transparent);
     transform: translateY(-2px);
   }
 
-  // Sol kenar — durum rengi
+  // Sol kenar — durum rengi: kartın kenarlığının üstüne, boydan boya oturan keskin şerit.
   &::after {
-    content: ''; position: absolute; left: 0; top: 8px; bottom: 8px;
-    width: 3px; border-radius: 0 3px 3px 0;
+    content: ''; position: absolute; left: -1px; top: -1px; bottom: -1px;
+    width: 4px; border-radius: 4px 0 0 4px;
   }
   &.s-bos::after { background: #CBD5E1; }
   &.s-hazirlaniyor::after { background: #FD5812; }
@@ -228,7 +228,7 @@
   flex-shrink: 0; margin-left: 8px;
 }
 .card-icon-btn {
-  width: 22px; height: 22px; border-radius: 6px;
+  width: 22px; height: 22px; border-radius: 4px;
   display: inline-flex; align-items: center; justify-content: center;
   padding: 0; font-size: 13px; line-height: 1;
   position: relative; z-index: 2; transition: .2s;
@@ -445,7 +445,7 @@
 }
 .card-eksik {
   margin-top: 6px; align-self: flex-start; max-width: 100%;
-  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 4px;
   background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C;
   font-size: 10.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   i { font-size: 12px; flex-shrink: 0; }
@@ -465,29 +465,94 @@
   transition: background .15s ease, border-color .15s ease, color .15s ease;
 }
 
-// Kalite Kontrol: sade (görüntüleme); onaycı için onay bekleyen sandıkta yeşil kenar + yeşil yazı (dolgusuz; her
-// kartta dolu düğme gürültü yapar), üzerine gelince hafif yeşil zemin.
+// Kalite Kontrol: üç hâl, kapalı sandığın yeşil durum renginden ayrışsın diye yalnız yeşile dayanmaz.
+//  - Sade (açık sandık / görüntüleme): gri madalyon, nötr düğme.
+//  - Onay bekliyor (onaycı, kapalı ve onaysız sandık; `is-vurgulu`): kehribar mühür — sıcak zemin, dolu madalyon ve
+//    madalyonda yavaş nabız halkası. "Burada senin işin var" der; yeşil kartın içinde de göze batar.
+//  - Onaylı (`is-onayli`): yeşil dolu madalyon, düğme sakin kalır (onayı köşedeki rozet zaten anlatır).
+// Renk tek işaret değil: madalyonun dolu/boş ikonu ve nabız da hâli anlatır.
 .card-kalite-kontrol {
-  gap: 3px; height: 22px; padding: 0 7px; border-radius: 6px;
-  color: var(--bodyColor); font-size: 11px; font-weight: 700; white-space: nowrap;
-  i { font-size: 12px; color: var(--brandColor); }
+  --ckk-madalyon-zemin: #F1F5F9;
+  --ckk-madalyon-ikon: #64748B;
+  gap: 5px; height: 24px; padding: 0 9px 0 3px; border-radius: 4px;
+  color: var(--bodyColor); font-size: 11px; font-weight: 700; letter-spacing: .01em; white-space: nowrap;
+  box-shadow: 0 1px 1px rgba(15, 23, 42, .04);
+  transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, transform .15s ease;
+
+  .ckk-madalyon {
+    position: relative;
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    width: 18px; height: 18px; border-radius: 3px;
+    background: var(--ckk-madalyon-zemin);
+    i { font-size: 11px; line-height: 1; color: var(--ckk-madalyon-ikon); }
+  }
+
   &:hover,
   &:focus-visible {
-    border-color: var(--brandColorLine);
-    background: var(--brandColorSoft);
-    color: var(--brandColorHover);
+    border-color: #CBD5E1;
+    background: #F8FAFC;
+    color: var(--blackColor);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, .08);
+    --ckk-madalyon-zemin: #E2E8F0;
+    --ckk-madalyon-ikon: #334155;
   }
-  &.is-vurgulu {
-    border-color: var(--brandColor);
-    background: var(--whiteColor);
-    color: var(--brandColor);
+  &:active { transform: translateY(1px); box-shadow: none; }
+  &:focus-visible { outline: 2px solid #94A3B8; outline-offset: 2px; }
+
+  // Onaylı: sakin, yeşil dolu madalyon.
+  &.is-onayli {
+    --ckk-madalyon-zemin: var(--brandColor);
+    --ckk-madalyon-ikon: #FFFFFF;
     &:hover,
     &:focus-visible {
-      border-color: var(--brandColorHover);
-      background: var(--brandColorSoft);
-      color: var(--brandColorHover);
+      --ckk-madalyon-zemin: var(--brandColorHover);
+      --ckk-madalyon-ikon: #FFFFFF;
     }
   }
+
+  // Onay bekliyor: kehribar mühür (onaycıya görünür eylem çağrısı).
+  &.is-vurgulu {
+    --ckk-madalyon-zemin: linear-gradient(180deg, #FBBF24 0%, #D97706 100%);
+    --ckk-madalyon-ikon: #FFFFFF;
+    border-color: #F59E0B;
+    background: linear-gradient(180deg, #FFFBEB 0%, #FEF3C7 100%);
+    color: #92400E;
+    box-shadow: 0 1px 2px rgba(146, 64, 14, .12), inset 0 1px 0 rgba(255, 255, 255, .7);
+
+    .ckk-madalyon {
+      box-shadow: 0 1px 2px rgba(146, 64, 14, .35), inset 0 1px 0 rgba(255, 255, 255, .35);
+      // Nabız halkası: dikkat çeker ama metni oynatmaz.
+      &::after {
+        content: '';
+        position: absolute; inset: -3px; border-radius: 5px;
+        border: 2px solid rgba(245, 158, 11, .55);
+        animation: ckk-nabiz 2.2s ease-out infinite;
+        pointer-events: none;
+      }
+    }
+
+    &:hover,
+    &:focus-visible {
+      --ckk-madalyon-zemin: linear-gradient(180deg, #F59E0B 0%, #B45309 100%);
+      --ckk-madalyon-ikon: #FFFFFF;
+      border-color: #D97706;
+      background: linear-gradient(180deg, #FEF3C7 0%, #FDE68A 100%);
+      color: #78350F;
+      box-shadow: 0 3px 8px rgba(180, 83, 9, .22), inset 0 1px 0 rgba(255, 255, 255, .6);
+    }
+    &:focus-visible { outline-color: #F59E0B; }
+  }
+}
+
+@keyframes ckk-nabiz {
+  0%   { transform: scale(.85); opacity: .9; }
+  70%  { transform: scale(1.45); opacity: 0; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-kalite-kontrol.is-vurgulu .ckk-madalyon::after { animation: none; opacity: .6; transform: none; }
+  .card-kalite-kontrol { transition: none; }
 }
 
 // Kalite onayı rozeti: sağ üst köşede, kart kenarından taşan, hafif eğik madalyon (bilgi amaçlı; sevki engellemez).
@@ -521,7 +586,7 @@
 
 // Malzeme düğmesi: kalite satırında, onaycının malzemeyi görmesi için (nötr ton; işlem değil görüntüleme).
 .card-malzeme-btn {
-  gap: 3px; height: 22px; padding: 0 7px; border-radius: 6px;
+  gap: 3px; height: 24px; padding: 0 9px; border-radius: 4px;
   color: var(--bodyColor); font-size: 11px; font-weight: 700; white-space: nowrap;
   i { font-size: 12px; color: var(--infoColor); }
   &:hover:not(:disabled),
