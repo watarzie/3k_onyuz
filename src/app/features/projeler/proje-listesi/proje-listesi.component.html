@@ -71,6 +71,11 @@
           <i class="ri-printer-line toolbar-icon"></i>{{ 'MENU.BARKOD_ETIKET' | translate }}
         </a>
       }
+      @if (gecmisDoldurmaGorunur()) {
+        <button type="button" class="pl-diger-gecmis-doldurma" data-gecmis-doldurma (click)="gecmisDoldurmaAc()">
+          <i class="ri-history-line toolbar-icon" aria-hidden="true"></i>{{ 'PROJE_MUDURU.DOLDUR.MENU' | translate }}
+        </button>
+      }
     </app-islemler-menusu>
   </div>
 </div>
@@ -240,6 +245,19 @@
           }
         </div>
       }
+      @if (projeMuduruSecenekleri().length > 0) {
+        <!-- Proje müdürü süzgeci sunucudadır (projeMuduruKullaniciId); sayfalama ve toplam süzülmüş sonuca göredir. -->
+        <label class="pl-mudur-suzgec">
+          <i class="ri-user-star-line" aria-hidden="true"></i>
+          <select #mudurSuzgeci data-mudur-suzgeci [attr.aria-label]="'PROJE_MUDURU.SUZGEC_ETIKET' | translate"
+                  [class.is-secili]="projeMuduruFiltresi() !== null" (change)="setProjeMuduruFiltresi(mudurSuzgeci.value)">
+            <option value="" [selected]="projeMuduruFiltresi() === null">{{ 'PROJE_MUDURU.SUZGEC_TUM_MUDURLER' | translate }}</option>
+            @for (m of projeMuduruSecenekleri(); track m.id) {
+              <option [value]="m.id" [selected]="projeMuduruFiltresi() === m.id">{{ m.adSoyad }}</option>
+            }
+          </select>
+        </label>
+      }
       <label class="toolbar-search">
         <i class="ri-search-line" aria-hidden="true"></i>
         <input type="search" placeholder="Proje, müşteri ara..." aria-label="Projelerde ara" (input)="onSearch($event)" />
@@ -364,6 +382,7 @@
               @if (isSandikMode()) {
                 <th>Müşteri</th>
               }
+              <th>{{ 'PROJE_MUDURU.KOLON_PROJE_MUDURU' | translate }}</th>
               <th>{{ 'LABELS.TOPLAM_SANDIK' | translate }}</th>
               @if (isSandikMode()) {
                 <th>Ürün Sayısı</th>
@@ -436,6 +455,19 @@
                       <span class="pl-yok">-</span>
                     }
                   </td>
+                }
+                <td class="pl-mudur" [attr.data-label]="'PROJE_MUDURU.KOLON_PROJE_MUDURU' | translate">
+                  @let mudur = projeMuduruHucreleri().get(p.id);
+                  @if (mudur?.ad) {
+                    <span class="pl-musteri pl-mudur__ad" data-proje-muduru><i class="ri-user-star-line" aria-hidden="true"></i>{{ mudur?.ad }}</span>
+                  } @else {
+                    <span class="pl-yok" data-proje-muduru-yok>—</span>
+                  }
+                  @if (mudur?.cekideMetni; as cekideMetni) {
+                    <small class="pl-mudur__cekide" data-cekideki-mudur [title]="cekideMetni">{{ cekideMetni }}</small>
+                  }
+                </td>
+                @if (isSandikMode()) {
                   <td [attr.data-label]="'LABELS.TOPLAM_SANDIK' | translate">
                     <div class="pl-hazir" [class.is-tam]="p.sandikSayisi > 0 && p.hazirSandikSayisi === p.sandikSayisi">
                       <span class="pl-hazir__sayi"><b>{{ p.hazirSandikSayisi }}</b>/{{ p.sandikSayisi }} <small>hazır</small></span>
@@ -496,6 +528,17 @@
                       }
                       @if (canSeeRevizyonGecmisi(p)) {
                         <button type="button" class="btn btn-sm btn-outline-primary" (click)="revizyonGecmisiProje.set(p)"><i class="ri-history-line me-1"></i>{{ 'REV_HISTORY.TITLE' | translate }}</button>
+                      }
+                      @if (projeMuduruAtanabilirIds().has(p.id)) {
+                        <button type="button" data-proje-muduru-degistir (click)="projeMuduruDegistir(p)">
+                          <i class="ri-user-star-line me-1" aria-hidden="true"></i>{{ 'PROJE_MUDURU.DEGISTIR' | translate }}
+                        </button>
+                        @if (p.projeMuduruKullaniciId) {
+                          <button type="button" class="danger" data-proje-muduru-kaldir [disabled]="projeMuduruKaldiriliyor() === p.id"
+                                  (click)="projeMuduruKaldir(p)">
+                            <i class="ri-user-unfollow-line me-1" aria-hidden="true"></i>{{ 'PROJE_MUDURU.KALDIR' | translate }}
+                          </button>
+                        }
                       }
                       @if (canShowGerceklesenRapor(p)) {
                         <div class="report-download" (click)="$event.stopPropagation()">
@@ -712,6 +755,17 @@
     }
   </div>
 </div>
+
+<!-- ===== Proje müdürünü ata / değiştir ===== -->
+@if (projeMuduruProje(); as mp) {
+  <app-proje-muduru-degistir [proje]="mp" (kaydedildi)="projeMuduruAtandi()"
+                             (kapandi)="projeMuduruProje.set(null)" />
+}
+
+<!-- ===== Geçmiş projelere proje müdürü doldurma ("Diğer" menüsü) ===== -->
+@if (gecmisDoldurmaAcik()) {
+  <app-gecmis-doldurma (uygulandi)="gecmisDoldurmaUygulandi()" (kapandi)="gecmisDoldurmaAcik.set(false)" />
+}
 
 <!-- ===== Fotoğraf Bağlantıları ===== -->
 @if (fotografProje(); as fp) {
@@ -951,6 +1005,13 @@
       }
 
       @if (uploadMode() === 'revizyon' && revisionPreview(); as preview) {
+        @if (revizyonMuduruBilgisi(); as bilgi) {
+          <!-- Revizyon proje müdürünü değiştirmez; fark adlarla ve elle atama yoluyla yalnız bilgi olarak gösterilir. -->
+          <div class="pl-mudur-farki mt-3" role="note" data-revizyon-mudur-farki>
+            <i class="ri-user-star-line" aria-hidden="true"></i>
+            <span>{{ bilgi }}</span>
+          </div>
+        }
         <app-ceki-revizyon-onizleme class="d-block mt-3" [preview]="preview" />
       }
     </div>

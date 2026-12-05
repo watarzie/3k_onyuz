@@ -38,7 +38,12 @@ export interface ProjeDto {
   olcuResmiNo?: string;
   nakilOlcuResmiNo?: string;
   sonMontajResmiNo?: string;
-  projeMuduru?: string;
+  /** Projenin müdürü olan sistem kullanıcısı; müdürsüz projede null. Süzgeç ve atama bununla çalışır. */
+  projeMuduruKullaniciId: number | null;
+  /** Atanmış kullanıcının adı soyadı; müdürsüz projede null. */
+  projeMuduru: string | null;
+  /** Çekide okunan ham müdür adı izi; yalnız bilgidir, müdürü elle kaldırılan projede de kalır. */
+  cekidekiProjeMuduru: string | null;
   /**
    * Fotoğraf ve gerçekleşen çeki bağlantıları (eklenme sırasıyla, türüyle); sunucu yalnız proje-fotograf-baglantisi R
    * izniyle doldurur.

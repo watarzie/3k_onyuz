@@ -2,7 +2,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { Component, inject, signal, computed, OnInit, ChangeDetectionStrategy, HostListener, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subject } from 'rxjs';
-import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { NgClass, DatePipe } from '@angular/common';
@@ -18,6 +18,23 @@ import { CekiRevizyonGecmisiComponent } from '../../../shared/components/ceki-re
 import { TopluSevkComponent, TopluSevkTamamlandi } from '../toplu-sevk/toplu-sevk.component';
 import { OtomatikSahaAktarimComponent } from '../otomatik-saha-aktarim/otomatik-saha-aktarim.component';
 import { SahaTasimaKaynagi, SahadanSahayaTasimaComponent } from '../../saha-yonetimi/sahadan-sahaya-tasima/sahadan-sahaya-tasima.component';
+import { ProjeMuduruDegistirComponent } from '../proje-muduru-degistir/proje-muduru-degistir.component';
+import { GecmisDoldurmaComponent } from '../gecmis-doldurma/gecmis-doldurma.component';
+import { ProjeMuduruService } from '../../../core/services/proje-muduru.service';
+import {
+  CekiYuklemeResultDto,
+  ProjeMuduruDurumu,
+  ProjeMuduruSecenegi,
+  ProjeMuduruSecenekKapsami,
+} from '../../../shared/models/index';
+import {
+  ProjeMuduruHucresi,
+  cekiYuklemeMuduruBildirimi,
+  gecmisDoldurulabilir,
+  projeMuduruAtanabilir,
+  projeMuduruHucresi,
+  revizyonMuduruFarki,
+} from './proje-muduru';
 import {
   ApiResult,
   ARAC_PLAKA_EN_FAZLA,
@@ -101,7 +118,7 @@ type RaporMenuTuru = 'eksik' | 'gerceklesen' | 'saha';
 @Component({
   selector: 'app-proje-listesi',
   standalone: true,
-  imports: [TranslatePipe, RouterLink, NgClass, StatusBadgeComponent, BreadcrumbComponent, CekiRevizyonOnizlemeComponent, CekiRevizyonGecmisiComponent, FormsModule, DatePipe, IslemlerMenusuComponent, TopluSevkComponent, OtomatikSahaAktarimComponent, SahadanSahayaTasimaComponent],
+  imports: [TranslatePipe, RouterLink, NgClass, StatusBadgeComponent, BreadcrumbComponent, CekiRevizyonOnizlemeComponent, CekiRevizyonGecmisiComponent, FormsModule, DatePipe, IslemlerMenusuComponent, TopluSevkComponent, OtomatikSahaAktarimComponent, SahadanSahayaTasimaComponent, ProjeMuduruDegistirComponent, GecmisDoldurmaComponent],
   templateUrl: './proje-listesi.component.html',
   styleUrl: './proje-listesi.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -109,6 +126,7 @@ type RaporMenuTuru = 'eksik' | 'gerceklesen' | 'saha';
 export class ProjeListesiComponent implements OnInit {
   ts = inject(TranslationService);
   private projeService = inject(ProjeService);
+  private readonly projeMuduruService = inject(ProjeMuduruService);
   private sandikService = inject(SandikService);
   permissions = inject(PermissionService);
   toastService = inject(ToastService);
@@ -257,6 +275,7 @@ export class ProjeListesiComponent implements OnInit {
   hasActionColumn = computed(() =>
     (this.fotografBaglantisiDuzenlenebilir() && this.projeler().some(p => this.fotografBaglantilari(p).length > 0)) ||
     this.projeler().some(proje => this.canSeeRevizyonGecmisi(proje)) ||
+    this.projeMuduruAtanabilirIds().size > 0 ||
     this.hasSandikYonetimiActions() ||
     this.hasSahaYonetimiActions() ||
     this.hasYedekYonetimiActions() ||
@@ -281,6 +300,61 @@ export class ProjeListesiComponent implements OnInit {
 
   projeler = signal<ProjeDto[]>([]);
   loading = signal(true);
+
+  // ===== Proje müdürü =====
+  /**
+   * Süzgecin seçenekleri: sunucu bunları listenin kapsamıyla (proje tipi, aktif/sevk edilen, görünürlük) süzer; yani
+   * yalnız bu listede görünebilen projelerin müdürleri gelir. Alınamazsa ya da boşsa süzgeç çizilmez.
+   */
+  readonly projeMuduruSecenekleri = signal<ProjeMuduruSecenegi[]>([]);
+  /** Seçenek istekleri tek akıştan geçer: yeni istek eskisini iptal eder, sırasız gelen eski yanıt yenisini ezmez. */
+  private readonly secenekIstegi = new Subject<ProjeMuduruSecenekKapsami>();
+  /** Sunucu taraflı müdür süzgeci (`projeMuduruKullaniciId`); null bütün müdürler. */
+  readonly projeMuduruFiltresi = signal<number | null>(null);
+  /** Satırların "Proje Müdürü" hücreleri: atanmış kullanıcı ve farklıysa "Çekide: …" ikincil metni (dil değişince yenilenir). */
+  readonly projeMuduruHucreleri = computed(() => {
+    const cekide = this.ts.translate('PROJE_MUDURU.CEKIDE');
+    return new Map<number, ProjeMuduruHucresi & { cekideMetni: string | null }>(this.projeler().map(p => {
+      const hucre = projeMuduruHucresi(p);
+      const cekideki = hucre.cekideki;
+      return [p.id, { ...hucre, cekideMetni: cekideki ? cekide.replace('{ad}', () => cekideki) : null }];
+    }));
+  });
+  /**
+   * Müdürü değiştirilebilen satırlar: sunucudaki gibi projenin tipinin okuma izni, proje-mudurleri W ve
+   * proje-tum-projeler R birlikte.
+   */
+  readonly projeMuduruAtanabilirIds = computed(() =>
+    new Set(this.projeler().filter(p => projeMuduruAtanabilir(p.projeTipiId, this.permissions)).map(p => p.id)));
+  /** Müdür değiştirme penceresi açık olan proje. */
+  readonly projeMuduruProje = signal<ProjeDto | null>(null);
+  /** Müdürü kaldırılmakta olan proje (çift tıklamaya karşı). */
+  readonly projeMuduruKaldiriliyor = signal<number | null>(null);
+  /**
+   * Revizyon ön izlemesindeki müdür farkı kutusunun metni (revizyon müdürü değiştirmez). Çekideki ad varsa adlarla
+   * (atanmış müdür yoksa "Atanmamış"), yoksa yalnız elle atama yolu. Adlar şablona düz metin olarak yerleşir; dil
+   * değişince yeniden kurulur.
+   */
+  readonly revizyonMuduruBilgisi = computed<string | null>(() => {
+    const onizleme = this.revisionPreview();
+    const fark = onizleme ? revizyonMuduruFarki(onizleme) : null;
+    if (!fark) return null;
+    const t = (anahtar: string) => this.ts.translate(`PROJE_MUDURU.${anahtar}`);
+    const cekideki = fark.cekideki;
+    if (!cekideki) return t('REVIZYON_FARKI');
+    const kayitli = fark.kayitli ?? t('MUDUR_YOK');
+    return t('REVIZYON_FARKI_ADLI')
+      .replace('{cekideki}', () => cekideki)
+      .replace('{kayitli}', () => kayitli);
+  });
+  /**
+   * "Diğer" menüsündeki geçmiş projelere müdür doldurma: sunucunun istediği iki izin (proje-mudurleri W,
+   * proje-tum-projeler R) ve yalnız bütün tipleri kapsayan Aktif Projeler ile Sevk Edilen listelerinde (doldurma
+   * bütün tiplerdeki ve sevk edilmiş projeleri tarar; modül ekranları yalın kalır).
+   */
+  readonly gecmisDoldurmaGorunur = computed(() =>
+    (this.isAktifProjeler() || this.isSevkEdilen()) && gecmisDoldurulabilir(this.permissions));
+  readonly gecmisDoldurmaAcik = signal(false);
   selectedEksikRaporCount = computed(() => this.seciliProjeler().size);
   seciliProjeListesi = computed(() => Array.from(this.seciliProjeler().values()));
   gorunenProjeIds = computed(() => new Set(this.projeler().map(proje => proje.id)));
@@ -487,6 +561,13 @@ export class ProjeListesiComponent implements OnInit {
   /** Saha/Yedek modülleri sandık yönetimine benzer akış kullanır ama farklı routePrefix */
   routePrefix = '';
 
+  constructor() {
+    this.secenekIstegi.pipe(
+      switchMap(kapsam => this.projeMuduruService.secenekler(kapsam)),
+      takeUntilDestroyed(),
+    ).subscribe(res => this.projeMuduruSecenekleriGeldi(res.isSuccess && res.value ? res.value : []));
+  }
+
   ngOnInit() {
     const menuKod = this.route.snapshot.data['menuKod'];
     this.isSandikYonetimi.set(this.rotaTipi === ProjeTipi.Normal);
@@ -509,6 +590,7 @@ export class ProjeListesiComponent implements OnInit {
     }
     
     this.loadProjeler();
+    this.projeMuduruSecenekleriniYukle();
 
     this.searchSubject.pipe(
       debounceTime(400),
@@ -533,12 +615,8 @@ export class ProjeListesiComponent implements OnInit {
     return { ikon: 'ri-folder-3-line', renk: 'var(--primaryColor)' };
   });
 
-  loadProjeler() {
-    const istekSurumu = ++this.projeListeIstekSurumu;
-    // Toplu işlem seçimi sayfa, arama ve filtre değişiminde korunur; yalnız işlem veya kullanıcı temizler.
-    this.loading.set(true);
-
-    // Mode'a gore parametreleri belirle
+  /** Ekranın liste kapsamı (proje tipi ve sevk durumu); proje listesi ve müdür seçenekleri aynı kapsamla istenir. */
+  private listeKapsami(): ProjeMuduruSecenekKapsami {
     let projeTipiId: number | undefined;
     let isSevkEdilen: boolean | undefined;
 
@@ -559,13 +637,24 @@ export class ProjeListesiComponent implements OnInit {
       projeTipiId = ProjeTipi.Normal;
       isSevkEdilen = false;
     }
+    return { projeTipiId, isSevkEdilen };
+  }
+
+  loadProjeler() {
+    const istekSurumu = ++this.projeListeIstekSurumu;
+    // Toplu işlem seçimi sayfa, arama ve filtre değişiminde korunur; yalnız işlem veya kullanıcı temizler.
+    this.loading.set(true);
+
+    // Mode'a gore parametreleri belirle
+    const { projeTipiId, isSevkEdilen } = this.listeKapsami();
 
     this.projeService.getProjeListesi(
       this.currentPage(),
       this.pageSize(),
       projeTipiId,
       this.searchTerm() || undefined,
-      isSevkEdilen
+      isSevkEdilen,
+      this.projeMuduruFiltresi() ?? undefined
     ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(res => {
       if (istekSurumu !== this.projeListeIstekSurumu) return;
       this.loading.set(false);
@@ -588,11 +677,134 @@ export class ProjeListesiComponent implements OnInit {
     this.searchSubject.next(term);
   }
 
+  /** Tip süzgeci listenin kapsamını değiştirir: liste ve (aynı kapsamla süzülen) müdür seçenekleri yeniden istenir. */
   setProjeTipiFilter(value: number | null) {
     if (this.projeTipiFilter() === value) return;
     this.projeTipiFilter.set(value);
     this.currentPage.set(1);
     this.loadProjeler();
+    this.projeMuduruSecenekleriniYukle();
+  }
+
+  // ===== Proje müdürü =====
+
+  /**
+   * Süzgeç seçeneklerini listenin güncel kapsamıyla (proje tipi süzgeci, aktif/sevk edilen) yeniden ister: açılışta,
+   * tip süzgeci değişince ve müdür kümesini değiştirebilen işlemlerden (atama, kaldırma, doldurma, çeki yüklemesi)
+   * sonra. Yanıt tek akıştan (`secenekIstegi`) gelir; yalnız son isteğin yanıtı işlenir.
+   */
+  private projeMuduruSecenekleriniYukle(): void {
+    this.secenekIstegi.next(this.listeKapsami());
+  }
+
+  /**
+   * Son seçenek yanıtı: seçili müdür yeni seçeneklerde yoksa (son projesinden kaldırıldı ya da kapsam değişti) süzgeç
+   * bırakılır ve liste süzgeçsiz ilk sayfadan yenilenir; yoksa kullanıcı görünmeyen bir süzgeçle süzülmüş listede
+   * kalırdı (seçenek boşken kutu çizilmez).
+   */
+  private projeMuduruSecenekleriGeldi(secenekler: ProjeMuduruSecenegi[]): void {
+    this.projeMuduruSecenekleri.set(secenekler);
+    const secili = this.projeMuduruFiltresi();
+    if (secili !== null && !secenekler.some(s => s.id === secili)) {
+      this.projeMuduruFiltresi.set(null);
+      this.currentPage.set(1);
+      this.loadProjeler();
+    }
+  }
+
+  /** Süzgeç seçimi (seçim kutusunun metin değeri; boş = bütün müdürler); sunucudan ilk sayfa istenir. */
+  setProjeMuduruFiltresi(deger: string) {
+    const id = deger ? Number(deger) : null;
+    if (this.projeMuduruFiltresi() === id) return;
+    this.projeMuduruFiltresi.set(id);
+    this.currentPage.set(1);
+    this.loadProjeler();
+  }
+
+  projeMuduruDegistir(proje: ProjeDto) {
+    if (this.projeMuduruProje() === null && this.projeMuduruAtanabilirIds().has(proje.id)) {
+      this.projeMuduruProje.set(proje);
+    }
+  }
+
+  /** Atama uygulandı: pencere kapanır; liste ve süzgeç seçenekleri (yeni kullanıcı ya da boşalan müdür) yenilenir. */
+  projeMuduruAtandi() {
+    this.projeMuduruProje.set(null);
+    this.projeMuduruSecenekleriniYukle();
+    this.loadProjeler();
+  }
+
+  gecmisDoldurmaAc() {
+    if (this.gecmisDoldurmaGorunur()) this.gecmisDoldurmaAcik.set(true);
+  }
+
+  /** Doldurma en az bir projeye müdür atamış olabilir: pencere açık kalır (sonuç ve kalan), liste ve süzgeç yenilenir. */
+  gecmisDoldurmaUygulandi() {
+    this.projeMuduruSecenekleriniYukle();
+    this.loadProjeler();
+  }
+
+  /**
+   * Projenin müdürünü kaldırır (`kullaniciId: null`); açık onay ister. Çekideki ham ad bilgi olarak kalır; sunucu o
+   * yazılışın bu kullanıcıya hatırlanmasını da siler. Çekide ad yoksa onay metni yazılış cümlesini içermez.
+   */
+  async projeMuduruKaldir(proje: ProjeDto) {
+    if (!proje.projeMuduruKullaniciId || !this.projeMuduruAtanabilirIds().has(proje.id) || this.projeMuduruKaldiriliyor() !== null) return;
+    const t = (anahtar: string) => this.ts.translate(`PROJE_MUDURU.${anahtar}`);
+    const mesajAnahtari = proje.cekidekiProjeMuduru?.trim() ? 'KALDIR_MESAJ' : 'KALDIR_MESAJ_ADSIZ';
+    const onay = await this.confirmService.ask({
+      title: t('KALDIR'),
+      message: t(mesajAnahtari)
+        .replace('{proje}', () => `<strong>${duzMetin(proje.projeNo)}</strong>`)
+        .replace('{ad}', () => `<strong>${duzMetin(proje.projeMuduru)}</strong>`),
+      confirmText: t('KALDIR_ONAY'),
+      cancelText: t('VAZGEC'),
+      type: 'warning',
+    });
+    if (!onay) return;
+    this.projeMuduruKaldiriliyor.set(proje.id);
+    this.projeService.projeMuduruAta(proje.id, { kullaniciId: null })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(res => {
+        this.projeMuduruKaldiriliyor.set(null);
+        if (onayaAlindi(res)) {
+          this.toastService.info(t('ONAYA_ALINDI'));
+          return;
+        }
+        if (!res.isSuccess) {
+          this.toastService.error(res.error || t('KALDIRILAMADI'));
+          return;
+        }
+        this.toastService.success(t('KALDIRILDI'));
+        this.projeMuduruSecenekleriniYukle();
+        this.loadProjeler();
+      });
+  }
+
+  /**
+   * Ana çeki yükleme sonucu. 3 (çekide müdür yok): sunucu mesajı (satır/sandık sayıları ve müdürsüz yükleme notu)
+   * olduğu gibi uyarı. 2/5 (kullanıcı bulunamadı / birden çok): sayılarla başarı ve çekideki adla elle atama uyarısı;
+   * sunucu mesajı aynı açıklamayı taşıdığından ikinci kez gösterilmez. 1/4: sunucunun başarı mesajı ve atanan ya da
+   * korunan kullanıcıyla bilgi.
+   */
+  private cekiYuklemeSonucunuBildir(sonuc: CekiYuklemeResultDto): void {
+    const bildirim = cekiYuklemeMuduruBildirimi(sonuc);
+    if (bildirim?.tur === 'sunucu') {
+      this.toastService.warning(bildirim.mesaj, 8000);
+      return;
+    }
+    const sayilar = `Çeki başarıyla yüklendi! ${sonuc.satirSayisi} satır, ${sonuc.sandikSayisi} sandık oluşturuldu.`;
+    if (bildirim?.tur === 'uyari') {
+      const ad = bildirim.ad;
+      this.toastService.success(sayilar);
+      this.toastService.warning(this.ts.translate(bildirim.anahtar).replace('{ad}', () => ad), 8000);
+      return;
+    }
+    this.toastService.success(sonuc.mesaj ?? sayilar);
+    if (bildirim) {
+      const ad = bildirim.ad;
+      this.toastService.info(this.ts.translate(bildirim.anahtar).replace('{ad}', () => ad), 6000);
+    }
   }
 
   // ===== Pagination Navigation =====
@@ -672,6 +884,7 @@ export class ProjeListesiComponent implements OnInit {
   shouldShowActions(p: ProjeDto): boolean {
     // Bağlantısız projede ekleme satırdaki "+" düğmesindedir; bağlantısı olan projede yönetme (ekle/düzenle/sil) menüdedir.
     if ((this.fotografBaglantisiDuzenlenebilir() && this.fotografBaglantilari(p).length > 0) || this.canSeeRevizyonGecmisi(p)) return true;
+    if (this.projeMuduruAtanabilirIds().has(p.id)) return true;
     if (this.isSahaYonetimi()) return this.hasSahaYonetimiActions();
     if (this.isYedekYonetimi()) return this.hasYedekYonetimiActions();
     if (this.isSandikYonetimi()) return this.hasSandikYonetimiActions();
@@ -1291,7 +1504,9 @@ export class ProjeListesiComponent implements OnInit {
               value.mesaj ?? `Yedek çekisi başarıyla yüklendi. ${value.satirSayisi} satır tek sandıkta oluşturuldu.`
             );
           } else {
-            this.toastService.success(value.mesaj ?? `Çeki başarıyla yüklendi! ${value.satirSayisi} satır, ${value.sandikSayisi} sandık oluşturuldu.`);
+            this.cekiYuklemeSonucunuBildir(value);
+            // Çekideki ad bir kullanıcıya atandı: o kullanıcı müdür süzgecinde de görünsün.
+            if (value.projeMuduruDurumu === ProjeMuduruDurumu.Atandi) this.projeMuduruSecenekleriniYukle();
           }
           this.closeUploadModal();
           this.loadProjeler(); // Listeyi yenile

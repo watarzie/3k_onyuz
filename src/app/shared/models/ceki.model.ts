@@ -1,4 +1,5 @@
 import type { ApiResult } from './common.model';
+import type { ProjeMuduruDurumu } from './proje-muduru.model';
 
 // ===== Ceki =====
 
@@ -8,6 +9,16 @@ export interface CekiYuklemeResultDto {
   projeNo: string;
   satirSayisi: number;
   sandikSayisi: number;
+  /** Çekide okunan proje müdürü adı; çekide yoksa null. */
+  projeMuduruAdi: string | null;
+  /** Projenin müdürü olan kullanıcının adı soyadı (atandıysa ya da korunduysa); yoksa null. */
+  projeMuduruKullaniciAdSoyad: string | null;
+  /**
+   * Ana çeki yüklemesinde müdür atamasının sonucu (1 Atandı, 2 Kullanıcı bulunamadı, 3 Çekide yok, 4 Mevcut korundu,
+   * 5 Birden çok kullanıcı). Yedek çekisi yüklemesi müdür atamaz; o yanıtta alan 0 gelir.
+   */
+  projeMuduruDurumu: ProjeMuduruDurumu | 0;
+  /** Durum 2, 3 ve 5'te sunucunun açıklama cümlesini de içerir. */
   mesaj: string;
 }
 
@@ -53,6 +64,15 @@ export interface CekiRevizyonOnizlemeSonuc {
   uygulanabilirMi: boolean;
   mesaj: string;
   uyarilar: string[];
+  /**
+   * Revizyon dosyasındaki proje müdürü (görünen ad); yoksa null. Yalnız bilgidir: revizyon projenin müdürünü
+   * değiştirmez. Bu alan eklenmeden önce saklanan ön izleme görüntülerinde (onay ve revizyon geçmişi) bulunmaz.
+   */
+  cekidekiProjeMuduru?: string | null;
+  /** Projeye atanmış kullanıcının adı soyadı; müdürsüz projede null (bilgi). */
+  kayitliProjeMuduru?: string | null;
+  /** Çekideki adın eşleştiği kullanıcı atanmış kullanıcı değil ya da ad eşleşmiyor ve farklı (bilgi). */
+  projeMuduruFarkli?: boolean;
   sandikEtkileri: CekiRevizyonSandikEtkisi[];
   satirlar: CekiRevizyonOnizlemeSatiri[];
 }

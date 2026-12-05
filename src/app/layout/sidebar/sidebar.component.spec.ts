@@ -170,6 +170,26 @@ describe('SidebarComponent grupları', () => {
     expect(etiketler(2)).toEqual([YETKI.KULLANICILAR, YETKI.ONAY.MERKEZI]);
   });
 
+  it('rotasız izin kökleri ("Tüm projeleri görme", "Proje Müdürü Atama") menüye ve Yönetim başlığına çıkmaz', () => {
+    const { el, fixture, menuAgaci } = kur([
+      dugum(1, YETKI.DASHBOARD),
+      dugum(2, YETKI.KULLANICILAR),
+      dugum(5277, YETKI.PROJE.TUM_PROJELER, [], null),
+      dugum(5278, YETKI.PROJE_MUDURLERI, [], null),
+    ]);
+    const etiketler = (i: number) => Array.from(el.querySelectorAll('.km-bolum')[i].querySelectorAll('.km-etiket'))
+      .map(etiket => etiket.textContent?.trim());
+    expect(fixture.componentInstance.menu().map(oge => oge.kod)).toEqual([YETKI.DASHBOARD, YETKI.KULLANICILAR]);
+    expect(etiketler(1)).toEqual([YETKI.KULLANICILAR]);
+    expect(el.querySelector('a[href="/proje-mudurleri"]')).toBeNull();
+
+    // Yalnız atama iznini (W) taşıyan kullanıcıda Yönetim başlığı hiç çizilmez.
+    menuAgaci.set([dugum(1, YETKI.DASHBOARD), dugum(5278, YETKI.PROJE_MUDURLERI, [], null)]);
+    fixture.detectChanges();
+    const basliklar = Array.from(el.querySelectorAll('.km-bolum__baslik')).map(baslik => baslik.textContent?.trim());
+    expect(basliklar).toEqual(['SIDEBAR.GRUP_OPERASYON']);
+  });
+
   it('Grid Nakliye rotasız grup olarak Lojistik başlığında çizilir; alt öğesi Araç ve Şoför Tanımları sayfasına gider', () => {
     const { el } = kur([
       dugum(1, YETKI.DASHBOARD),

@@ -1,0 +1,108 @@
+<div class="tz-modal-backdrop" (click)="kapat()"></div>
+<!-- appTanimPenceresi: Tab pencere içinde döner, Esc kapatır, kapanınca odak pencereyi açan öğeye döner. -->
+<div appTanimPenceresi class="tz-modal" role="dialog" aria-modal="true" aria-labelledby="pmd-baslik"
+     aria-describedby="pmd-aciklama" tabindex="-1" (kapatIstendi)="kapat()">
+  <div class="tz-modal__header">
+    <span class="tz-modal__icon" aria-hidden="true"><i class="ri-user-star-line"></i></span>
+    <div class="tz-modal__title">
+      <h5 id="pmd-baslik">{{ 'PROJE_MUDURU.DEGISTIR' | translate }}</h5>
+      <p id="pmd-aciklama">{{ 'PROJE_MUDURU.DEGISTIR_ACIKLAMA' | translate }}</p>
+    </div>
+    <button type="button" class="tz-modal__close" [attr.aria-label]="'PROJE_MUDURU.KAPAT' | translate" (click)="kapat()">
+      <i class="ri-close-line" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <form class="tz-modal__body" novalidate autocomplete="off" (submit)="$event.preventDefault(); kaydet()">
+    @if (acilanProje(); as p) {
+      <div class="tz-summary pmd-ozet">
+        <i class="ri-folder-3-line" aria-hidden="true"></i>
+        <div>
+          <span>{{ 'PROJE_MUDURU.PROJE' | translate }}</span>
+          <strong>{{ p.projeNo }}@if (p.musteri) { · {{ p.musteri }} }</strong>
+          <span class="pmd-mevcut">
+            {{ 'PROJE_MUDURU.MEVCUT_MUDUR' | translate }}:
+            <b data-mevcut-mudur>{{ p.projeMuduru ?? ('PROJE_MUDURU.MUDUR_YOK' | translate) }}</b>
+          </span>
+        </div>
+      </div>
+    }
+
+    @if (cekideBilgi(); as bilgi) {
+      <p class="tz-note pmd-not" data-cekide-bilgi>
+        <i class="ri-file-text-line" aria-hidden="true"></i><span>{{ bilgi }}</span>
+      </p>
+    }
+
+    @if (hata(); as mesaj) {
+      <div class="pmd-hata" role="alert" data-hata>
+        <i class="ri-close-circle-line" aria-hidden="true"></i>
+        <strong>{{ mesaj }}</strong>
+      </div>
+    }
+
+    <div class="tz-form">
+      <label class="tz-field">
+        <span>{{ 'PROJE_MUDURU.KULLANICI_ARA' | translate }}</span>
+        <input #aramaAlani type="search" class="form-control" data-arama maxlength="100"
+               [placeholder]="'PROJE_MUDURU.KULLANICI_ARA_IPUCU' | translate" [value]="arama()"
+               aria-controls="pmd-kullanicilar" (input)="aramaDegisti(aramaAlani.value)" />
+      </label>
+
+      <div class="pmd-liste-kap">
+        <div id="pmd-kullanicilar" class="pmd-kullanicilar" role="radiogroup"
+             [attr.aria-label]="'PROJE_MUDURU.KULLANICILAR' | translate" [attr.aria-busy]="adayYukleniyor()"
+             [attr.aria-invalid]="alanHatasi() ? 'true' : null"
+             [attr.aria-describedby]="alanHatasi() ? 'pmd-alan-hatasi' : null">
+          @if (adayYukleniyor() && adaylar().length === 0) {
+            <p class="pmd-durum" role="status" data-aday-yukleniyor>
+              <i class="ri-loader-4-line tz-spin" aria-hidden="true"></i>
+              {{ 'PROJE_MUDURU.KULLANICILAR_YUKLENIYOR' | translate }}
+            </p>
+          } @else if (adayHatasi(); as mesaj) {
+            <p class="pmd-durum pmd-durum--hata" role="alert" data-aday-hatasi>{{ mesaj }}</p>
+          } @else if (adaylar().length === 0) {
+            <p class="pmd-durum" data-aday-bos>{{ 'PROJE_MUDURU.KULLANICI_BOS' | translate }}</p>
+          } @else {
+            @for (g of adayGorunumleri(); track g.aday.id) {
+              <label class="pmd-kullanici" [class.is-secili]="seciliKullaniciId() === g.aday.id"
+                     [attr.data-aday]="g.aday.id">
+                <input type="radio" name="pmd-kullanici" [value]="g.aday.id"
+                       [checked]="seciliKullaniciId() === g.aday.id" [disabled]="kaydediliyor()"
+                       (change)="kullaniciSec(g.aday.id)" />
+                <span class="pmd-kullanici__metin">
+                  <strong>{{ g.aday.adSoyad }}</strong>
+                  <small>{{ g.aday.rolAdi }}</small>
+                </span>
+                @if (g.mevcut) {
+                  <span class="pmd-mevcut-hap" data-mevcut>{{ 'PROJE_MUDURU.MEVCUT' | translate }}</span>
+                }
+              </label>
+            }
+          }
+        </div>
+        @if (sinirda()) {
+          <small class="pmd-sinir" data-aday-sinir>{{ 'PROJE_MUDURU.ADAY_SINIR' | translate }}</small>
+        }
+        @if (alanHatasi(); as anahtar) {
+          <small id="pmd-alan-hatasi" class="pmd-alan-hatasi">{{ anahtar | translate }}</small>
+        }
+      </div>
+    </div>
+    <!-- Enter ile gönderim: görünür düğmeler pencere altındadır, form dışındadır. -->
+    <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
+  </form>
+
+  <div class="tz-modal__footer">
+    <button type="button" class="tz-btn" data-vazgec [disabled]="kaydediliyor()" (click)="kapat()">
+      {{ 'PROJE_MUDURU.VAZGEC' | translate }}
+    </button>
+    <button type="button" class="tz-btn tz-btn--primary" data-kaydet [disabled]="kaydediliyor()" (click)="kaydet()">
+      @if (kaydediliyor()) {
+        <i class="ri-loader-4-line tz-spin" aria-hidden="true"></i>{{ 'PROJE_MUDURU.KAYDEDILIYOR' | translate }}
+      } @else {
+        <i class="ri-save-line" aria-hidden="true"></i>{{ 'PROJE_MUDURU.KAYDET' | translate }}
+      }
+    </button>
+  </div>
+</div>

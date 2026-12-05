@@ -358,7 +358,9 @@ describe('3K Sahası görünümü', () => {
       expect(kTipler).toEqual(['Normal', 'Field', 'Normal']);
       expect(c.gunGruplari()[0].etiket).toContain('November');
     } finally {
+      // Dil efekti localStorage'a yazar; geri dönüş akıtılmazsa 'en' kalır ve aynı koşudaki sonraki spec'ler İngilizce açılır.
       ts.switchLanguage('tr');
+      TestBed.tick();
     }
     expect(projeTipiEtiketAnahtari(ProjeTipi.Normal)).toBe('UCK_SAHA.TYPE_NORMAL');
     expect(projeTipiEtiketAnahtari(ProjeTipi.Saha)).toBe('UCK_SAHA.TYPE_FIELD');

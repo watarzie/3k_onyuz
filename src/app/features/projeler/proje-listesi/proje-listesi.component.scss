@@ -493,6 +493,83 @@
 }
 .pl-yok { color: #cbd5e1; }
 
+// ===== Proje müdürü: sütun, süzgeç ve revizyon farkı bilgisi =====
+.pl-mudur {
+  min-width: 140px;
+}
+.pl-mudur__ad {
+  overflow-wrap: anywhere;
+}
+// Çekide okunan ham ad atanmış kullanıcının adından farklıysa ikincil satır.
+.pl-mudur__cekide {
+  display: block;
+  max-width: 240px;
+  margin-top: 3px;
+  overflow: hidden;
+  color: var(--bodyColor);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pl-mudur-suzgec {
+  position: relative;
+  display: inline-flex;
+  width: 220px;
+  margin: 0;
+
+  i {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    transform: translateY(-50%);
+    color: var(--bodyColor);
+    font-size: 15px;
+    pointer-events: none;
+  }
+
+  select {
+    width: 100%;
+    height: 38px;
+    padding: 0 30px 0 34px;
+    border: 1px solid var(--borderColor);
+    border-radius: 9px;
+    background-color: var(--whiteColor);
+    color: var(--blackColor);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    outline: 0;
+    cursor: pointer;
+
+    &:focus {
+      border-color: var(--primaryColor);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primaryColor) 14%, transparent);
+    }
+
+    &.is-secili {
+      border-color: color-mix(in srgb, var(--primaryColor) 45%, var(--borderColor));
+      color: var(--primaryColor);
+    }
+  }
+}
+
+.pl-mudur-farki {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--infoColor) 25%, var(--borderColor));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--infoColor) 7%, var(--whiteColor));
+  color: color-mix(in srgb, var(--infoColor) 70%, var(--blackColor));
+  font-size: 12.5px;
+  line-height: 1.5;
+
+  i { font-size: 16px; line-height: 1.3; }
+  span { overflow-wrap: anywhere; }
+}
+
 .pl-adet {
   display: inline-flex;
   align-items: center;
@@ -1849,6 +1926,7 @@
     flex: 1;
   }
   .toolbar-search { width: 100%; }
+  .pl-mudur-suzgec { width: 100%; }
   .pl-secim { padding: 10px 16px; }
   .pl-sayfalama { flex-direction: column; align-items: stretch; padding: 14px 16px; }
   .pl-sayfalama__sol { justify-content: space-between; }
@@ -1920,6 +1998,8 @@
       min-width: 0;
     }
     > td.pl-c-genis { grid-column: 1 / -1; }
+    // Uzun müdür adı iki sütunlu kartı tablonun max-content genişliğiyle taşırmasın: hücre tam satırdır.
+    > td.pl-mudur { grid-column: 1 / -1; }
     > td.pl-c-islem {
       display: flex;
       grid-column: 1 / -1;
@@ -1930,6 +2010,7 @@
   }
   .pl-tamam,
   .pl-hazir { min-width: 0; }
+  .pl-mudur__cekide { max-width: 100%; }
   .shipment-date { grid-template-columns: 104px minmax(0, 1fr); }
 }
 

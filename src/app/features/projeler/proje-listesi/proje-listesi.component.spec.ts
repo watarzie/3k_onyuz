@@ -2,17 +2,27 @@ import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { ProjeTipi } from '../../../core/constants/enums';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
 import { ConfirmService } from '../../../core/services/confirm.service';
 import { PdfService } from '../../../core/services/pdf.service';
 import { PermissionService } from '../../../core/services/permission.service';
+import { ProjeMuduruService } from '../../../core/services/proje-muduru.service';
 import { ProjeService } from '../../../core/services/proje.service';
 import { SandikService } from '../../../core/services/sandik.service';
 import { SevkiyatService } from '../../../core/services/sevkiyat.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { ProjeBaglantiTuru, ProjeDto, SandikDto } from '../../../shared/models';
+import {
+  ApiResult,
+  CekiRevizyonOnizlemeSonuc,
+  CekiYuklemeResultDto,
+  ProjeBaglantiTuru,
+  ProjeDto,
+  ProjeMuduruDurumu,
+  ProjeMuduruSecenegi,
+  SandikDto,
+} from '../../../shared/models';
 import { TopluSevkComponent } from '../toplu-sevk/toplu-sevk.component';
 import { ProjeListesiComponent } from './proje-listesi.component';
 import {
@@ -44,9 +54,14 @@ describe('Proje listesi: sevk edilen saha/yedek görünürlüğü (G1) ve toplu 
   let sandikApi: jasmine.SpyObj<SandikService>;
   let sevkiyatApi: jasmine.SpyObj<SevkiyatService>;
   let confirm: jasmine.SpyObj<ConfirmService>;
+  let muduruApi: jasmine.SpyObj<ProjeMuduruService>;
+  let secenekListesi: ProjeMuduruSecenegi[] = [];
 
   function setup(data: Record<string, unknown>) {
-    projeApi = jasmine.createSpyObj<ProjeService>('ProjeService', ['getProjeListesi', 'fotografBaglantisiEkle', 'fotografBaglantisiGuncelle', 'fotografBaglantisiSil']);
+    projeApi = jasmine.createSpyObj<ProjeService>('ProjeService', ['getProjeListesi', 'fotografBaglantisiEkle', 'fotografBaglantisiGuncelle', 'fotografBaglantisiSil', 'projeMuduruAta', 'cekiYukle']);
+    muduruApi = jasmine.createSpyObj<ProjeMuduruService>('ProjeMuduruService', ['secenekler', 'adaylar']);
+    muduruApi.secenekler.and.callFake(() => of({ isSuccess: true, value: secenekListesi }));
+    muduruApi.adaylar.and.returnValue(of({ isSuccess: true, value: [] }));
     projeApi.getProjeListesi.and.callFake((sayfa = 1, _boyut?: number, _tip?: number, arama?: string) => {
       const eslesen = arama ? listeOgeleri.filter(p => p.projeNo.includes(arama)) : listeOgeleri;
       const boy = sayfaBoyu ?? Math.max(eslesen.length, 1);
@@ -73,6 +88,7 @@ describe('Proje listesi: sevk edilen saha/yedek görünürlüğü (G1) ve toplu 
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { data } } },
         { provide: ProjeService, useValue: projeApi },
+        { provide: ProjeMuduruService, useValue: muduruApi },
         { provide: SandikService, useValue: sandikApi },
         { provide: SevkiyatService, useValue: sevkiyatApi },
         { provide: PdfService, useValue: pdf },
@@ -95,6 +111,7 @@ describe('Proje listesi: sevk edilen saha/yedek görünürlüğü (G1) ve toplu 
     yazma.clear();
     listeOgeleri = [saha, yedek];
     sayfaBoyu = null;
+    secenekListesi = [];
     confirm =jasmine.createSpyObj<ConfirmService>('ConfirmService', ['ask']);
   });
 
@@ -741,6 +758,450 @@ describe('Proje listesi: sevk edilen saha/yedek görünürlüğü (G1) ve toplu 
       const { c } = setup(sahaYonetimi);
       c.fotografPenceresiniAc(saha);
       expect(c.fotografProje()).toBeNull();
+    });
+  });
+
+  describe('proje müdürü (sütun, sunucu süzgeci, ata/kaldır, geçmiş doldurma, çeki bildirimleri)', () => {
+    const aktifProjeler = { menuKod: YETKI.PROJE.AKTIF_PROJELER };
+    // Sentetik adlar.
+    const mudurlu = () => proje(1, ProjeTipi.Normal, {
+      projeMuduruKullaniciId: 5, projeMuduru: 'Deniz Örnek', cekidekiProjeMuduru: 'D. ORNEK',
+    });
+    const mudursuz = () => proje(4, ProjeTipi.Normal, {
+      projeMuduruKullaniciId: null, projeMuduru: null, cekidekiProjeMuduru: null,
+    });
+    const listeArgumanlari = () => projeApi.getProjeListesi.calls.mostRecent().args;
+    const atayabilir = () => {
+      okuma.add(YETKI.PROJE.AKTIF_PROJELER);
+      okuma.add(YETKI.PROJE.TUM_PROJELER);
+      yazma.add(YETKI.PROJE_MUDURLERI);
+    };
+
+    it('sütun atanmış kullanıcıyı, farklıysa çekideki adı ikincil metin olarak, müdür yoksa "—" gösterir', () => {
+      listeOgeleri = [mudurlu(), mudursuz()];
+      const { fixture } = setup(aktifProjeler);
+      const el = fixture.nativeElement as HTMLElement;
+      expect(Array.from(el.querySelectorAll('[data-proje-muduru]')).map(e => e.textContent?.trim()))
+        .toEqual(['Deniz Örnek']);
+      expect(el.querySelector('[data-cekideki-mudur]')?.textContent?.trim()).toBe('Çekide: D. ORNEK');
+      expect(el.querySelectorAll('[data-proje-muduru-yok]').length).toBe(1);
+      expect(Array.from(el.querySelectorAll('thead th')).map(th => th.textContent?.trim())).toContain('Proje Müdürü');
+    });
+
+    it('süzgeç sunucuya projeMuduruKullaniciId gönderir ve ilk sayfaya döner; seçenek yoksa süzgeç çizilmez', () => {
+      const bos = setup(aktifProjeler);
+      expect((bos.fixture.nativeElement as HTMLElement).querySelector('[data-mudur-suzgeci]')).toBeNull();
+      TestBed.resetTestingModule();
+
+      secenekListesi = [{ id: 5, adSoyad: 'Deniz Örnek' }, { id: 7, adSoyad: 'Ece Deneme' }];
+      const { fixture, c } = setup(aktifProjeler);
+      const secim = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('[data-mudur-suzgeci]')!;
+      expect(Array.from(secim.options).map(o => o.textContent?.trim()))
+        .toEqual(['Tüm proje müdürleri', 'Deniz Örnek', 'Ece Deneme']);
+      expect(listeArgumanlari()[5]).toBeUndefined();
+
+      c.currentPage.set(2);
+      secim.value = '7';
+      secim.dispatchEvent(new Event('change'));
+      expect(c.projeMuduruFiltresi()).toBe(7);
+      expect(listeArgumanlari()[0]).toBe(1);
+      expect(listeArgumanlari()[5]).toBe(7);
+
+      const cagri = projeApi.getProjeListesi.calls.count();
+      c.setProjeMuduruFiltresi('7');
+      expect(projeApi.getProjeListesi.calls.count()).toBe(cagri);
+      c.setProjeMuduruFiltresi('');
+      expect(listeArgumanlari()[5]).toBeUndefined();
+    });
+
+    it('seçenekler yenilenince seçili müdür listede yoksa süzgeç bırakılır ve liste süzgeçsiz ilk sayfadan yenilenir', () => {
+      listeOgeleri = [proje(1, ProjeTipi.Normal, { projeMuduruKullaniciId: 7, projeMuduru: 'Ece Deneme' })];
+      secenekListesi = [{ id: 5, adSoyad: 'Deniz Örnek' }, { id: 7, adSoyad: 'Ece Deneme' }];
+      atayabilir();
+      const { fixture, c } = setup(aktifProjeler);
+      c.setProjeMuduruFiltresi('7');
+      c.currentPage.set(3);
+
+      // Seçili müdür hâlâ seçeneklerde: süzgeç ve sayfa korunur, ek liste isteği yok.
+      let cagri = projeApi.getProjeListesi.calls.count();
+      c.projeMuduruAtandi();
+      expect(c.projeMuduruFiltresi()).toBe(7);
+      expect(projeApi.getProjeListesi.calls.count()).toBe(cagri + 1);
+      expect(listeArgumanlari()[5]).toBe(7);
+
+      // Son projesinden kaldırıldı: seçeneklerden düştü.
+      secenekListesi = [{ id: 5, adSoyad: 'Deniz Örnek' }];
+      cagri = projeApi.getProjeListesi.calls.count();
+      c.projeMuduruAtandi();
+      expect(c.projeMuduruFiltresi()).toBeNull();
+      expect(c.currentPage()).toBe(1);
+      expect(projeApi.getProjeListesi.calls.count()).toBe(cagri + 2);
+      expect(listeArgumanlari()[0]).toBe(1);
+      expect(listeArgumanlari()[5]).toBeUndefined();
+      fixture.detectChanges();
+      const secim = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('[data-mudur-suzgeci]')!;
+      expect(secim.value).toBe('');
+
+      // Seçenekler tümüyle boşalırsa (kutu çizilmez) süzgeç yine bırakılır.
+      c.setProjeMuduruFiltresi('5');
+      secenekListesi = [];
+      c.gecmisDoldurmaUygulandi();
+      expect(c.projeMuduruFiltresi()).toBeNull();
+      expect(listeArgumanlari()[5]).toBeUndefined();
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-mudur-suzgeci]')).toBeNull();
+    });
+
+    it('tip süzgeci değişince seçenekler yeni kapsamla yeniden istenir; seçili müdür düşerse süzgeç bırakılır', () => {
+      secenekListesi = [{ id: 5, adSoyad: 'Deniz Örnek' }, { id: 7, adSoyad: 'Ece Deneme' }];
+      const { c } = setup(aktifProjeler);
+      expect(muduruApi.secenekler.calls.mostRecent().args[0]).toEqual({ projeTipiId: undefined, isSevkEdilen: false });
+      c.setProjeMuduruFiltresi('7');
+
+      // Saha projelerinde yalnız 5 numaralı kullanıcı müdür.
+      secenekListesi = [{ id: 5, adSoyad: 'Deniz Örnek' }];
+      c.setProjeTipiFilter(ProjeTipi.Saha);
+      expect(muduruApi.secenekler.calls.mostRecent().args[0]).toEqual({ projeTipiId: ProjeTipi.Saha, isSevkEdilen: false });
+      expect(c.projeMuduruSecenekleri()).toEqual([{ id: 5, adSoyad: 'Deniz Örnek' }]);
+      expect(c.projeMuduruFiltresi()).toBeNull();
+      expect(listeArgumanlari()[2]).toBe(ProjeTipi.Saha);
+      expect(listeArgumanlari()[5]).toBeUndefined();
+
+      // Aynı tip yeniden seçilirse istek gitmez.
+      const cagri = muduruApi.secenekler.calls.count();
+      c.setProjeTipiFilter(ProjeTipi.Saha);
+      expect(muduruApi.secenekler.calls.count()).toBe(cagri);
+    });
+
+    it('sırasız gelen seçenek yanıtlarında yalnız son istek işlenir (eski yanıt yenisini ezmez)', () => {
+      secenekListesi = [{ id: 5, adSoyad: 'Deniz Örnek' }, { id: 7, adSoyad: 'Ece Deneme' }];
+      const { c } = setup(aktifProjeler);
+      c.setProjeMuduruFiltresi('7');
+      const eski = new Subject<ApiResult<ProjeMuduruSecenegi[]>>();
+      const yeni = new Subject<ApiResult<ProjeMuduruSecenegi[]>>();
+      muduruApi.secenekler.and.returnValues(eski, yeni);
+
+      c.setProjeTipiFilter(ProjeTipi.Saha);
+      c.setProjeTipiFilter(ProjeTipi.Normal);
+      expect(eski.observed).withContext('eski istek iptal edildi').toBeFalse();
+      yeni.next({ isSuccess: true, value: [{ id: 7, adSoyad: 'Ece Deneme' }] });
+      // Eski yanıt geç gelir: 7 numaralı müdürü içermese de süzgeç bırakılmaz.
+      eski.next({ isSuccess: true, value: [{ id: 5, adSoyad: 'Deniz Örnek' }] });
+      expect(c.projeMuduruSecenekleri()).toEqual([{ id: 7, adSoyad: 'Ece Deneme' }]);
+      expect(c.projeMuduruFiltresi()).toBe(7);
+      expect(listeArgumanlari()[5]).toBe(7);
+    });
+
+    for (const [ad, data, kapsam] of [
+      ['Aktif Projeler', { menuKod: YETKI.PROJE.AKTIF_PROJELER }, { projeTipiId: undefined, isSevkEdilen: false }],
+      ['Sevk Edilen', { menuKod: YETKI.PROJE.SEVK_EDILEN }, { projeTipiId: undefined, isSevkEdilen: true }],
+      ['Sandık Yönetimi', { menuKod: YETKI.SANDIK.YONETIMI, projeTipi: ProjeTipi.Normal },
+        { projeTipiId: ProjeTipi.Normal, isSevkEdilen: false }],
+      ['saha', { menuKod: YETKI.SAHA.YONETIMI, projeTipi: ProjeTipi.Saha },
+        { projeTipiId: ProjeTipi.Saha, isSevkEdilen: false }],
+      ['yedek', { menuKod: YETKI.YEDEK.YONETIMI, projeTipi: ProjeTipi.Yedek },
+        { projeTipiId: ProjeTipi.Yedek, isSevkEdilen: false }],
+    ] as const) {
+      it(`${ad} bağlamında müdür seçenekleri listenin kapsamıyla istenir`, () => {
+        setup(data);
+        expect(muduruApi.secenekler).toHaveBeenCalledOnceWith({ ...kapsam });
+        const [, , projeTipiId, , isSevkEdilen] = listeArgumanlari();
+        expect({ projeTipiId, isSevkEdilen }).toEqual({ ...kapsam });
+      });
+    }
+
+    it('ata/kaldır işlemi proje-mudurleri W, proje-tum-projeler R ve projenin okuma iznini birlikte ister', () => {
+      const sahaMudurlu = proje(2, ProjeTipi.Saha, { projeMuduruKullaniciId: 5, projeMuduru: 'Deniz Örnek' });
+      listeOgeleri = [mudurlu(), mudursuz(), sahaMudurlu];
+      okuma.add(YETKI.PROJE.AKTIF_PROJELER);
+      const izinsiz = setup(aktifProjeler);
+      expect(izinsiz.c.projeMuduruAtanabilirIds().size).toBe(0);
+      expect((izinsiz.fixture.nativeElement as HTMLElement).querySelector('[data-proje-muduru-degistir]')).toBeNull();
+      TestBed.resetTestingModule();
+
+      yazma.add(YETKI.PROJE_MUDURLERI);
+      const tumProjelerYok = setup(aktifProjeler);
+      // proje-tum-projeler R eksik: sunucu atamayı reddeder, işlem çıkmaz.
+      expect(tumProjelerYok.c.projeMuduruAtanabilirIds().size).toBe(0);
+      TestBed.resetTestingModule();
+
+      okuma.add(YETKI.PROJE.TUM_PROJELER);
+      const { fixture, c } = setup(aktifProjeler);
+      // Saha projesi için saha tipinin okuma izni yok: sunucu da reddeder.
+      expect([...c.projeMuduruAtanabilirIds()]).toEqual([1, 4]);
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelectorAll('[data-proje-muduru-degistir]').length).toBe(2);
+      expect(el.querySelector('[data-proje-muduru-degistir]')?.textContent?.trim()).toBe('Proje müdürünü ata / değiştir');
+      // Kaldır yalnız müdürü olan satırda.
+      expect(el.querySelectorAll('[data-proje-muduru-kaldir]').length).toBe(1);
+
+      c.projeMuduruDegistir(sahaMudurlu);
+      expect(c.projeMuduruProje()).toBeNull();
+      c.projeMuduruDegistir(c.projeler()[0]);
+      fixture.detectChanges();
+      expect(el.querySelector('app-proje-muduru-degistir')).not.toBeNull();
+      // Pencere kullanıcı adaylarını kendisi arar.
+      expect(muduruApi.adaylar).toHaveBeenCalledOnceWith('');
+
+      const listeCagrisi = projeApi.getProjeListesi.calls.count();
+      const secenekCagrisi = muduruApi.secenekler.calls.count();
+      c.projeMuduruAtandi();
+      fixture.detectChanges();
+      expect(c.projeMuduruProje()).toBeNull();
+      expect(el.querySelector('app-proje-muduru-degistir')).toBeNull();
+      expect(projeApi.getProjeListesi.calls.count()).toBe(listeCagrisi + 1);
+      // Atama süzgeçteki kullanıcı kümesini değiştirebilir: seçenekler her atamada yenilenir.
+      expect(muduruApi.secenekler.calls.count()).toBe(secenekCagrisi + 1);
+    });
+
+    it('müdürü kaldırma açık onay ister (ad düz metin), kullaniciId: null gönderir; 202 ve hata listeyi yenilemez', async () => {
+      listeOgeleri = [proje(1, ProjeTipi.Normal, { projeMuduruKullaniciId: 5, projeMuduru: '<b>Deniz</b>' })];
+      atayabilir();
+      const { c } = setup(aktifProjeler);
+      const p = c.projeler()[0];
+
+      confirm.ask.and.resolveTo(false);
+      await c.projeMuduruKaldir(p);
+      expect(projeApi.projeMuduruAta).not.toHaveBeenCalled();
+      const onay = confirm.ask.calls.mostRecent().args[0];
+      expect(onay.message).toContain('&lt;b&gt;Deniz&lt;/b&gt;');
+      expect(onay.message).not.toContain('<b>Deniz');
+      expect(onay.type).toBe('warning');
+      // Çekide ad yok: yazılış cümlesi olmayan metin.
+      expect(onay.message).toBe(
+        '<strong>P-1</strong> projesinin proje müdürü (<strong>&lt;b&gt;Deniz&lt;/b&gt;</strong>) kaldırılsın mı?');
+
+      // Çekide ad varsa metin yazılışın artık otomatik atanmayacağını da söyler.
+      await c.projeMuduruKaldir({ ...p, cekidekiProjeMuduru: 'D. ORNEK' });
+      expect(confirm.ask.calls.mostRecent().args[0].message)
+        .toContain('bu yazılış artık bu kullanıcıya otomatik atanmaz');
+
+      confirm.ask.and.resolveTo(true);
+      projeApi.projeMuduruAta.and.returnValue(of({ isSuccess: true, statusCode: 202 }));
+      let listeCagrisi = projeApi.getProjeListesi.calls.count();
+      await c.projeMuduruKaldir(p);
+      expect(projeApi.projeMuduruAta).toHaveBeenCalledWith(1, { kullaniciId: null });
+      expect(toast.info).toHaveBeenCalledWith('İstek onaya gönderildi; onaylanınca uygulanır.');
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(projeApi.getProjeListesi.calls.count()).toBe(listeCagrisi);
+
+      projeApi.projeMuduruAta.and.returnValue(of({ isSuccess: false, error: 'Projeyi görme izniniz yok.' }));
+      await c.projeMuduruKaldir(p);
+      expect(toast.error).toHaveBeenCalledWith('Projeyi görme izniniz yok.');
+      expect(projeApi.getProjeListesi.calls.count()).toBe(listeCagrisi);
+
+      projeApi.projeMuduruAta.and.returnValue(of({ isSuccess: true, value: {
+        projeId: 1, kullaniciId: null, kullaniciAdSoyad: null, yazilisHatirlandi: false } }));
+      listeCagrisi = projeApi.getProjeListesi.calls.count();
+      const secenekCagrisi = muduruApi.secenekler.calls.count();
+      await c.projeMuduruKaldir(p);
+      expect(toast.success).toHaveBeenCalledWith('Proje müdürü kaldırıldı.');
+      expect(projeApi.getProjeListesi.calls.count()).toBe(listeCagrisi + 1);
+      expect(muduruApi.secenekler.calls.count()).toBe(secenekCagrisi + 1);
+    });
+
+    it('müdürü olmayan projede kaldırma isteği gitmez (çekide adı olsa bile)', async () => {
+      listeOgeleri = [proje(1, ProjeTipi.Normal, {
+        projeMuduruKullaniciId: null, projeMuduru: null, cekidekiProjeMuduru: 'D. ORNEK' })];
+      atayabilir();
+      const { c, fixture } = setup(aktifProjeler);
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-proje-muduru-kaldir]')).toBeNull();
+      await c.projeMuduruKaldir(c.projeler()[0]);
+      expect(confirm.ask).not.toHaveBeenCalled();
+      expect(projeApi.projeMuduruAta).not.toHaveBeenCalled();
+    });
+
+    it('ad ve proje no içindeki $ kalıpları değiştirme kalıbı olarak işlenmez (onay, çekide, bildirim)', async () => {
+      const ad = 'A $` B $& C $1';
+      listeOgeleri = [proje(1, ProjeTipi.Normal, {
+        projeNo: "P-$'", projeMuduruKullaniciId: 5, projeMuduru: ad, cekidekiProjeMuduru: ad + ' (çeki)',
+      })];
+      atayabilir();
+      const { c } = setup(aktifProjeler);
+      confirm.ask.and.resolveTo(false);
+      await c.projeMuduruKaldir(c.projeler()[0]);
+      const mesaj = confirm.ask.calls.mostRecent().args[0].message;
+      // Ad düz metne çevrilir (& → &amp;); $ kalıpları olduğu gibi kalır.
+      expect(mesaj).toContain('<strong>A $` B $&amp; C $1</strong>');
+      expect(mesaj).toContain('<strong>P-$&#39;</strong>');
+      expect(c.projeMuduruHucreleri().get(1)?.cekideMetni).toBe('Çekide: ' + ad + ' (çeki)');
+
+      projeApi.cekiYukle.and.returnValue(of({ isSuccess: true, value: {
+        cekiId: 1, projeId: 1, projeNo: 'P-1', satirSayisi: 1, sandikSayisi: 1, projeMuduruAdi: ad,
+        projeMuduruKullaniciAdSoyad: null, projeMuduruDurumu: ProjeMuduruDurumu.KullaniciBulunamadi,
+        mesaj: 'Çeki yüklendi.',
+      } }));
+      c.uploadMode.set('normal');
+      c.selectedFile.set(new File(['x'], 'ceki.xlsx'));
+      c.uploadCeki();
+      expect(toast.warning).toHaveBeenCalledWith(
+        'Çekideki proje müdürü (' + ad + ') sistemde kullanıcı olarak bulunamadı; projeyi listeden elle atayabilirsiniz.',
+        8000);
+    });
+
+    describe('geçmiş projelere doldurma ("Diğer" menüsü)', () => {
+      const sevkEdilen = { menuKod: YETKI.PROJE.SEVK_EDILEN };
+      const menudeVar = (el: HTMLElement) => el.querySelector('.pl-diger [data-gecmis-doldurma]') !== null;
+
+      it('Aktif Projeler ve Sevk Edilen listelerinde iki izinle görünür', () => {
+        okuma.add(YETKI.PROJE.TUM_PROJELER);
+        yazma.add(YETKI.PROJE_MUDURLERI);
+        for (const data of [aktifProjeler, sevkEdilen]) {
+          const { c } = setup(data);
+          expect(c.gecmisDoldurmaGorunur()).withContext(data.menuKod).toBeTrue();
+          TestBed.resetTestingModule();
+        }
+      });
+
+      it('modül listelerinde (sandık, saha, yedek yönetimi) ve izin eksikken görünmez', () => {
+        okuma.add(YETKI.PROJE.TUM_PROJELER);
+        yazma.add(YETKI.PROJE_MUDURLERI);
+        for (const data of [
+          { menuKod: YETKI.SANDIK.YONETIMI, projeTipi: ProjeTipi.Normal },
+          { menuKod: YETKI.SAHA.YONETIMI, projeTipi: ProjeTipi.Saha },
+          { menuKod: YETKI.YEDEK.YONETIMI, projeTipi: ProjeTipi.Yedek },
+        ]) {
+          const { c } = setup(data);
+          expect(c.gecmisDoldurmaGorunur()).withContext(data.menuKod).toBeFalse();
+          TestBed.resetTestingModule();
+        }
+        okuma.delete(YETKI.PROJE.TUM_PROJELER);
+        expect(setup(aktifProjeler).c.gecmisDoldurmaGorunur()).withContext('proje-tum-projeler R eksik').toBeFalse();
+        TestBed.resetTestingModule();
+        okuma.add(YETKI.PROJE.TUM_PROJELER);
+        yazma.delete(YETKI.PROJE_MUDURLERI);
+        okuma.add(YETKI.PROJE_MUDURLERI);
+        expect(setup(aktifProjeler).c.gecmisDoldurmaGorunur()).withContext('proje-mudurleri R yetmez').toBeFalse();
+      });
+
+      it('menü öğesi pencereyi açar; uygulama liste ve süzgeci yeniler, kapatma pencereyi kaldırır', () => {
+        okuma.add(YETKI.PROJE.TUM_PROJELER);
+        yazma.add(YETKI.PROJE_MUDURLERI);
+        const { c, fixture } = setup(aktifProjeler);
+        const el = fixture.nativeElement as HTMLElement;
+        expect(menudeVar(el)).toBeTrue();
+        (el.querySelector('[data-gecmis-doldurma]') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        expect(el.querySelector('app-gecmis-doldurma')).not.toBeNull();
+
+        const listeCagrisi = projeApi.getProjeListesi.calls.count();
+        const secenekCagrisi = muduruApi.secenekler.calls.count();
+        c.gecmisDoldurmaUygulandi();
+        expect(projeApi.getProjeListesi.calls.count()).toBe(listeCagrisi + 1);
+        expect(muduruApi.secenekler.calls.count()).toBe(secenekCagrisi + 1);
+        // Pencere sonucu ve kalanı göstermek için açık kalır.
+        expect(c.gecmisDoldurmaAcik()).toBeTrue();
+
+        c.gecmisDoldurmaAcik.set(false);
+        fixture.detectChanges();
+        expect(el.querySelector('app-gecmis-doldurma')).toBeNull();
+      });
+
+      it('izin yoksa menüde yoktur ve açma çağrısı pencereyi açmaz', () => {
+        const { c, fixture } = setup(aktifProjeler);
+        expect(menudeVar(fixture.nativeElement as HTMLElement)).toBeFalse();
+        c.gecmisDoldurmaAc();
+        expect(c.gecmisDoldurmaAcik()).toBeFalse();
+      });
+    });
+
+    describe('ana çeki yükleme bildirimi', () => {
+      const sonuc = (
+        durum: ProjeMuduruDurumu | 0, cekideki: string | null, kullanici: string | null = null, mesaj = 'Çeki yüklendi.',
+      ): CekiYuklemeResultDto => ({
+        cekiId: 1, projeId: 1, projeNo: 'P-1', satirSayisi: 3, sandikSayisi: 1,
+        projeMuduruAdi: cekideki, projeMuduruKullaniciAdSoyad: kullanici, projeMuduruDurumu: durum, mesaj,
+      });
+      const yukle = (c: ProjeListesiComponent, deger: CekiYuklemeResultDto) => {
+        projeApi.cekiYukle.and.returnValue(of({ isSuccess: true, value: deger }));
+        c.uploadMode.set('normal');
+        c.selectedFile.set(new File(['x'], 'ceki.xlsx'));
+        c.uploadCeki();
+      };
+
+      it('çekide müdür yoksa (3) yalnız sunucu mesajı uyarı olarak gösterilir', () => {
+        const { c } = setup(aktifProjeler);
+        const mesaj = 'Çeki yüklendi; çekide proje müdürü bulunamadı, proje müdürsüz kaydedildi.';
+        yukle(c, sonuc(ProjeMuduruDurumu.CekideYok, null, null, mesaj));
+        expect(toast.warning).toHaveBeenCalledOnceWith(mesaj, 8000);
+        expect(toast.success).not.toHaveBeenCalled();
+        expect(toast.info).not.toHaveBeenCalled();
+      });
+
+      for (const [durum, beklenen] of [
+        [ProjeMuduruDurumu.Atandi, 'Proje müdürü atandı: Deniz Örnek'],
+        [ProjeMuduruDurumu.MevcutKorundu, 'Projenin mevcut müdürü korundu: Deniz Örnek'],
+      ] as const) {
+        it(`durum ${durum}: sunucunun başarı mesajının ardından atanmış kullanıcıyla bilgi`, () => {
+          const { c } = setup(aktifProjeler);
+          yukle(c, sonuc(durum, 'D. ORNEK', 'Deniz Örnek'));
+          expect(toast.success).toHaveBeenCalledOnceWith('Çeki yüklendi.');
+          expect(toast.info).toHaveBeenCalledOnceWith(beklenen, 6000);
+          expect(toast.warning).not.toHaveBeenCalled();
+        });
+      }
+
+      for (const [durum, beklenen] of [
+        [ProjeMuduruDurumu.KullaniciBulunamadi,
+          'Çekideki proje müdürü (D. ORNEK) sistemde kullanıcı olarak bulunamadı; projeyi listeden elle atayabilirsiniz.'],
+        [ProjeMuduruDurumu.BirdenCokKullanici,
+          'Çekideki ad (D. ORNEK) birden çok kullanıcıyla eşleşiyor; projeyi elle atayın.'],
+      ] as const) {
+        it(`durum ${durum}: sayılarla başarı ve çekideki adla elle atama uyarısı`, () => {
+          const { c } = setup(aktifProjeler);
+          yukle(c, sonuc(durum, 'D. ORNEK', null, 'Çeki yüklendi; sunucu açıklaması.'));
+          expect(toast.success).toHaveBeenCalledOnceWith('Çeki başarıyla yüklendi! 3 satır, 1 sandık oluşturuldu.');
+          expect(toast.warning).toHaveBeenCalledOnceWith(beklenen, 8000);
+          expect(toast.info).not.toHaveBeenCalled();
+        });
+      }
+
+      it('yedek yüklemesi (0) müdür bildirimi üretmez', () => {
+        const { c } = setup(aktifProjeler);
+        yukle(c, sonuc(0, null));
+        expect(toast.success).toHaveBeenCalledOnceWith('Çeki yüklendi.');
+        expect(toast.info).not.toHaveBeenCalled();
+        expect(toast.warning).not.toHaveBeenCalled();
+      });
+
+      it('yalnız çekideki ad bir kullanıcıya atandıysa (1) müdür süzgeci seçenekleri yenilenir', () => {
+        const { c } = setup(aktifProjeler);
+        const ilk = muduruApi.secenekler.calls.count();
+        for (const durum of [ProjeMuduruDurumu.KullaniciBulunamadi, ProjeMuduruDurumu.CekideYok,
+          ProjeMuduruDurumu.MevcutKorundu, ProjeMuduruDurumu.BirdenCokKullanici]) {
+          yukle(c, sonuc(durum, 'D. ORNEK', 'Deniz Örnek'));
+        }
+        expect(muduruApi.secenekler.calls.count()).toBe(ilk);
+        yukle(c, sonuc(ProjeMuduruDurumu.Atandi, 'D. ORNEK', 'Deniz Örnek'));
+        expect(muduruApi.secenekler.calls.count()).toBe(ilk + 1);
+      });
+    });
+
+    it('revizyon ön izlemesinde müdür farkı adlarla (atanmamışsa "Atanmamış") ve elle atama yoluyla gösterilir', () => {
+      const { c } = setup(aktifProjeler);
+      const onizleme = (ek: Partial<CekiRevizyonOnizlemeSonuc>) => ({ ...ek }) as CekiRevizyonOnizlemeSonuc;
+      const yol = 'Proje müdürü değişmez; gerekirse proje listesinden elle atayın.';
+      c.revisionPreview.set(onizleme({
+        projeMuduruFarkli: true, cekidekiProjeMuduru: 'D. ORNEK', kayitliProjeMuduru: 'Ece Deneme',
+      }));
+      expect(c.revizyonMuduruBilgisi()).toBe('Çekideki proje müdürü: D. ORNEK · Kayıtlı: Ece Deneme. ' + yol);
+      c.revisionPreview.set(onizleme({ projeMuduruFarkli: true, cekidekiProjeMuduru: 'D. ORNEK', kayitliProjeMuduru: null }));
+      expect(c.revizyonMuduruBilgisi()).toBe('Çekideki proje müdürü: D. ORNEK · Kayıtlı: Atanmamış. ' + yol);
+      // Çekide ad yoksa yalnız elle atama yolu.
+      c.revisionPreview.set(onizleme({ projeMuduruFarkli: true, cekidekiProjeMuduru: ' ', kayitliProjeMuduru: 'Ece' }));
+      expect(c.revizyonMuduruBilgisi()).toBe(yol);
+      // $ kalıpları değiştirme kalıbı olarak işlenmez.
+      c.revisionPreview.set(onizleme({ projeMuduruFarkli: true, cekidekiProjeMuduru: 'A $` $&', kayitliProjeMuduru: "B $'" }));
+      expect(c.revizyonMuduruBilgisi()).toBe("Çekideki proje müdürü: A $` $& · Kayıtlı: B $'. " + yol);
+    });
+
+    it('revizyon ön izlemesinde fark ya da alan yoksa (eski görüntü) kutu çıkmaz', () => {
+      const { c } = setup(aktifProjeler);
+      const onizleme = (ek: Partial<CekiRevizyonOnizlemeSonuc>) => ({ ...ek }) as CekiRevizyonOnizlemeSonuc;
+      c.revisionPreview.set(onizleme({ projeMuduruFarkli: false, cekidekiProjeMuduru: 'A', kayitliProjeMuduru: 'B' }));
+      expect(c.revizyonMuduruBilgisi()).toBeNull();
+      c.revisionPreview.set(onizleme({}));
+      expect(c.revizyonMuduruBilgisi()).toBeNull();
     });
   });
 });

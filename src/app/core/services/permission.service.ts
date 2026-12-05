@@ -6,6 +6,12 @@ import { YetkiTipi } from '../constants/enums';
 import { normalizeMenuTree } from './menu-permission-tree';
 
 /**
+ * İzin denetimi için gereken en küçük arayüz: saf izin yardımcıları servisin tamamı yerine bunu alır (PermissionService
+ * karşılar; testlerde düz nesne verilebilir).
+ */
+export type IzinOkuyucu = Pick<PermissionService, 'hasAccess' | 'canWrite'>;
+
+/**
  * Yetki Servisi — Backend-driven RBAC.
  *
  * GÜVENLİK PRENSİBİ:

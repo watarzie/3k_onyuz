@@ -43,6 +43,25 @@ export const API = {
     SEVK_TARIHI_GUNCELLE: `${BASE}/proje/sevk-tarihi-guncelle`,
     FOTOGRAF_BAGLANTILARI: (id: number) => `${BASE}/proje/${id}/fotograf-baglantilari`,
     FOTOGRAF_BAGLANTISI: (id: number, baglantiId: number) => `${BASE}/proje/${id}/fotograf-baglantilari/${baglantiId}`,
+    /**
+     * PUT: projeye müdür (sistem kullanıcısı) atar ({ kullaniciId }); null müdürü kaldırır. Projenin tipinin okuma
+     * izni, proje-mudurleri W ve proje-tum-projeler R.
+     */
+    PROJE_MUDURU: (id: number) => `${BASE}/proje/${id}/proje-muduru`,
+    /**
+     * GET: proje listesi süzgecinin seçenekleri ([{ id, adSoyad }]: kapsamdaki projelerde müdür olan kullanıcılar);
+     * projeTipiId ve isSevkEdilen listenin isteğiyle aynı gönderilir (proje listesi izniyle aynı politika).
+     */
+    PROJE_MUDURU_SECENEKLERI: `${BASE}/proje/proje-muduru-secenekleri`,
+    /** GET: atama penceresinin kullanıcı adayları (arama; [{ id, adSoyad, rolAdi }], en fazla 50). İzin atamayla aynı. */
+    PROJE_MUDURU_ADAYLARI: `${BASE}/proje/proje-muduru-adaylari`,
+    /**
+     * GET: geçmiş projelere müdür doldurma önizlemesi (sayfa, boyut, durum, yenile); veri değiştirmez. yenile=true
+     * kayıtlı çeki dosyalarını yeniden tarar (ağır, hız sınırlı 429). proje-mudurleri W ve proje-tum-projeler R.
+     */
+    PROJE_MUDURU_DOLDURMA_ONIZLE: `${BASE}/proje/proje-muduru-gecmis-doldurma/onizle`,
+    /** POST: önizlenen planı uygular ({ planOzeti, enFazlaProje? }); plan güncel değilse 409. İzin önizlemeyle aynı. */
+    PROJE_MUDURU_DOLDURMA: `${BASE}/proje/proje-muduru-gecmis-doldurma`,
     DELETE: (id: number) => `${BASE}/proje/${id}`,
   },
   /** Tır seferi (çok projeli toplu sevk), sefer listesi ve sevkiyat istatistikleri. */

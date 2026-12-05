@@ -21,7 +21,17 @@ export const YETKI = {
     PLANLANAN_SEVK_TARIHI: 'planlanan-sevk-tarihi',
     /** Proje fotoğraf bağlantısı; bütün proje listelerinde aynı kod: R görür ve açar, W ekler/düzenler/kaldırır. */
     FOTOGRAF_BAGLANTISI: 'proje-fotograf-baglantisi',
+    /**
+     * Bütün projeleri görme (R): izni olan kullanıcı proje müdüründen bağımsız bütün projeleri görür, olmayan yalnız
+     * kendisine proje müdürü olarak atanmış projeleri. Kenar menüde görünmeyen, rotasız kök düğümdür.
+     */
+    TUM_PROJELER: 'proje-tum-projeler',
   },
+  /**
+   * Proje müdürü atama (rotasız izin; ekranı yoktur): W proje listesinden projeye müdür (sistem kullanıcısı) atar ya da
+   * kaldırır ve geçmiş projeleri doldurur. Sunucu bu işlemlerde ayrıca proje-tum-projeler R ister.
+   */
+  PROJE_MUDURLERI: 'proje-mudurleri',
   SANDIK: {
     YONETIMI: 'sandik-yonetimi',
     GRID_MODULU: 'grid-modulu',

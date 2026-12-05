@@ -3,7 +3,7 @@ import { Observable } from 'rxjs';
 import { HttpParams } from '@angular/common/http';
 import { BaseApiService } from './base-api.service';
 import { API } from '../constants/api-endpoints';
-import { ApiResult, PaginatedList, ProjeDto, ProjeOlusturDto, CekiYuklemeResultDto, CekiRevizyonApiResult, CekiRevizyonYuklemeYaniti, CekiRevizyonOnizlemeSonuc, ProjeDropdownDto, SevkiyatDto, EksiklerdenSahaProjesiOlusturDto, SandiklardanSahaProjesiOlusturDto, SahaAktarimDto, SahaSandikAktarimGeriAlResultDto, SahaAktarimiGeriAlSonucDto, OtomatikSahaAktarimOnizlemeDto, OtomatikSahaAktarimParametreleri, OtomatikSahayaAktarDto, OtomatikSahaAktarimSonucDto, SahadanSahayaTasimaTalebi, SahadanSahayaTasiDto, SahadanSahayaTasimaOnizlemeDto, SahadanSahayaTasimaSonucDto, ProjeFotografBaglantisi, ProjeFotografBaglantisiKaydetDto } from '../../shared/models/index';
+import { ApiResult, PaginatedList, ProjeDto, ProjeOlusturDto, CekiYuklemeResultDto, CekiRevizyonApiResult, CekiRevizyonYuklemeYaniti, CekiRevizyonOnizlemeSonuc, ProjeDropdownDto, SevkiyatDto, EksiklerdenSahaProjesiOlusturDto, SandiklardanSahaProjesiOlusturDto, SahaAktarimDto, SahaSandikAktarimGeriAlResultDto, SahaAktarimiGeriAlSonucDto, OtomatikSahaAktarimOnizlemeDto, OtomatikSahaAktarimParametreleri, OtomatikSahayaAktarDto, OtomatikSahaAktarimSonucDto, SahadanSahayaTasimaTalebi, SahadanSahayaTasiDto, SahadanSahayaTasimaOnizlemeDto, SahadanSahayaTasimaSonucDto, ProjeFotografBaglantisi, ProjeFotografBaglantisiKaydetDto, ProjeMuduruAtaIstegi, ProjeMuduruAtamaSonucu } from '../../shared/models/index';
 
 /**
  * ProjeController (2 endpoint) + CekiController (2 endpoint):
@@ -23,7 +23,9 @@ export class ProjeService {
     pageSize: number = 15,
     projeTipiId?: number,
     searchTerm?: string,
-    isSevkEdilen?: boolean
+    isSevkEdilen?: boolean,
+    /** Sunucu taraflı proje müdürü süzgeci (müdür kullanıcının kimliği); verilmezse bütün projeler. */
+    projeMuduruKullaniciId?: number
   ): Observable<ApiResult<PaginatedList<ProjeDto>>> {
     let params = new HttpParams()
       .set('pageNumber', pageNumber.toString())
@@ -31,6 +33,9 @@ export class ProjeService {
     if (projeTipiId !== undefined) params = params.set('projeTipiId', projeTipiId.toString());
     if (searchTerm) params = params.set('searchTerm', searchTerm);
     if (isSevkEdilen !== undefined) params = params.set('isSevkEdilen', isSevkEdilen.toString());
+    if (projeMuduruKullaniciId !== undefined) {
+      params = params.set('projeMuduruKullaniciId', projeMuduruKullaniciId.toString());
+    }
     return this.api.get<PaginatedList<ProjeDto>>(API.PROJE.LIST, { params });
   }
 
@@ -41,6 +46,8 @@ export class ProjeService {
     isSevkEdilen?: boolean;
     take?: number;
     includeIds?: number[];
+    /** Yalnız bu kullanıcının proje müdürü olduğu projeler. */
+    projeMuduruKullaniciId?: number;
   }): Observable<ApiResult<ProjeDropdownDto[]>> {
     let params = new HttpParams();
 
@@ -48,6 +55,9 @@ export class ProjeService {
     if (filters?.searchTerm?.trim()) params = params.set('searchTerm', filters.searchTerm.trim());
     if (filters?.isSevkEdilen !== undefined) params = params.set('isSevkEdilen', filters.isSevkEdilen.toString());
     if (filters?.take !== undefined) params = params.set('take', filters.take.toString());
+    if (filters?.projeMuduruKullaniciId !== undefined) {
+      params = params.set('projeMuduruKullaniciId', filters.projeMuduruKullaniciId.toString());
+    }
     filters?.includeIds?.forEach(id => {
       if (Number.isFinite(id) && id > 0) {
         params = params.append('includeIds', id.toString());
@@ -190,6 +200,14 @@ export class ProjeService {
 
   projeSil(projeId: number): Observable<ApiResult<boolean>> {
     return this.api.delete<boolean>(API.PROJE.DELETE(projeId));
+  }
+
+  /**
+   * Projeye müdür olarak sistem kullanıcısı atar; `kullaniciId` null ise müdür kaldırılır. Sevk edilmiş projede de
+   * çalışır. Sunucu projenin tipinin proje okuma iznini, proje-mudurleri W ve proje-tum-projeler R ister.
+   */
+  projeMuduruAta(projeId: number, istek: ProjeMuduruAtaIstegi): Observable<ApiResult<ProjeMuduruAtamaSonucu>> {
+    return this.api.put<ProjeMuduruAtamaSonucu>(API.PROJE.PROJE_MUDURU(projeId), istek);
   }
 
   // ===== Saha/Yedek Malzeme =====
