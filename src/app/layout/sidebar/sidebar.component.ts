@@ -62,6 +62,12 @@ export function menuBolumleri(ogeler: readonly MenuItem[]): { operasyon: MenuIte
     : { operasyon: kalan.slice(0, sinir), lojistik, yonetim: kalan.slice(sinir) };
 }
 
+/** Sunucu ağacında rotalı olsa da kenar menüye çıkmayan, Sandık Yönetimi listesinin düğmelerinden açılan ekranlar. */
+const KENAR_MENUDE_OLMAYANLAR: ReadonlySet<string> = new Set([
+  YETKI.SANDIK.UCK_IS_LISTESI, YETKI.SANDIK.GRID_IS_LISTESI, YETKI.SANDIK.GUNLUK_SANDIK_TAKIBI,
+  YETKI.SANDIK.GRID_SAHA_GORUNUMU, YETKI.SANDIK.UCK_SAHA_GORUNUMU,
+]);
+
 /** Rotayı karşılaştırılabilir yola çevirir: baştaki '/' zorunlu, sorgu ve sondaki '/' atılır. */
 function yolBicimi(rota: string): string {
   const yol = rota.split(/[?#]/)[0].replace(/\/+$/, '');
@@ -179,12 +185,11 @@ export class SidebarComponent {
         icon: node.icon || '',
         route: node.route,
         yetkiTipiId: node.yetkiTipiId,
-        // Route=null olanları sidebar'da GİZLE (grid-modulu, 3k-modulu gibi). İş listeleri, Grid Sahası ve 3K Sahası
-        // proje listesindeki düğmelerden açılır; sunucu ağacında rotalı kalmış eski kayıt da menüye çıkmaz.
+        // Route=null olanları sidebar'da GİZLE (grid-modulu, 3k-modulu gibi). İş listeleri, Günlük Sandık Takibi,
+        // Grid Sahası ve 3K Sahası proje listesindeki düğmelerden açılır; sunucu ağacında rotalı kalsalar da menüye çıkmaz.
         children: node.children
           ?.filter(child => child.yetkiTipiId >= YetkiTipi.R && !!child.route &&
-            child.kod !== YETKI.SANDIK.UCK_IS_LISTESI && child.kod !== YETKI.SANDIK.GRID_IS_LISTESI &&
-            child.kod !== YETKI.SANDIK.GRID_SAHA_GORUNUMU && child.kod !== YETKI.SANDIK.UCK_SAHA_GORUNUMU)
+            !KENAR_MENUDE_OLMAYANLAR.has(child.kod))
           .map(child => ({
             label: this.ts.translate(child.labelKey),
             kod: child.kod,

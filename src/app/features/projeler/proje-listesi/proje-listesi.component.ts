@@ -219,6 +219,9 @@ export class ProjeListesiComponent implements OnInit {
   canSeeGerceklesenRapor = computed(() => this.permissions.hasAccess(YETKI.SANDIK.GERCEKLESEN_CEKI_RAPORU));
   canSee3KIsListesi = computed(() => this.isSandikYonetimi() && this.permissions.hasAccess(YETKI.SANDIK.UCK_IS_LISTESI));
   canSeeGridIsListesi = computed(() => this.isSandikYonetimi() && this.permissions.hasAccess(YETKI.SANDIK.GRID_IS_LISTESI));
+  /** Günlük Sandık Takibi kenar menüde yoktur; iş listeleri gibi Sandık Yönetimi başlığındaki düğmeyle açılır. */
+  canSeeGunlukSandikTakibi = computed(() =>
+    this.isSandikYonetimi() && this.permissions.hasAccess(YETKI.SANDIK.GUNLUK_SANDIK_TAKIBI));
   /** Grid Sahası kenar menüde yoktur; Sandık Yönetimi ve Projeler listesindeki düğmeyle açılır. */
   canSeeGridSaha = computed(() =>
     (this.isSandikYonetimi() || this.isAktifProjeler()) && this.permissions.hasAccess(YETKI.SANDIK.GRID_SAHA_GORUNUMU));

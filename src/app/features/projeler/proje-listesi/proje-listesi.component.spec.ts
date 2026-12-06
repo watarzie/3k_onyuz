@@ -472,6 +472,30 @@ describe('Proje listesi: sevk edilen saha/yedek görünürlüğü (G1) ve toplu 
     expect(menude(fixture, '/grid-is-listesi')).toBeNull();
   });
 
+  it('Günlük Sandık Takibi yalnız Sandık Yönetimi başlığında, iş listelerinin yanında ve kendi izniyle çıkar', () => {
+    const dugme = (f: { nativeElement: HTMLElement }) =>
+      f.nativeElement.querySelector<HTMLAnchorElement>('.pl-hero__eylem > a.pl-gunluk-sandik-takibi');
+    let { fixture } = setup({ menuKod: YETKI.SANDIK.YONETIMI, projeTipi: ProjeTipi.Normal });
+    expect(dugme(fixture)).toBeNull();
+    TestBed.resetTestingModule();
+
+    okuma.add(YETKI.SANDIK.GUNLUK_SANDIK_TAKIBI);
+    ({ fixture } = setup({ menuKod: YETKI.SANDIK.YONETIMI, projeTipi: ProjeTipi.Normal }));
+    expect(dugme(fixture)?.getAttribute('href')).toBe('/gunluk-sandik-takibi');
+    expect(dugme(fixture)?.textContent).toMatch(/Günlük Sandık Takibi|Daily Crate Tracking/);
+    TestBed.resetTestingModule();
+
+    // Tipten bağımsız ekranın girişi Aktif Projeler, saha ve yedek listelerinde yoktur.
+    for (const data of [
+      { menuKod: YETKI.PROJE.AKTIF_PROJELER },
+      { menuKod: YETKI.SAHA.YONETIMI, projeTipi: ProjeTipi.Saha },
+    ]) {
+      ({ fixture } = setup(data));
+      expect(dugme(fixture)).withContext(data.menuKod).toBeNull();
+      TestBed.resetTestingModule();
+    }
+  });
+
   it('aktarımlar penceresinde seçilen ürünler (farklı sandıklardan) tek taşıma penceresine gider; sevkli satır seçilmez', () => {
     yazma.add(YETKI.SAHA.SAHAYA_AKTAR);
     const { c } = setup({ menuKod: YETKI.SAHA.YONETIMI, projeTipi: ProjeTipi.Saha });

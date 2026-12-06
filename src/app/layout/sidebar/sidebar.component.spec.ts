@@ -44,7 +44,7 @@ describe('SidebarComponent yetki filtresi', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('sandik-yonetimi');
   });
 
-  it('iş listeleri, Grid Sahası ve 3K Sahası rotalı kalsa da kenar menüde çıkmaz; ekran proje listesindeki düğmeyle açılır', () => {
+  it('iş listeleri, Günlük Sandık Takibi, Grid Sahası ve 3K Sahası rotalı kalsa da kenar menüde çıkmaz; ekran proje listesindeki düğmeyle açılır', () => {
     const dugum = (id: number, kod: string, children: MenuTreeDto[] = [], route = `/${kod}`): MenuTreeDto => ({
       id, kod, labelKey: kod, icon: '', route, sira: id,
       yetkiTipiId: YetkiTipi.R, yetkiTipiMetni: YetkiTipi[YetkiTipi.R], children,
@@ -61,6 +61,7 @@ describe('SidebarComponent yetki filtresi', () => {
             dugum(4, YETKI.SANDIK.UCK_IS_LISTESI),
             // 3K Sahası sunucuda rotasızdır; yanlışlıkla /uck-saha rotasıyla gelse de kenar menüye çıkmaz.
             dugum(5, YETKI.SANDIK.UCK_SAHA_GORUNUMU, [], '/uck-saha'),
+            dugum(6, YETKI.SANDIK.GUNLUK_SANDIK_TAKIBI),
           ]),
         ]) } },
         { provide: TranslationService, useValue: { currentLang: signal('tr'), translate: (key: string) => key } },
@@ -75,6 +76,7 @@ describe('SidebarComponent yetki filtresi', () => {
     expect(fixture.componentInstance.menu()[0].children).toEqual([]);
     expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/grid-saha"]')).toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/uck-saha"]')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector(`a[href="/${YETKI.SANDIK.GUNLUK_SANDIK_TAKIBI}"]`)).toBeNull();
   });
 });
 

@@ -160,6 +160,7 @@
   &.is-warning { color: #e8890c; }
   &.is-3k { color: #1f9d05; }
   &.is-grid { color: #e8590c; }
+  &.is-gunluk { color: var(--brandColor); }
 }
 // Toplu işlemler grubu: seçili proje sayısı ve seçime bağlı düğmeler tek kapsülde.
 .toolbar-group {

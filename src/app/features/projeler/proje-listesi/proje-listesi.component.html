@@ -15,7 +15,7 @@
     </div>
   </div>
   <div class="pl-hero__eylem">
-    <!-- İş listeleri sık kullanıldığı için menüye girmez, başlıkta ayrı düğme kalır. -->
+    <!-- İş listeleri ve Günlük Sandık Takibi sık kullanıldığı için menüye girmez, başlıkta ayrı düğme kalır. -->
     @if (canSee3KIsListesi()) {
       <a routerLink="/uck-is-listesi" class="tz-btn pl-uck-is-listesi">
         <i class="ri-archive-stack-line toolbar-icon is-3k"></i>3K İş Listesi
@@ -24,6 +24,11 @@
     @if (canSeeGridIsListesi()) {
       <a routerLink="/grid-is-listesi" class="tz-btn pl-grid-is-listesi">
         <i class="ri-database-2-line toolbar-icon is-grid"></i>Grid İş Listesi
+      </a>
+    }
+    @if (canSeeGunlukSandikTakibi()) {
+      <a routerLink="/gunluk-sandik-takibi" class="tz-btn pl-gunluk-sandik-takibi">
+        <i class="ri-calendar-check-line toolbar-icon is-gunluk" aria-hidden="true"></i>{{ 'MENU.GUNLUK_SANDIK_TAKIBI' | translate }}
       </a>
     }
     @if (isSahaYonetimi() && canUseEksikTamamlama()) {

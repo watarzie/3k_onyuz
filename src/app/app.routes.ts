@@ -133,8 +133,8 @@ export const routes: Routes = [
         data: { menuKod: YETKI.SANDIK.UCK_SAHA_GORUNUMU },
       },
       {
-        // Günlük Sandık Takibi: proje tipinden bağımsız salt görüntüleme; kenar menüdeki bağlantı sunucunun
-        // MenuTanimlari rotasından gelir (Sandık Yönetimi altında).
+        // Günlük Sandık Takibi: proje tipinden bağımsız salt görüntüleme; kenar menüde yok, iş listeleri gibi
+        // Sandık Yönetimi listesinin başlığındaki düğmeden açılır.
         path: 'gunluk-sandik-takibi',
         canActivate: [menuGuard],
         loadComponent: () =>
