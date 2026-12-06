@@ -109,7 +109,10 @@ export function sandikTarihMetni(tarih: string | null | undefined): string | nul
   return `${iki(t.getDate())}.${iki(t.getMonth() + 1)}.${t.getFullYear()} ${iki(t.getHours())}:${iki(t.getMinutes())}`;
 }
 
-/** Kalite onayı yalnız kapalı (durumId 3) ve henüz onaylanmamış sandığa verilir (sunucu kuralının aynası). */
+/**
+ * Kalite onayı bekleyen sandık: kapalı (durumId 3) ve geçerli onayı yok (sunucunun `BekliyorMu` kuralının aynası).
+ * Düzeltme Bekliyor (uygunsuz maddeli) sandık da bekleyendir; onaylanabilmesi için önce maddeler düzeltilir.
+ */
 export function sandikKaliteOnayiBekliyorMu(s: { durumId: number; kaliteOnayliMi?: boolean }): boolean {
   return s.durumId === SandikDurum.Hazir && s.kaliteOnayliMi !== true;
 }

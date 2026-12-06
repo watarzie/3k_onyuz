@@ -4,7 +4,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, catchError, of, switchMap } from 'rxjs';
-import { SandikDurum } from '../../../core/constants/enums';
+import {
+  SandikDurum, SandikKaliteDurumu, SandikKaliteMaddeSonucu,
+} from '../../../core/constants/enums';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
 import { ConfirmService, duzMetin } from '../../../core/services/confirm.service';
 import { PermissionService } from '../../../core/services/permission.service';
@@ -18,8 +20,9 @@ import {
   sandikKaliteOnayiBekliyorMu, sandikTarihMetni,
 } from '../../models/sandik-durum.model';
 import {
-  SandikKaliteKontrolDto, SandikKaliteMaddeSatiri, sandikKaliteMaddeleriTamamMi,
-  sandikKaliteMaddeSatirlari,
+  SANDIK_KALITE_UYGUNSUZLUK_EN_FAZLA, SandikKaliteBekleyenIstek, SandikKaliteKontrolDto,
+  SandikKaliteMaddeSatiri, SandikKaliteTonu, sandikKaliteMaddeleriTamamMi, sandikKaliteMaddeOzeti,
+  sandikKaliteMaddeSatirlari, sandikKaliteMaddeSonucGorunumu,
 } from '../../models/sandik-kalite-kontrol.model';
 import { SandikDto } from '../../models/sandik.model';
 import { TranslatePipe } from '../../pipes/translate.pipe';
@@ -41,7 +44,10 @@ import {
 export interface KaliteKontrolSonucu {
   sandikId: number;
   onaylandi: boolean;
-  kontrol: Pick<SandikKaliteKontrolDto, 'isaretliSayisi' | 'gecerliOnayVar' | 'toplamMadde'> | null;
+  kontrol: Pick<
+    SandikKaliteKontrolDto,
+    'uygunSayisi' | 'uygunsuzSayisi' | 'kaliteDurumu' | 'gecerliOnayVar' | 'toplamMadde'
+  > | null;
 }
 
 /** Başlıktaki durum çipinin tonu. */
@@ -58,10 +64,21 @@ interface HazirlikGostergesi {
 /** Madde satırı + şablonun öğe kimlikleri (etiket, açıklama ve ek bilgi bağları). */
 interface MaddeGorunumu extends SandikKaliteMaddeSatiri {
   kimlik: string;
-  /** Kutunun aria-describedby değeri: varsa açıklama, "işaretleyen · tarih" / ipucu, kilit nedeni. */
+  /** Seçeneklerin aria-describedby değeri: varsa açıklama, "işaretleyen · tarih" / ipucu, kilit nedeni. */
   tanimlayanlar: string;
-  /** Kutu tıklanamaz: izin yok, istek/soru sürüyor ya da madde kilitli. */
-  kapali: boolean;
+  /** Sonucun ekrandaki adı ve tonu (hap ve kenar rengi). */
+  sonucAnahtari: string;
+  ton: SandikKaliteTonu;
+  /** "Uygun" seçeneği tıklanamaz: izin yok, istek/soru sürüyor ya da seçenek kilitli. */
+  uygunKapali: boolean;
+  /** "Uygun değil" seçeneği tıklanamaz (aynı nedenler). */
+  uygunDegilKapali: boolean;
+  /** "Sonucu kaldır" tıklanamaz: izin yok ya da istek/soru sürüyor (sevkli sandıkta da açıktır). */
+  kaldirKapali: boolean;
+  /** "Açıklamayı düzenle" gösterilir: Uygun değil madde, istek sürmüyor ve kalite onayı W. */
+  aciklamaDuzenlenebilir: boolean;
+  /** "Açıklamayı düzenle" tıklanamaz: istek/soru sürüyor ya da sevkli/kilitli sandık (yeni sonuç gibi). */
+  aciklamaDuzenleKapali: boolean;
 }
 
 /** Madde listesinin yükleme durumu. */
@@ -72,34 +89,39 @@ const IKON_TAMAM = 'ri-checkbox-circle-fill';
 /**
  * Sandığın kalite kontrol penceresi: kalite kararı (rozet ya da boş rozet yeri), hazırlık
  * göstergeleri, kontrol maddeleri ve onay geçmişi ({@link SandikKaliteGecmisiComponent}).
- * Tekil kalite onayı burada maddelerle verilir: son aktif madde işaretlenince sandık onaylı olur;
- * onaylı sandıkta bir maddenin işaretini kaldırmak onayı kaldırır (gerekçe sorulur). Toplu onay
- * sandık listesindedir.
+ * Tekil kalite onayı burada maddelerle verilir (C-21): her madde "Uygun" ya da "Uygun değil" sonucu
+ * alır; bütün aktif maddeler Uygun olunca sandık onaylı olur. "Uygun değil" uygunsuzluk açıklaması
+ * ister (en fazla 500 karakter) ve sandığı Düzeltme Bekliyor yapar; onaylı sandıkta onayı düşürür
+ * (ayrı gerekçe sorulmaz, uyarı yazılır). Uygun değil maddenin açıklaması "Açıklamayı düzenle" ile
+ * değiştirilir (aynı uç, `sonuc: 2` + yeni açıklama; sunucu eski kaydı "Sonuç değişti" iziyle kapatır;
+ * metin aynıysa istek gitmez; sevkli/kilitli sandıkta kapalı). Onaylı sandıkta sonucu kaldırmak onayı
+ * kaldırır (gerekçe sorulur). Toplu onay sandık listesindedir.
  *
  * - Madde listesi parametriktir (ortak liste, sayısı değişir): "x/N" paydası yanıttaki
- *   `toplamMadde`. Onaylı sandık sonradan eklenen madde yüzünden N'den az işaretle de onaylı kalır;
- *   yeni madde işaretlenebilir, onay değişmez.
+ *   `toplamMadde`; pay Uygun sayısıdır. Onaylı sandık sonradan eklenen madde yüzünden N'den az
+ *   Uygunla da onaylı kalır; yeni maddeye Uygun verilebilir, onay değişmez.
  * - "Maddeleri düzenle" (sandik-kalite-maddeleri W): madde listesinin yerine tanım düzenleyicisi
- *   ({@link KaliteMaddeTanimlariComponent}) gelir, işaret kutuları gizlenir. Moddan çıkınca (ya da
+ *   ({@link KaliteMaddeTanimlariComponent}) gelir, sonuç seçenekleri gizlenir. Moddan çıkınca (ya da
  *   pencere kapanınca) liste değiştiyse kontrol listesi yeniden yüklenir ve kartlar yenilenir.
- * - "Onayı tamamla": onaysız sandıkta bütün aktif maddeler işaretli (madde kaldırıldıktan sonra
- *   olur), sandık Kapandı, kilitli değil ve kalite onayı W ise `POST kalite-onayla`.
+ * - "Onayı tamamla": onaysız sandıkta bütün aktif maddeler Uygun ve Uygun değil madde yok (madde
+ *   kaldırıldıktan sonra olur), sandık Kapandı, kilitli değil ve kalite onayı W ise
+ *   `POST kalite-onayla`. Uygun değil madde varken düğme gösterilmez (sunucu da reddeder).
  *
- * - Maddeler açılışta `GET kalite-kontrol` ile gelir; her kutu `POST kalite-maddesi` çağırır ve
- *   liste yanıttaki güncel hâlle yenilenir. İşaretleme sandik-kalite-onayi W ister (sunucuyla aynı
- *   izin); izin yoksa kutular salt okunurdur.
- * - Kapalı kutular yalnız boşuna istek atılmasın diyedir (karar sunucunun): sandık Kapandı değilken
- *   beşi tamamlayacak madde, sevkli ya da kilitli sandıkta işaretsiz maddeler.
- * - 202: yetkili onayına gönderildi; kutular değişmez, liste yenilenmez. Ret (400, 404, 409):
+ * - Maddeler açılışta `GET kalite-kontrol` ile gelir; her seçenek `POST kalite-maddesi` çağırır ve
+ *   liste yanıttaki güncel hâlle yenilenir. Sonuç vermek sandik-kalite-onayi W ister (sunucuyla aynı
+ *   izin); izin yoksa seçenekler salt okunurdur.
+ * - Kapalı seçenekler yalnız boşuna istek atılmasın diyedir (karar sunucunun): sandık Kapandı
+ *   değilken listeyi tamamlayacak "Uygun", sevkli ya da kilitli sandıkta yeni sonuç. Kaldırma açıktır.
+ * - 202: yetkili onayına gönderildi; seçenekler değişmez, liste yenilenmez. Ret (400, 404, 409):
  *   mesaj ve güncel durum. Ağ hatası: yalnız mesaj.
  * - Geçmiş bölümünün görünürlüğü ekranın rota iznine bağlı olduğu için girdidir.
  * - Gerekçe sorusu açıkken ve istek sürerken pencere kapatılamaz (Esc, ×, Kapat, arka plan) ve
- *   kutular kilitlidir.
+ *   seçenekler kilitlidir.
  *
  * Klavye: açılışta odak kapat düğmesine gelir; Tab pencere içinde döner, Esc kapatmayı ister,
  * kapanınca odak pencereyi açan düğmeye döner ({@link TanimPenceresiDirective}). İstek sürerken
- * kilitlenen kutu odağı kaybederse yanıt gelince odak aynı kutuya (o da kapalıysa karar
- * başlığına) döner.
+ * kilitlenen seçenek odağı kaybederse yanıt gelince odak aynı maddenin seçili seçeneğine (o da
+ * kapalıysa karar başlığına) döner.
  */
 @Component({
   selector: 'app-sandik-kalite-kontrol-penceresi',
@@ -114,7 +136,7 @@ const IKON_TAMAM = 'ri-checkbox-circle-fill';
 })
 export class SandikKaliteKontrolPenceresiComponent implements OnInit {
   readonly sandik = input.required<SandikDto>();
-  /** Kilitli (sevkli, sahaya aktarılmış…) sandıkta yeni madde işaretlenmez; kaldırma açık. */
+  /** Kilitli (sevkli, sahaya aktarılmış…) sandıkta yeni sonuç verilmez; kaldırma açık. */
   readonly kilitli = input(false);
   /** Karttaki durum etiketi (ör. "KAPANDI", "SAHAYA AKTARILDI"). */
   readonly durumEtiketi = input('');
@@ -131,6 +153,8 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
   private readonly injector = inject(Injector);
   readonly permissions = inject(PermissionService);
   readonly izin = YETKI.SANDIK;
+  /** Şablonda sonuç karşılaştırması (enum adı ekranda gösterilmez). */
+  readonly sonucTuru = SandikKaliteMaddeSonucu;
 
   private readonly gecmisBileseni = viewChild(SandikKaliteGecmisiComponent);
   private readonly tanimBileseni = viewChild(KaliteMaddeTanimlariComponent);
@@ -147,13 +171,13 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
   readonly kaliteYazabilir = computed(() => this.permissions.canWrite(this.izin.KALITE_ONAYI));
   /** Madde listesini yönetme (sunucunun tanım komutlarındaki izinle aynı). */
   readonly maddeYonetebilir = computed(() => this.permissions.canWrite(this.izin.KALITE_MADDELERI));
-  /** "Maddeleri düzenle" modu: işaret kutuları yerine tanım düzenleyicisi. */
+  /** "Maddeleri düzenle" modu: sonuç seçenekleri yerine tanım düzenleyicisi. */
   readonly duzenleme = signal(false);
   /** Sunucudan gelen madde listesi ve onay hâli; yüklenene kadar null. */
   readonly kontrol = signal<SandikKaliteKontrolDto | null>(null);
   readonly yukleme = signal<YuklemeDurumu>('yukleniyor');
-  /** Süren madde isteği; kutular kilitlenir, çift tıklama ikinci istek atmaz. */
-  readonly islem = signal<{ maddeTanimId: number; isaretli: boolean } | null>(null);
+  /** Süren madde isteği; seçenekler kilitlenir, çift tıklama ikinci istek atmaz. */
+  readonly islem = signal<SandikKaliteBekleyenIstek | null>(null);
   /** "Onayı tamamla" isteği sürüyor. */
   readonly tamamlaniyor = signal(false);
   /** Üstte gerekçe sorusu açık: pencere kapatılamaz, işlem başlamaz. */
@@ -166,7 +190,7 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
   readonly calisiyor = computed(() => this.islem() !== null || this.tamamlaniyor());
   /**
    * İstek sürüyor ya da soru açık (düzenleyicide de): kapatma (Esc, ×, Kapat, arka plan), moddan
-   * çıkış ve kutular kilitli.
+   * çıkış ve seçenekler kilitli.
    */
   readonly mesgul = computed(() =>
     this.calisiyor() || this.soruluyor() || (this.tanimBileseni()?.mesgul() ?? false));
@@ -179,7 +203,7 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
     const s = this.sandik();
     return s.sahaUzerindenSevkEdildiMi === true || s.durumId === SandikDurum.Sevkedildi;
   });
-  /** Sevkli ya da kilitli sandıkta yeni işaret konmaz (sunucu sevkliye 400 verir). */
+  /** Sevkli ya da kilitli sandıkta yeni sonuç verilmez (sunucu sevkliye 400 verir). */
   readonly yeniIsaretKapali = computed(() => this.kilitli() || this.sevkli());
 
   readonly maddeler = computed<MaddeGorunumu[]>(() => {
@@ -194,41 +218,55 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
       bekleyen: this.islem(),
     }).map((m) => {
       const kimlik = `kk-madde-${m.tanimId}`;
-      const ekBilgi = m.isaretBilgisi !== null || m.kilit === 'son-madde';
-      // Yetki ya da sevk/kilit yüzünden kapalı kutu, nedeni yazan öğeye bağlanır
+      const ekBilgi = m.isaretBilgisi !== null || m.uygunKilidi === 'son-madde';
+      // Yetki ya da sevk/kilit yüzünden kapalı seçenek, nedeni yazan öğeye bağlanır
       // (liste notu ya da karar alanı).
-      const nedenBagli = kilitAciklamasi !== null && (!yazabilir || m.kilit === 'sevkli');
+      const nedenBagli = kilitAciklamasi !== null && (!yazabilir || m.uygunDegilKilidi === 'sevkli');
+      const gorunum = sandikKaliteMaddeSonucGorunumu(m.sonuc);
       return {
         ...m,
         kimlik,
         tanimlayanlar: [
           m.aciklama ? `${kimlik}-aciklama` : null,
+          m.uygunsuzlukAciklamasi ? `${kimlik}-uygunsuzluk` : null,
           ekBilgi ? `${kimlik}-bilgi` : null,
           nedenBagli ? kilitAciklamasi : null,
         ].filter((parca): parca is string => parca !== null).join(' '),
-        kapali: kilitli || m.kilit !== null,
+        sonucAnahtari: gorunum.anahtar,
+        ton: gorunum.ton,
+        uygunKapali: kilitli || m.uygunKilidi !== null,
+        uygunDegilKapali: kilitli || m.uygunDegilKilidi !== null,
+        kaldirKapali: kilitli,
+        aciklamaDuzenlenebilir: yazabilir && !m.bekliyor && m.sonuc === SandikKaliteMaddeSonucu.UygunDegil,
+        aciklamaDuzenleKapali: kilitli || m.uygunDegilKilidi !== null,
       };
     });
   });
-  /** Görünen sayaç ("3/N"). */
-  readonly sayacMetni = computed(() => this.t('MADDELER_SAYAC')
-    .replace('{n}', String(this.kontrol()?.isaretliSayisi ?? 0))
-    .replace('{toplam}', String(this.kontrol()?.toplamMadde ?? 0)));
-  /** Sayacın ekran okuyucu metni ("Kalite kontrol: 3/N madde"). */
+  /** Görünen sayaç ("Uygun 3/N") ve "2 madde uygun değil" çipi (ortak yardımcı). */
+  private readonly maddeOzeti = computed(() => {
+    const k = this.kontrol();
+    return sandikKaliteMaddeOzeti(
+      { uygunSayisi: k?.uygunSayisi ?? 0, uygunsuzSayisi: k?.uygunsuzSayisi ?? 0, toplamMadde: k?.toplamMadde ?? 0 },
+      { uygun: this.t('MADDELER_SAYAC'), uygunsuz: this.t('MADDELER_UYGUNSUZ') });
+  });
+  readonly sayacMetni = computed(() => this.maddeOzeti().uygun);
+  /** Sayacın ekran okuyucu metni ("Kalite kontrol: 3/N madde uygun"). */
   readonly sayacEtiketi = computed(() => {
     const k = this.kontrol();
-    return this.maddeSayisiMetni(k?.isaretliSayisi ?? 0, k?.toplamMadde ?? 0);
+    return this.maddeSayisiMetni(k?.uygunSayisi ?? 0, k?.toplamMadde ?? 0, k?.uygunsuzSayisi ?? 0);
   });
+  /** "2 madde uygun değil" çipi; uygunsuz madde yoksa (ya da düzenleme modunda) null. */
+  readonly uygunsuzMetni = computed(() => (this.duzenleme() ? null : this.maddeOzeti().uygunsuz));
   /**
-   * Canlı bölge duyurusu: yalnız onay durumunu değiştirmeyen işaretlemede yazılır. Onay verilir ya
+   * Canlı bölge duyurusu: yalnız onay durumunu değiştirmeyen sonuçta yazılır. Onay verilir ya
    * da kalkarsa karar başlığı (aria-live) duyurur; sayaç ayrıca okunmaz (çift duyuru olmasın).
    */
   readonly sayacDuyurusu = signal('');
-  /** İşaretsiz kutuların neden kapalı olduğu: yetki yok ya da sevkli/kilitli sandık. */
+  /** Seçeneklerin neden kapalı olduğu: yetki yok ya da sevkli/kilitli sandık. */
   private readonly kutuKilidiNedeni = computed<'yetki' | 'kilitli' | null>(() => {
     if (!this.kaliteYazabilir()) return 'yetki';
-    const isaretsizVar = this.kontrol()?.maddeler.some((m) => !m.isaretli) ?? false;
-    return this.yeniIsaretKapali() && isaretsizVar ? 'kilitli' : null;
+    const maddeVar = (this.kontrol()?.maddeler.length ?? 0) > 0;
+    return this.yeniIsaretKapali() && maddeVar ? 'kilitli' : null;
   });
   /** Karar alanı aynı nedeni yazıyor: liste notu tekrarlanmaz. */
   private readonly nedenKararAlaninda = computed(() =>
@@ -239,7 +277,7 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
     if (!neden || this.nedenKararAlaninda()) return null;
     return this.t(neden === 'yetki' ? 'NOT_SALT_OKUNUR' : 'NOT_KILITLI');
   });
-  /** Kapalı kutuların nedenini yazan öğenin kimliği (aria-describedby); neden yoksa null. */
+  /** Kapalı seçeneklerin nedenini yazan öğenin kimliği (aria-describedby); neden yoksa null. */
   private readonly kilitAciklamasiKimligi = computed(() => {
     if (!this.kutuKilidiNedeni()) return null;
     return this.nedenKararAlaninda() ? 'kalite-kontrol-neden' : 'kalite-kontrol-maddeler-not';
@@ -273,8 +311,9 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
     sandikKaliteOnayiBekliyorMu({ durumId: this.sandik().durumId, kaliteOnayliMi: this.onayli() }));
 
   /**
-   * "Onayı tamamla": onaysız sandıkta bütün aktif maddeler işaretli (ör. eksik madde listeden
-   * kaldırıldı), sandık Kapandı, kilitli değil ve kalite onayı W (sunucunun `kalite-onayla` izni).
+   * "Onayı tamamla": onaysız sandıkta bütün aktif maddeler Uygun ve Uygun değil madde yok (ör. eksik
+   * madde listeden kaldırıldı), sandık Kapandı, kilitli değil ve kalite onayı W (sunucunun
+   * `kalite-onayla` izni).
    */
   readonly onayiTamamlanabilir = computed(() => {
     const k = this.kontrol();
@@ -282,25 +321,44 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
       this.kaliteYazabilir();
   });
 
+  /**
+   * Sunucunun kalite durumu: madde listesi yüklendiyse onun hâli, değilse kart verisi. Düzeltme
+   * Bekliyor yalnız Kapandı sandıkta olur (açık sandıkta uygunsuz madde durum üretmez).
+   */
+  readonly kaliteDurumu = computed<SandikKaliteDurumu | null>(() => {
+    const k = this.kontrol();
+    return k ? k.kaliteDurumu : this.sandik().kaliteDurumu ?? null;
+  });
+  readonly duzeltmeBekliyor = computed(() =>
+    !this.onayli() && this.kaliteDurumu() === SandikKaliteDurumu.DuzeltmeBekliyor);
+
   /** Karar alanının başlığı. */
-  readonly kararBasligi = computed(() =>
-    this.t(this.onayli() ? 'ONAYLI' : this.onaylanabilir() ? 'ONAY_BEKLIYOR' : 'ONAYLANAMAZ'));
+  readonly kararBasligi = computed(() => {
+    if (this.onayli()) return this.t('ONAYLI');
+    if (this.duzeltmeBekliyor()) return this.t('DUZELTME_BEKLIYOR');
+    return this.t(this.onaylanabilir() ? 'ONAY_BEKLIYOR' : 'ONAYLANAMAZ');
+  });
   readonly onaylayan = computed(() =>
     (this.onayli() ? this.sandik().kaliteOnaylayanAdi?.trim() || null : null));
   readonly onayTarihi = computed(() =>
     (this.onayli() ? sandikTarihMetni(this.sandik().kaliteOnayTarihi) : null));
   readonly rozetEtiketi = computed(() => sandikKaliteOnayMetni(this.sandik()));
   /** Onay verilemiyorsa nedeni; onaylı ya da onaylanabilir ve yetkiliyse null. */
-  private readonly nedenTuru = computed<'kilitli' | 'kapali-degil' | 'yetki' | null>(() => {
+  private readonly nedenTuru = computed<'kilitli' | 'kapali-degil' | 'duzeltme' | 'yetki' | null>(() => {
     if (this.onayli()) return null;
     if (this.kilitli()) return 'kilitli';
     if (!this.onaylanabilir()) return 'kapali-degil';
+    if (this.duzeltmeBekliyor()) return 'duzeltme';
     return this.kaliteYazabilir() ? null : 'yetki';
   });
   readonly nedenMetni = computed(() => {
     const tur = this.nedenTuru();
     if (!tur) return null;
     if (tur === 'kilitli') return this.t('NEDEN_KILITLI');
+    if (tur === 'duzeltme') {
+      const n = this.kontrol()?.uygunsuzSayisi ?? this.sandik().kaliteUygunsuzSayisi ?? 0;
+      return this.t('NEDEN_DUZELTME').replace('{n}', String(n));
+    }
     return this.t(tur === 'yetki' ? 'NEDEN_YETKI' : 'NEDEN_KAPALI_DEGIL');
   });
 
@@ -355,27 +413,61 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
   }
 
   /**
-   * Kutu değişti. Kutu sunucunun hâlini gösterir: tıklamayla değişen DOM hemen eski hâline alınır,
-   * istek sürerken hedef hâl gösterilir, yanıt gelince sunucunun döndürdüğü hâl yazılır.
+   * Maddeye sonuç verir (`null` sonucu kaldırır). Seçenekler sunucunun hâlini gösterir: istek sürerken
+   * hedef sonuç, yanıt gelince sunucunun döndürdüğü hâl yazılır. Seçili seçeneğe yeniden tıklamak
+   * bir şey yapmaz.
+   * - Uygun değil: uygunsuzluk açıklaması sorulur (zorunlu, en fazla 500); onaylı sandıkta onayın
+   *   düşeceği yazılır, ayrı gerekçe sorulmaz (sunucu gerekçeyi açıklamadan üretir).
+   * - Kaldırma: onaylı sandıkta onayı da kaldırır; gerekçe sorulur.
    */
-  async maddeDegisti(madde: SandikKaliteMaddeSatiri, olay: Event): Promise<void> {
-    const kutu = olay.target as HTMLInputElement;
-    const isaretli = kutu.checked;
-    kutu.checked = madde.isaretli;
-    if (!this.kaliteYazabilir() || this.mesgul() || isaretli === madde.isaretli) return;
-    if (this.duzenleme() || (isaretli && madde.kilit !== null)) return;
+  async sonucSec(madde: MaddeGorunumu, sonuc: SandikKaliteMaddeSonucu | null): Promise<void> {
+    if (!this.kaliteYazabilir() || this.mesgul() || this.duzenleme() || madde.sonuc === sonuc) return;
+    if (sonuc === SandikKaliteMaddeSonucu.Uygun && madde.uygunKilidi !== null) return;
+    if (sonuc === SandikKaliteMaddeSonucu.UygunDegil && madde.uygunDegilKilidi !== null) return;
 
     let gerekce: string | null = null;
-    if (!isaretli && this.onayli()) {
+    let uygunsuzluk: string | null = null;
+    if (sonuc === SandikKaliteMaddeSonucu.UygunDegil) {
+      uygunsuzluk = await this.uygunsuzlukAciklamasiIste(madde);
+      if (uygunsuzluk === null || this.yokEdildi || this.mesgul()) return;
+    } else if (sonuc === null && this.onayli()) {
       gerekce = await this.kaldirmaGerekcesiIste(madde);
       if (gerekce === null || this.yokEdildi || this.mesgul()) return;
     }
 
+    this.sonucuGonder(madde, sonuc, uygunsuzluk, gerekce);
+  }
+
+  /**
+   * "Açıklamayı düzenle": Uygun değil maddenin açıklaması mevcut metinle açılan soruda değiştirilir ve aynı uca
+   * `sonuc: 2` + yeni açıklama gönderilir (sunucu eski kaydı "Sonuç değişti" iziyle kapatır, yenisini açar).
+   * Metin değişmediyse istek gitmez. Sevkli ya da kilitli sandıkta kapalıdır (yeni sonuç gibi; sunucu sevkliye
+   * 400 verir).
+   */
+  async aciklamayiDuzenle(madde: MaddeGorunumu): Promise<void> {
+    if (!this.kaliteYazabilir() || this.mesgul() || this.duzenleme()) return;
+    if (madde.sonuc !== SandikKaliteMaddeSonucu.UygunDegil || madde.uygunDegilKilidi !== null) return;
+    const mevcut = madde.uygunsuzlukAciklamasi ?? '';
+    const yeni = await this.uygunsuzlukAciklamasiIste(madde, mevcut);
+    if (yeni === null || this.yokEdildi || this.mesgul()) return;
+    if (yeni === mevcut.trim()) return;
+    this.sonucuGonder(madde, SandikKaliteMaddeSonucu.UygunDegil, yeni, null);
+  }
+
+  /** `POST kalite-maddesi`: seçenekler istek sürerken hedef sonucu, yanıtta sunucunun hâlini gösterir. */
+  private sonucuGonder(
+    madde: MaddeGorunumu, sonuc: SandikKaliteMaddeSonucu | null, uygunsuzluk: string | null,
+    gerekce: string | null,
+  ): void {
     const sandik = this.sandik();
-    this.islem.set({ maddeTanimId: madde.tanimId, isaretli });
+    this.islem.set({ maddeTanimId: madde.tanimId, sonuc, uygunsuzlukAciklamasi: uygunsuzluk });
     const onceOnayli = this.onayli();
     this.sandikService.kaliteMaddesiIsaretle({
-      sandikId: sandik.id, maddeTanimId: madde.tanimId, isaretli, ...(gerekce ? { gerekce } : {}),
+      sandikId: sandik.id,
+      maddeTanimId: madde.tanimId,
+      sonuc,
+      ...(uygunsuzluk !== null ? { uygunsuzlukAciklamasi: uygunsuzluk } : {}),
+      ...(gerekce ? { gerekce } : {}),
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         this.islem.set(null);
@@ -405,12 +497,14 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
           this.gecmisBileseni()?.yenile();
           this.sayacDuyurusu.set('');
         } else if (res.value) {
-          this.sayacDuyurusu.set(
-            this.maddeSayisiMetni(res.value.isaretliSayisi, res.value.toplamMadde));
+          this.sayacDuyurusu.set(this.maddeSayisiMetni(
+            res.value.uygunSayisi, res.value.toplamMadde, res.value.uygunsuzSayisi));
         }
         const guncel = res.value
           ? {
-            isaretliSayisi: res.value.isaretliSayisi,
+            uygunSayisi: res.value.uygunSayisi,
+            uygunsuzSayisi: res.value.uygunsuzSayisi,
+            kaliteDurumu: res.value.kaliteDurumu,
             gecerliOnayVar: res.value.gecerliOnayVar,
             toplamMadde: res.value.toplamMadde,
           }
@@ -521,7 +615,55 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
   }
 
   /**
-   * Onaylı sandıkta işaret kaldırmak onayı kaldırır: gerekçe sorulur (sunucu sınırıyla aynı).
+   * "Uygun değil" için uygunsuzluk açıklaması sorulur (sunucu sınırıyla aynı: zorunlu, kırpılmış en
+   * fazla 500; alan da 500 karakterle sınırlıdır). `mevcut` verilirse (açıklamayı düzenleme) alan o
+   * metinle açılır. Sınırı aşan metin kaybolmaz: uyarıdan sonra soru aynı metinle yeniden açılır.
+   * Onaylı sandıkta onayın düşeceği yazılır. Vazgeçilir ya da boşsa null.
+   */
+  private async uygunsuzlukAciklamasiIste(
+    madde: SandikKaliteMaddeSatiri, mevcut?: string,
+  ): Promise<string | null> {
+    const sandik = this.sandik();
+    const duzenleme = mevcut !== undefined;
+    const onayliUyari = this.onayli()
+      ? `<br><small class="text-danger">${duzMetin(this.t('UYGUNSUZ_SORU_ONAYLI'))}</small>`
+      : '';
+    let deger = mevcut ?? '';
+    for (;;) {
+      this.soruluyor.set(true);
+      let aciklama: string | null;
+      try {
+        aciklama = await this.confirm.askWithReason({
+          title: this.t(duzenleme ? 'ACIKLAMA_DUZENLE_BASLIK' : 'UYGUNSUZ_SORU_BASLIK'),
+          message: this.t(duzenleme ? 'ACIKLAMA_DUZENLE_MESAJ' : 'UYGUNSUZ_SORU_MESAJ')
+            .replace('{no}', `<strong>${duzMetin(sandik.sandikNo)}</strong>`)
+            .replace('{madde}', `<strong>${duzMetin(`${madde.sira}. ${madde.baslik}`)}</strong>`) +
+            onayliUyari,
+          confirmText: this.t(duzenleme ? 'ACIKLAMA_DUZENLE_ONAY' : 'UYGUNSUZ_SORU_ONAY'),
+          cancelText: this.t('VAZGEC'),
+          type: this.onayli() ? 'danger' : 'warning',
+          reason: {
+            label: this.t('UYGUNSUZLUK_ACIKLAMASI'), hint: this.t('UYGUNSUZLUK_IPUCU'), value: deger,
+            maxLength: SANDIK_KALITE_UYGUNSUZLUK_EN_FAZLA,
+          },
+        });
+      } finally {
+        this.soruluyor.set(false);
+      }
+      if (this.yokEdildi || aciklama === null) return null;
+      if (!aciklama) {
+        this.toast.error(this.t('UYGUNSUZLUK_ZORUNLU'));
+        return null;
+      }
+      if (aciklama.length <= SANDIK_KALITE_UYGUNSUZLUK_EN_FAZLA) return aciklama;
+      const sinir = String(SANDIK_KALITE_UYGUNSUZLUK_EN_FAZLA);
+      this.toast.error(this.t('UYGUNSUZLUK_UZUN').replace('{n}', sinir));
+      deger = aciklama;
+    }
+  }
+
+  /**
+   * Onaylı sandıkta sonucu kaldırmak onayı kaldırır: gerekçe sorulur (sunucu sınırıyla aynı).
    * Vazgeçilir ya da geçersizse null.
    */
   private async kaldirmaGerekcesiIste(madde: SandikKaliteMaddeSatiri): Promise<string | null> {
@@ -558,19 +700,21 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
   }
 
   /**
-   * İstek bitti: kilitlenen kutu odağı kaybettiyse odak aynı kutuya döner; kutu kapalı kaldıysa
-   * (ör. onay sonrası) karar başlığına taşınır (sonuç orada yazar).
+   * İstek bitti: kilitlenen seçenek odağı kaybettiyse (ya da kaldırma düğmesi kalktıysa) odak aynı
+   * maddenin seçili, yoksa ilk açık seçeneğine döner; hepsi kapalıysa (ör. onay sonrası) karar
+   * başlığına taşınır (sonuç orada yazar).
    */
   private odagiKoru(maddeTanimId: number): void {
     afterNextRender(() => {
       const etkin = this.document.activeElement;
-      const kayip = !etkin || etkin === this.document.body ||
-        (etkin instanceof HTMLInputElement && etkin.disabled) ||
+      const kayip = !etkin || etkin === this.document.body || !etkin.isConnected ||
         (etkin instanceof HTMLButtonElement && etkin.disabled);
       const pencere = this.pencere().nativeElement;
       if (!kayip || !pencere.isConnected) return;
-      const kutu = pencere.querySelector<HTMLInputElement>(`#kk-madde-${maddeTanimId}`);
-      if (kutu && !kutu.disabled) kutu.focus();
+      const secenekler = Array.from(pencere.querySelectorAll<HTMLButtonElement>(
+        `[data-madde="${maddeTanimId}"] .kk-sonuc__secenek`)).filter((d) => !d.disabled);
+      const hedef = secenekler.find((d) => d.getAttribute('aria-pressed') === 'true') ?? secenekler[0];
+      if (hedef) hedef.focus();
       else this.kararBasligiOgesi().nativeElement.focus();
     }, { injector: this.injector });
   }
@@ -601,9 +745,11 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
     }, { injector: this.injector });
   }
 
-  /** "Kalite kontrol: 3/N madde". */
-  private maddeSayisiMetni(n: number, toplam: number): string {
-    return this.t('KART_ROZETI').replace('{n}', String(n)).replace('{toplam}', String(toplam));
+  /** "Kalite kontrol: 3/N madde uygun" (+ ". 1 madde uygun değil"). */
+  private maddeSayisiMetni(n: number, toplam: number, uygunsuz: number): string {
+    return sandikKaliteMaddeOzeti(
+      { uygunSayisi: n, uygunsuzSayisi: uygunsuz, toplamMadde: toplam },
+      { uygun: this.t('KART_ROZETI'), uygunsuz: this.t('MADDELER_UYGUNSUZ') }, '. ').metin;
   }
 
   /** Liste güncel durumla yenilenir; pencerede geçmiş yeniden yüklenir. */

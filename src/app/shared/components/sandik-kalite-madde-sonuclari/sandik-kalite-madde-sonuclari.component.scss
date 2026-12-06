@@ -1,0 +1,140 @@
+// Kontrol maddelerinin salt okunur sonuçları: Kalite Kontrol penceresinin madde kartlarıyla aynı dil (4px köşe,
+// sonuç rengi solda ince şerit ve hapta). Renkler tema token'larından.
+:host { display: block; }
+
+.kms-ozet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.kms-sayac {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid var(--borderColor);
+  border-radius: 4px;
+  background: var(--brandSurface);
+  color: var(--blackColor);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  i { font-size: 14px; }
+  &.is-tamam {
+    border-color: var(--brandColorLine);
+    background: var(--brandColorSoft);
+    color: var(--brandColor);
+  }
+  &--uygunsuz {
+    border-color: color-mix(in srgb, var(--dangerColor) 30%, var(--borderColor));
+    background: color-mix(in srgb, var(--dangerColor) 6%, var(--whiteColor));
+    color: color-mix(in srgb, var(--dangerColor) 75%, var(--blackColor));
+  }
+}
+.kms-bos {
+  margin: 0;
+  padding: 14px;
+  border: 1px dashed var(--borderColor);
+  border-radius: 4px;
+  color: var(--bodyColor);
+  font-size: 13px;
+}
+
+.kms-liste {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kms-madde {
+  --kms-ton: var(--bodyColor);
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--borderColor);
+  border-left: 3px solid color-mix(in srgb, var(--kms-ton) 55%, var(--borderColor));
+  border-radius: 4px;
+  background: var(--whiteColor);
+
+  &[data-ton='success'] { --kms-ton: var(--successColor); }
+  &[data-ton='danger'] {
+    --kms-ton: var(--dangerColor);
+    background: color-mix(in srgb, var(--dangerColor) 3%, var(--whiteColor));
+  }
+  &[data-ton='secondary'] { --kms-ton: color-mix(in srgb, var(--bodyColor) 55%, var(--whiteColor)); }
+}
+.kms-madde__ikon {
+  margin-top: 1px;
+  color: var(--kms-ton);
+  font-size: 18px;
+  line-height: 1;
+}
+.kms-madde__metin {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.kms-madde__baslik {
+  color: var(--blackColor);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.kms-madde__aciklama {
+  color: var(--bodyColor);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.kms-madde__uygunsuzluk {
+  margin: 4px 0 0;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--dangerColor) 7%, var(--whiteColor));
+  color: var(--blackColor);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  span { color: color-mix(in srgb, var(--dangerColor) 75%, var(--blackColor)); font-weight: 700; }
+}
+.kms-madde__isaret {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--bodyColor);
+  font-size: 12px;
+  font-weight: 600;
+  i { font-size: 13px; }
+}
+.kms-hap {
+  --ton: var(--bodyColor);
+  --soft: color-mix(in srgb, var(--bodyColor) 10%, var(--whiteColor));
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ton);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  &[data-ton='success'] {
+    --ton: color-mix(in srgb, var(--successColor) 80%, var(--blackColor));
+    --soft: color-mix(in srgb, var(--successColor) 10%, var(--whiteColor));
+  }
+  &[data-ton='danger'] {
+    --ton: color-mix(in srgb, var(--dangerColor) 80%, var(--blackColor));
+    --soft: color-mix(in srgb, var(--dangerColor) 10%, var(--whiteColor));
+  }
+}
+
+@media (max-width: 575.98px) {
+  .kms-madde {
+    grid-template-columns: 20px minmax(0, 1fr);
+    row-gap: 6px;
+    padding: 10px 12px;
+  }
+  .kms-hap { grid-column: 2; justify-self: start; }
+}

@@ -13,7 +13,9 @@ import { ToastService } from '../../../core/services/toast.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { LookupService } from '../../../core/services/lookup.service';
 import { PdfService } from '../../../core/services/pdf.service';
-import { ProjeTipi, SandikDurum, SevkiyatKilitAcmaTipi } from '../../../core/constants/enums';
+import {
+  ProjeTipi, SandikDurum, SandikKaliteDurumu, SevkiyatKilitAcmaTipi,
+} from '../../../core/constants/enums';
 import { projeTipiBaglami, rotaProjeTipi } from '../../../core/constants/proje-tipi';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { IslemlerMenusuComponent } from '../../../shared/components/islemler-menusu/islemler-menusu.component';
@@ -32,6 +34,9 @@ import { KaliteRozetiComponent } from '../../../shared/components/kalite-rozeti/
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
 import { dosyaAdiBasliktan, dosyayiKaydet } from '../../../core/services/dosya-kaydet';
+
+/** Sandık numaralarının doğal sırası ("2" < "10", "2-2" < "2-10"). */
+const SANDIK_NO_SIRASI = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' });
 
 /** Kalite süzgeci: onaylı sandıklar ya da onay bekleyen (kapalı ve onaysız) sandıklar. */
 type KaliteSuzgeci = 'onayli' | 'bekleyen';
@@ -554,7 +559,7 @@ export class UcKSandiklarComponent implements OnInit {
     this.kaliteKontrolSandikId.set(sandik.id);
   }
 
-  /** "x/N" rozeti: onaysız, en az bir madde işaretli ve toplam biliniyor (yalnız proje listesinde dolar). */
+  /** "x/N" rozeti: onaysız, en az bir madde Uygun ve toplam biliniyor (yalnız proje listesinde dolar). */
   kaliteMaddeRozetiVar(sandik: SandikDto): boolean {
     return !sandik.kaliteOnayliMi && !!sandik.kaliteMaddeSayisi && !!sandik.kaliteMaddeToplam;
   }
@@ -563,6 +568,16 @@ export class UcKSandiklarComponent implements OnInit {
     return this.ts.translate('KALITE_KONTROL.KART_ROZETI')
       .replace('{n}', String(sandik.kaliteMaddeSayisi ?? 0))
       .replace('{toplam}', String(sandik.kaliteMaddeToplam ?? 0));
+  }
+
+  /** "Düzeltme bekliyor" rozeti: sunucunun kalite durumu (Kapandı sandıkta Uygun değil madde var). */
+  kaliteDuzeltmeBekliyor(sandik: SandikDto): boolean {
+    return !sandik.kaliteOnayliMi && sandik.kaliteDurumu === SandikKaliteDurumu.DuzeltmeBekliyor;
+  }
+
+  kaliteDuzeltmeIpucu(sandik: SandikDto): string {
+    return this.ts.translate('KALITE_KONTROL.KART_DUZELTME_IPUCU')
+      .replace('{n}', String(sandik.kaliteUygunsuzSayisi ?? 0));
   }
 
   /** Kart rozetinin mühür animasyonu gösterildi: kimlik setten çıkar (bir kez oynar). */
@@ -576,8 +591,8 @@ export class UcKSandiklarComponent implements OnInit {
   }
 
   /**
-   * Pencerede kontrol maddesi değişti ya da istek reddedildi. Onay durumu aynı kaldıysa kartın "x/N" sayısı yanıttaki
-   * hâlle yerinde güncellenir (bütün liste çekilmez); onay verildi/kaldırıldıysa, ret geldiyse ya da madde listesi
+   * Pencerede kontrol maddesi değişti ya da istek reddedildi. Onay durumu aynı kaldıysa kartın "x/N" sayısı, uygunsuz
+   * madde sayısı ve kalite durumu (Düzeltme Bekliyor rozeti) yanıttaki hâlle yerinde güncellenir (bütün liste çekilmez); onay verildi/kaldırıldıysa, ret geldiyse ya da madde listesi
    * değiştiyse (güncel hâl yok; bütün kartların paydası değişir) liste yenilenir.
    */
   kaliteKontrolGuncellendi(sonuc: KaliteKontrolSonucu) {
@@ -592,7 +607,13 @@ export class UcKSandiklarComponent implements OnInit {
     }
     this.sandiklar.update(liste => liste.map(s =>
       s.id === sonuc.sandikId
-        ? { ...s, kaliteMaddeSayisi: kontrol.isaretliSayisi, kaliteMaddeToplam: kontrol.toplamMadde }
+        ? {
+          ...s,
+          kaliteMaddeSayisi: kontrol.uygunSayisi,
+          kaliteUygunsuzSayisi: kontrol.uygunsuzSayisi,
+          kaliteDurumu: kontrol.kaliteDurumu,
+          kaliteMaddeToplam: kontrol.toplamMadde,
+        }
         : s));
     this.applyFilters();
   }
@@ -779,8 +800,9 @@ export class UcKSandiklarComponent implements OnInit {
   // ===== Kalite Onayı =====
 
   /**
-   * Seçili sandıkları tek işlemde kalite onaylar. Sunucu ya hep ya hiç çalışır: kapalı olmayan sandık varsa hiçbirini
-   * onaylamaz; bu yüzden çağrıdan önce o sandıklar kullanıcıya söylenir. Zaten onaylı olanları sunucu atlar.
+   * Seçili sandıkları tek işlemde kalite onaylar. Sunucu ya hep ya hiç çalışır: kapalı olmayan ya da uygun olmayan
+   * kontrol maddesi olan (Düzeltme Bekliyor) sandık varsa hiçbirini onaylamaz; bu yüzden çağrıdan önce o sandıklar
+   * kullanıcıya söylenir (karar yine sunucunun; reddederse `issues` gösterilir). Zaten onaylı olanları sunucu atlar.
    */
   async seciliSandiklariKaliteOnayla() {
     if (!this.canKaliteOnayla() || this.topluKaliteSaving()) return;
@@ -801,6 +823,17 @@ export class UcKSandiklarComponent implements OnInit {
       this.toast.warning(
         `Kalite onayı yalnız kapalı sandığa verilir. Kapalı olmayan seçili sandıklar: ${this.numaraOzeti(kapaliOlmayanlar.map(s => this.getDisplayNo(s.sandikNo)))}. Bu sandıkları seçimden çıkarın.`
       );
+      return;
+    }
+
+    // Uygun olmayan maddesi olan sandık onaylanamaz (C-21); numaralar doğal sırayla.
+    const duzeltmeBekleyenler = secili
+      .filter(s => s.kaliteDurumu === SandikKaliteDurumu.DuzeltmeBekliyor)
+      .map(s => this.getDisplayNo(s.sandikNo))
+      .sort(SANDIK_NO_SIRASI.compare);
+    if (duzeltmeBekleyenler.length > 0) {
+      this.toast.warning(this.ts.translate('KALITE_KONTROL.TOPLU_DUZELTME_UYARI')
+        .replace('{nolar}', this.numaraOzeti(duzeltmeBekleyenler)));
       return;
     }
 

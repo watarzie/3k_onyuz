@@ -8,8 +8,21 @@ export interface ConfirmOptions {
   cancelText?: string;
   type?: 'danger' | 'warning' | 'info' | 'success';
   /** Verilirse pencerede gerekçe alanı gösterilir (askWithReason). */
-  reason?: { label: string; hint?: string };
+  reason?: ConfirmReasonOptions;
 }
+
+/** Gerekçe alanı (askWithReason). */
+export interface ConfirmReasonOptions {
+  label: string;
+  hint?: string;
+  /** Alanın başlangıç metni (ör. düzenlenen açıklama, yeniden sorulan metin); verilmezse boş. */
+  value?: string;
+  /** Alanın karakter sınırı (`maxlength`); verilmezse 1000. */
+  maxLength?: number;
+}
+
+/** Gerekçe alanının varsayılan karakter sınırı. */
+export const GEREKCE_ALANI_EN_FAZLA = 1000;
 
 const HTML_KARSILIKLARI: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
@@ -41,8 +54,8 @@ export class ConfirmService {
    * Onay ve gerekçeyi birlikte ister: onaylanırsa kırpılmış gerekçe (boş olabilir), vazgeçilirse null döner.
    * Gerekçenin zorunlu olup olmadığına sunucu karar verir (ör. formlu kayıtta kritik değişiklik).
    */
-  async askWithReason(opts: ConfirmOptions & { reason: { label: string; hint?: string } }): Promise<string | null> {
-    this.reasonValue.set('');
+  async askWithReason(opts: ConfirmOptions & { reason: ConfirmReasonOptions }): Promise<string | null> {
+    this.reasonValue.set(opts.reason.value ?? '');
     const onay = await this.ask(opts);
     return onay ? this.reasonValue().trim() : null;
   }

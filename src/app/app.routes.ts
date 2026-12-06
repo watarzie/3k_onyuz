@@ -133,6 +133,16 @@ export const routes: Routes = [
         data: { menuKod: YETKI.SANDIK.UCK_SAHA_GORUNUMU },
       },
       {
+        // Günlük Sandık Takibi: proje tipinden bağımsız salt görüntüleme; kenar menüdeki bağlantı sunucunun
+        // MenuTanimlari rotasından gelir (Sandık Yönetimi altında).
+        path: 'gunluk-sandik-takibi',
+        canActivate: [menuGuard],
+        loadComponent: () =>
+          import('./features/sandik-yonetimi/gunluk-sandik-takibi/gunluk-sandik-takibi.component')
+            .then(m => m.GunlukSandikTakibiComponent),
+        data: { menuKod: YETKI.SANDIK.GUNLUK_SANDIK_TAKIBI },
+      },
+      {
         // Barkodla ürün arama: proje tipinden bağımsız salt görüntüleme; kenar menüde yok, genel aramadan açılır.
         path: 'barkod-arama',
         canActivate: [menuGuard],

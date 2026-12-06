@@ -1,4 +1,4 @@
-import { UrunAciklamaAlani } from '../../core/constants/enums';
+import { SandikKaliteDurumu, UrunAciklamaAlani } from '../../core/constants/enums';
 
 // ===== Sandik =====
 
@@ -35,8 +35,12 @@ export interface SandikDto {
   kaliteOnayliMi: boolean;
   kaliteOnayTarihi?: string | null;
   kaliteOnaylayanAdi?: string | null;
-  /** Geçerli işaretli aktif kalite kontrol maddesi sayısı (C-20; "x/N" payı). */
+  /** Geçerli Uygun aktif kalite kontrol maddesi sayısı (C-21; "x/N" payı). */
   kaliteMaddeSayisi?: number;
+  /** Geçerli Uygun değil aktif kalite kontrol maddesi sayısı (C-21). */
+  kaliteUygunsuzSayisi?: number;
+  /** Sunucunun hesapladığı kalite durumu (C-21); açık sandıkta boş. */
+  kaliteDurumu?: SandikKaliteDurumu | null;
   /**
    * Aktif kalite kontrol maddesi sayısı ("x/N" paydası). Yalnız proje sandık listesinde dolar; başka yanıtta 0'dır
    * (rozet gösterilmez). Onaylı sandık sonradan eklenen madde yüzünden N'den az işaretle de onaylı kalır.

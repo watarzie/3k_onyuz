@@ -1,4 +1,7 @@
-import { sandikEksikMetni, sandikEksikSayilari, sandikTarihMetni } from './sandik-durum.model';
+import { SandikDurum, SandikKaliteDurumu } from '../../core/constants/enums';
+import {
+  sandikEksikMetni, sandikEksikSayilari, sandikKaliteOnayiBekliyorMu, sandikTarihMetni,
+} from './sandik-durum.model';
 
 describe('Sandık kapanma tarihi ve eksik uyarısı metinleri', () => {
   it('sunucunun saat dilimsiz zamanını gün.ay.yıl saat:dakika yazar; boş veya bozuksa null', () => {
@@ -25,5 +28,22 @@ describe('Sandık kapanma tarihi ve eksik uyarısı metinleri', () => {
     const en = { sablon: 'Missing: {urun} products / {adet} pcs', yerel: 'en-US' };
     expect(sandikEksikMetni({ eksikUrunSayisi: 1, eksikAdet: 1234.5 }, en)).toBe('Missing: 1 products / 1,234.5 pcs');
     expect(sandikEksikMetni({ eksikUrunSayisi: 0, eksikAdet: 2 }, en)).toBeNull();
+  });
+});
+
+describe('sandikKaliteOnayiBekliyorMu', () => {
+  it('kapalı ve onaysız sandık bekler; Düzeltme Bekliyor (uygunsuz maddeli) sandık da bekleyendir', () => {
+    expect(sandikKaliteOnayiBekliyorMu({ durumId: SandikDurum.Hazir, kaliteOnayliMi: false })).toBeTrue();
+    const duzeltme = {
+      durumId: SandikDurum.Hazir, kaliteOnayliMi: false,
+      kaliteDurumu: SandikKaliteDurumu.DuzeltmeBekliyor, kaliteUygunsuzSayisi: 1,
+    };
+    expect(sandikKaliteOnayiBekliyorMu(duzeltme)).toBeTrue();
+  });
+
+  it('onaylı, açık ya da sevk edilmiş sandık beklemez', () => {
+    expect(sandikKaliteOnayiBekliyorMu({ durumId: SandikDurum.Hazir, kaliteOnayliMi: true })).toBeFalse();
+    expect(sandikKaliteOnayiBekliyorMu({ durumId: SandikDurum.Hazirlaniyor, kaliteOnayliMi: false })).toBeFalse();
+    expect(sandikKaliteOnayiBekliyorMu({ durumId: SandikDurum.Sevkedildi, kaliteOnayliMi: false })).toBeFalse();
   });
 });

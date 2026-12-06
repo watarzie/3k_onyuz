@@ -443,6 +443,16 @@
   i { font-size: 12px; }
 }
 
+// Uygun değil madde: sandık düzeltme bekliyor (onay verilemez).
+.card-kalite-duzeltme {
+  display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 7px; border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--dangerColor) 35%, var(--borderColor));
+  background: color-mix(in srgb, var(--dangerColor) 7%, var(--whiteColor));
+  color: color-mix(in srgb, var(--dangerColor) 80%, var(--blackColor)); font-size: 11px; font-weight: 700;
+  white-space: nowrap; cursor: help;
+  i { font-size: 12px; }
+}
+
 // Meta (yazı ortak): ürün sayısı ve lokasyon solda, düğmeler sağda.
 .card-meta {
   display: flex; align-items: center; gap: 10px;

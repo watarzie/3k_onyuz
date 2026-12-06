@@ -1,0 +1,68 @@
+<div class="tz-modal-backdrop" (click)="kapat.emit()"></div>
+<!-- appTanimPenceresi: Tab pencere içinde döner, Esc kapatmayı ister, kapanınca odak pencereyi açan satıra döner. -->
+<div appTanimPenceresi class="tz-modal tz-modal--lg gkd-pencere" data-ton="success" role="dialog" aria-modal="true"
+  aria-labelledby="gkd-baslik" aria-describedby="gkd-aciklama" tabindex="-1"
+  [attr.aria-busy]="durum() === 'yukleniyor'" (kapatIstendi)="kapat.emit()">
+  <div class="tz-modal__header">
+    <span class="tz-modal__icon" aria-hidden="true"><i class="ri-list-check-3"></i></span>
+    <div class="tz-modal__title">
+      <h5 id="gkd-baslik">{{ 'GUNLUK_SANDIK.DETAY_BASLIK' | translate }}</h5>
+      <p id="gkd-aciklama">{{ altBaslik() }}</p>
+      <div class="gkd-cipler">
+        <span class="gkd-hap" [attr.data-ton]="kaliteDurumu().ton">
+          <span class="gkd-hap__nokta" aria-hidden="true"></span>{{ kaliteDurumu().anahtar | translate }}
+        </span>
+        @if (onayBasligi().kayit; as kayit) {
+          <span class="gkd-kayit" [attr.data-ton]="kayit.ton">
+            <span class="visually-hidden">{{ 'GUNLUK_SANDIK.ONAY_KAYDI' | translate }}: </span>{{ kayit.anahtar | translate }}
+          </span>
+        }
+        @if (onayBasligi().onay; as onay) {
+          <!-- Yeşil yalnız güncel onaylıda; kaldırılan/düşen kayıtta onayı veren nötr tonla. -->
+          <span class="gkd-onay" [class.is-onayli]="onay.onayli">
+            <i [class]="onay.onayli ? 'ri-shield-check-line' : 'ri-user-line'" aria-hidden="true"></i>
+            @if (onay.onayli) {
+              <span class="visually-hidden">{{ onay.etiketAnahtari | translate }}: </span>
+            } @else {
+              <span class="gkd-onay__etiket">{{ onay.etiketAnahtari | translate }}:</span>
+            }
+            {{ onay.metin }}
+          </span>
+        }
+      </div>
+    </div>
+    <button #kapatDugmesi type="button" class="tz-modal__close" (click)="kapat.emit()"
+      [attr.aria-label]="'GUNLUK_SANDIK.KAPAT' | translate">
+      <i class="ri-close-line" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div class="tz-modal__body">
+    @switch (durum()) {
+      @case ('tamam') {
+        @if (kontrol(); as k) {
+          <app-sandik-kalite-madde-sonuclari [kontrol]="k" />
+        }
+      }
+      @case ('hata') {
+        <div class="gkd-durum gkd-durum--hata" role="alert">
+          <i class="ri-error-warning-line" aria-hidden="true"></i>
+          <span>{{ hataMesaji() || ('GUNLUK_SANDIK.DETAY_YUKLENEMEDI' | translate) }}</span>
+          <button type="button" class="tz-btn tz-btn--sm gkd-tekrar" (click)="yukle()">
+            <i class="ri-refresh-line" aria-hidden="true"></i>{{ 'GUNLUK_SANDIK.TEKRAR_DENE' | translate }}
+          </button>
+        </div>
+      }
+      @default {
+        <div class="gkd-durum" role="status">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          <span>{{ 'GUNLUK_SANDIK.DETAY_YUKLENIYOR' | translate }}</span>
+        </div>
+      }
+    }
+  </div>
+
+  <div class="tz-modal__footer">
+    <button type="button" class="tz-btn gkd-kapat" (click)="kapat.emit()">{{ 'GUNLUK_SANDIK.KAPAT' | translate }}</button>
+  </div>
+</div>

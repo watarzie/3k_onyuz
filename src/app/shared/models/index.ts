@@ -27,6 +27,7 @@ export * from './sandik-durum.model';
 export * from './sandik-malzeme.model';
 export * from './sandik-kalite-gecmisi.model';
 export * from './sandik-kalite-kontrol.model';
+export * from './gunluk-sandik-takibi.model';
 export * from './yukleme-planlama.model';
 export * from './arac-yukleme.model';
 export * from './arac-sofor.model';

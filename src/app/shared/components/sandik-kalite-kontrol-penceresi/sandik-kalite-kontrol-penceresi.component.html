@@ -39,7 +39,8 @@
 
   <div class="tz-modal__body">
     <!-- Karar: onaylıysa (beş madde) rozet, değilse boş rozet yeri; yanında veriden hesaplanan hazırlık göstergeleri. -->
-    <section class="kk-karar" [class.is-onayli]="onayli()" aria-labelledby="kalite-kontrol-karar">
+    <section class="kk-karar" [class.is-onayli]="onayli()" [class.is-duzeltme]="duzeltmeBekliyor()"
+      aria-labelledby="kalite-kontrol-karar">
       <div class="kk-karar__rozet">
         @if (onayli()) {
           <app-kalite-rozeti boyut="buyuk" [damga]="damga()" [etiket]="rozetEtiketi()" />
@@ -55,6 +56,8 @@
         <h6 #kararBasligiOgesi id="kalite-kontrol-karar" class="kk-karar__baslik" tabindex="-1" aria-live="polite">
           @if (onayli()) {
             <i class="ri-shield-check-fill" aria-hidden="true"></i>
+          } @else if (duzeltmeBekliyor()) {
+            <i class="ri-error-warning-line" aria-hidden="true"></i>
           } @else {
             <i class="ri-time-line" aria-hidden="true"></i>
           }
@@ -77,7 +80,7 @@
         } @else if (nedenMetni(); as neden) {
           <p id="kalite-kontrol-neden" class="kk-neden">{{ neden }}</p>
         } @else if (onayiTamamlanabilir()) {
-          <!-- Bütün aktif maddeler işaretli ama onay yok (madde listesi değişti): onay elle tamamlanır. -->
+          <!-- Bütün aktif maddeler Uygun ama onay yok (madde listesi değişti): onay elle tamamlanır. -->
           <p id="kalite-kontrol-tamamla-bilgi" class="kk-bilgi">{{ 'KALITE_KONTROL.ONAYI_TAMAMLA_BILGI' | translate }}</p>
           <button type="button" class="tz-btn tz-btn--primary kk-tamamla" (click)="onayiTamamla()" [disabled]="mesgul()"
             aria-describedby="kalite-kontrol-tamamla-bilgi">
@@ -102,9 +105,9 @@
       </div>
     </section>
 
-    <!-- Kontrol maddeleri: bütün aktif maddeler işaretlenince sandık kalite onaylı olur. Kutu sunucunun hâlini
-         gösterir; istek sürerken kutular kilitli. Kapalı kutu yalnız boşuna istek atılmasın diyedir (karar
-         sunucunun). Düzenleme modunda kutuların yerine madde tanımı düzenleyicisi gelir. -->
+    <!-- Kontrol maddeleri: bütün aktif maddeler Uygun olunca sandık kalite onaylı olur. Seçenekler sunucunun
+         hâlini gösterir; istek sürerken kilitli. Kapalı seçenek yalnız boşuna istek atılmasın diyedir (karar
+         sunucunun). Düzenleme modunda seçeneklerin yerine madde tanımı düzenleyicisi gelir. -->
     <section class="kk-bolum kk-bolum--maddeler" aria-labelledby="kalite-kontrol-maddeler">
       <h6 class="tz-section kk-bolum__baslik kk-maddeler__baslik">
         <span id="kalite-kontrol-maddeler">
@@ -115,6 +118,11 @@
             <span aria-hidden="true">{{ sayacMetni() }}</span>
             <span class="visually-hidden">{{ sayacEtiketi() }}</span>
           </span>
+          @if (uygunsuzMetni(); as uygunsuz) {
+            <span class="kk-maddeler__sayac kk-maddeler__sayac--uygunsuz" aria-hidden="true">
+              <i class="ri-close-circle-line"></i>{{ uygunsuz }}
+            </span>
+          }
         }
         @if (maddeYonetebilir() && kontrol()) {
           <button type="button" class="tz-btn tz-btn--sm kk-duzenle" [class.is-acik]="duzenleme()"
@@ -140,32 +148,77 @@
         }
         <ul class="kk-maddeler" aria-labelledby="kalite-kontrol-maddeler">
           @for (m of maddeler(); track m.tanimId) {
-            <li class="kk-madde" [class.is-isaretli]="m.isaretli" [class.is-kilitli]="m.kapali"
+            <li class="kk-madde" [attr.data-ton]="m.ton" [class.is-kilitli]="m.uygunKapali && m.uygunDegilKapali"
               [class.is-bekliyor]="m.bekliyor" [attr.data-madde]="m.tanimId">
-              <span class="kk-madde__kutu">
-                <input type="checkbox" [id]="m.kimlik" [checked]="m.isaretli" [disabled]="m.kapali"
-                  [attr.aria-labelledby]="m.kimlik + '-baslik'" [attr.aria-describedby]="m.tanimlayanlar || null"
-                  (change)="maddeDegisti(m, $event)" />
-                @if (m.bekliyor) {
-                  <span class="kk-madde__yukleniyor spinner-border spinner-border-sm" aria-hidden="true"></span>
-                } @else {
-                  <i class="kk-madde__tik ri-check-line" aria-hidden="true"></i>
-                }
-              </span>
-              <label class="kk-madde__metin" [for]="m.kimlik">
+              <div class="kk-madde__metin">
                 <strong class="kk-madde__baslik" [id]="m.kimlik + '-baslik'">{{ m.sira }}. {{ m.baslik }}</strong>
                 @if (m.aciklama) {
                   <span class="kk-madde__aciklama" [id]="m.kimlik + '-aciklama'">{{ m.aciklama }}</span>
                 }
-              </label>
-              @if (m.isaretBilgisi || m.kilit === 'son-madde') {
+              </div>
+              <!-- Sonuç: iki seçenek (aria-pressed); seçili seçeneğe yeniden tıklamak bir şey yapmaz. Kaldırma ayrı
+                   düğmedir ve sevkli sandıkta da açıktır. -->
+              <div class="kk-sonuc" role="group" [attr.aria-labelledby]="m.kimlik + '-baslik'">
+                <button type="button" class="kk-sonuc__secenek" data-sonuc="uygun" [id]="m.kimlik + '-uygun'"
+                  [class.is-secili]="m.sonuc === sonucTuru.Uygun" [attr.aria-pressed]="m.sonuc === sonucTuru.Uygun" [disabled]="m.uygunKapali"
+                  [attr.aria-describedby]="m.tanimlayanlar || null" (click)="sonucSec(m, sonucTuru.Uygun)">
+                  @if (m.bekliyor && m.sonuc === sonucTuru.Uygun) {
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                  } @else {
+                    <i class="ri-checkbox-circle-line" aria-hidden="true"></i>
+                  }
+                  {{ 'KALITE_KONTROL.UYGUN' | translate }}
+                </button>
+                <button type="button" class="kk-sonuc__secenek" data-sonuc="uygun-degil"
+                  [id]="m.kimlik + '-uygun-degil'" [class.is-secili]="m.sonuc === sonucTuru.UygunDegil" [attr.aria-pressed]="m.sonuc === sonucTuru.UygunDegil"
+                  [disabled]="m.uygunDegilKapali" [attr.aria-describedby]="m.tanimlayanlar || null"
+                  (click)="sonucSec(m, sonucTuru.UygunDegil)">
+                  @if (m.bekliyor && m.sonuc === sonucTuru.UygunDegil) {
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                  } @else {
+                    <i class="ri-close-circle-line" aria-hidden="true"></i>
+                  }
+                  {{ 'KALITE_KONTROL.UYGUN_DEGIL' | translate }}
+                </button>
+                @if (m.sonuc !== null && !m.bekliyor) {
+                  <button type="button" class="kk-sonuc__kaldir" [id]="m.kimlik + '-kaldir'" [disabled]="m.kaldirKapali"
+                    [title]="'KALITE_KONTROL.SONUCU_KALDIR' | translate"
+                    [attr.aria-label]="('KALITE_KONTROL.SONUCU_KALDIR' | translate) + ': ' + m.sira + '. ' + m.baslik"
+                    (click)="sonucSec(m, null)">
+                    <i class="ri-eraser-line" aria-hidden="true"></i>
+                  </button>
+                } @else if (m.bekliyor && m.sonuc === null) {
+                  <span class="kk-sonuc__kaldir is-bekliyor" aria-hidden="true">
+                    <span class="spinner-border spinner-border-sm"></span>
+                  </span>
+                } @else {
+                  <!-- Kaldırma düğmesinin yeri: seçenekler bütün maddelerde aynı hizada kalsın. -->
+                  <span class="kk-sonuc__yer" aria-hidden="true"></span>
+                }
+              </div>
+              @if (m.uygunsuzlukAciklamasi) {
+                <div class="kk-madde__uygunsuzluk-satir">
+                  <p class="kk-madde__uygunsuzluk" [id]="m.kimlik + '-uygunsuzluk'">
+                    <span>{{ 'KALITE_KONTROL.UYGUNSUZLUK_ACIKLAMASI' | translate }}:</span> {{ m.uygunsuzlukAciklamasi }}
+                  </p>
+                  <!-- Aynı uca sonuç 2 + yeni açıklama gider; sevkli/kilitli sandıkta kapalı (yeni sonuç gibi). -->
+                  @if (m.aciklamaDuzenlenebilir) {
+                    <button type="button" class="tz-btn tz-btn--sm kk-aciklama-duzenle" [disabled]="m.aciklamaDuzenleKapali"
+                      [attr.aria-label]="('KALITE_KONTROL.ACIKLAMAYI_DUZENLE' | translate) + ': ' + m.sira + '. ' + m.baslik"
+                      [attr.aria-describedby]="m.tanimlayanlar || null" (click)="aciklamayiDuzenle(m)">
+                      <i class="ri-edit-2-line tz-ico-primary" aria-hidden="true"></i>{{ 'KALITE_KONTROL.ACIKLAMAYI_DUZENLE' | translate }}
+                    </button>
+                  }
+                </div>
+              }
+              @if (m.isaretBilgisi || m.uygunKilidi === 'son-madde') {
                 <div class="kk-madde__bilgi" [id]="m.kimlik + '-bilgi'">
                   @if (m.isaretBilgisi; as bilgi) {
                     <span class="kk-madde__isaret">
                       <i class="ri-user-follow-line" aria-hidden="true"></i>{{ bilgi }}
                     </span>
                   }
-                  @if (m.kilit === 'son-madde') {
+                  @if (m.uygunKilidi === 'son-madde') {
                     <span class="kk-madde__ipucu">
                       <i class="ri-lock-2-line" aria-hidden="true"></i>{{ 'KALITE_KONTROL.SON_MADDE_IPUCU' | translate }}
                     </span>

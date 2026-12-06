@@ -235,8 +235,9 @@ export const API = {
     /** Sandığın kalite onay geçmişi (salt okunur): sandığın proje tipinin 3K/sandık görme izni yeter. */
     KALITE_ONAY_GECMISI: (sandikId: number) => `${BASE}/sandik/${sandikId}/kalite-onay-gecmisi`,
     /**
-     * Kalite kontrol maddeleri (C-20): GET sandığın aktif maddeleri (3K/sandık görme izni); POST tek maddeyi işaretler
-     * ya da kaldırır (sandik-kalite-onayi W), yanıt güncel hâldir. Bütün aktif maddeler işaretlenince sandık onaylı olur.
+     * Kalite kontrol maddeleri (C-20/C-21): GET sandığın aktif maddeleri ve sonuçları (3K/sandık görme izni); POST tek
+     * maddeye sonuç verir (Uygun / Uygun değil + açıklama) ya da sonucu kaldırır (sandik-kalite-onayi W), yanıt güncel
+     * hâldir. Bütün aktif maddeler Uygun olunca sandık onaylı olur.
      */
     KALITE_KONTROL: (sandikId: number) => `${BASE}/sandik/${sandikId}/kalite-kontrol`,
     KALITE_MADDESI: `${BASE}/sandik/kalite-maddesi`,
@@ -270,6 +271,17 @@ export const API = {
     KISILER: `${BASE}/sandik-istatistik/kisiler`,
     OLAYLAR: `${BASE}/sandik-istatistik/olaylar`,
     EXCEL: `${BASE}/sandik-istatistik/excel`,
+  },
+  /**
+   * Günlük Sandık Takibi (gunluk-sandik-takibi R; proje tipinden bağımsız, isteğe bağlı proje süzgeci): GET özet
+   * (tarih, projeId), sayfalı liste (liste=1 Kapanan | 2 Onay Alan | 3 Bekleyen, sayfa, boyut), rapor (format=pdf|excel)
+   * ve sandığın madde sonuçları (salt okunur).
+   */
+  GUNLUK_SANDIK_TAKIBI: {
+    OZET: `${BASE}/gunluk-sandik-takibi`,
+    SANDIKLAR: `${BASE}/gunluk-sandik-takibi/sandiklar`,
+    RAPOR: `${BASE}/gunluk-sandik-takibi/rapor`,
+    SANDIK_KALITE: (sandikId: number) => `${BASE}/gunluk-sandik-takibi/sandik/${sandikId}/kalite`,
   },
   BARKOD_ARAMA: {
     ARA: `${BASE}/barkod-arama`,

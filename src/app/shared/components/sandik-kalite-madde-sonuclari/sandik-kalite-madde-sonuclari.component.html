@@ -1,0 +1,37 @@
+<div class="kms">
+  <p class="kms-ozet">
+    <span class="kms-sayac" [class.is-tamam]="tamam()">
+      <i class="ri-checkbox-circle-line" aria-hidden="true"></i>{{ uygunMetni() }}
+    </span>
+    @if (uygunsuzMetni(); as uygunsuz) {
+      <span class="kms-sayac kms-sayac--uygunsuz"><i class="ri-close-circle-line" aria-hidden="true"></i>{{ uygunsuz }}</span>
+    }
+  </p>
+
+  @if (satirlar().length === 0) {
+    <p class="kms-bos">{{ 'KALITE_KONTROL.MADDE_YOK' | translate }}</p>
+  } @else {
+    <ol class="kms-liste" [attr.aria-label]="'KALITE_KONTROL.MADDELER_BASLIK' | translate">
+      @for (m of satirlar(); track m.tanimId) {
+        <li class="kms-madde" [attr.data-ton]="m.ton" [attr.data-madde]="m.tanimId">
+          <i [class]="'kms-madde__ikon ' + m.ikon" aria-hidden="true"></i>
+          <div class="kms-madde__metin">
+            <strong class="kms-madde__baslik">{{ m.sira }}. {{ m.baslik }}</strong>
+            @if (m.aciklama) {
+              <span class="kms-madde__aciklama">{{ m.aciklama }}</span>
+            }
+            @if (m.uygunsuzluk) {
+              <p class="kms-madde__uygunsuzluk">
+                <span>{{ 'KALITE_KONTROL.UYGUNSUZLUK_ACIKLAMASI' | translate }}:</span> {{ m.uygunsuzluk }}
+              </p>
+            }
+            @if (m.isaretBilgisi) {
+              <span class="kms-madde__isaret"><i class="ri-user-follow-line" aria-hidden="true"></i>{{ m.isaretBilgisi }}</span>
+            }
+          </div>
+          <span class="kms-hap" [attr.data-ton]="m.ton">{{ m.sonucAnahtari | translate }}</span>
+        </li>
+      }
+    </ol>
+  }
+</div>

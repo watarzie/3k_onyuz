@@ -82,6 +82,11 @@ export const YETKI = {
      * düzenler (ad önerisi de W). Sunucu sandığın proje tipinin 3K/sandık okuma iznini de ister; rotasız kök düğüm.
      */
     MALZEME_KULLANIMI: 'sandik-malzeme-kullanimi',
+    /**
+     * Günlük Sandık Takibi (C-22, R): seçilen günün kapanan ve kalite onayı alan sandıkları, şu an onay bekleyenler,
+     * madde sonuçları penceresi ve PDF/Excel raporu; proje tipinden bağımsız. Kenar menüde Sandık Yönetimi altındadır.
+     */
+    GUNLUK_SANDIK_TAKIBI: 'gunluk-sandik-takibi',
   },
   STOK: { KOK: 'stok', SIL: 'stok-sil' },
   SAHA: {

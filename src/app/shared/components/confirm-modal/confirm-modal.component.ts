@@ -1,7 +1,7 @@
 import {
   Component, DOCUMENT, ElementRef, Injector, afterNextRender, effect, inject, untracked, viewChild,
 } from '@angular/core';
-import { ConfirmService } from '../../../core/services/confirm.service';
+import { ConfirmService, GEREKCE_ALANI_EN_FAZLA } from '../../../core/services/confirm.service';
 
 /** Sekme sırasına giren, pencere içindeki etkin öğeler. */
 const ODAKLANABILIR =
@@ -48,7 +48,7 @@ const ODAKLANABILIR =
           @if (confirm.options().reason; as reason) {
             <label class="confirm-reason">
               <span>{{ reason.label }}</span>
-              <textarea #gerekceAlani rows="3" maxlength="1000" [value]="confirm.reasonValue()"
+              <textarea #gerekceAlani rows="3" [attr.maxlength]="reason.maxLength ?? gerekceEnFazla" [value]="confirm.reasonValue()"
                 (input)="confirm.reasonValue.set($any($event.target).value)"></textarea>
               @if (reason.hint) { <small>{{ reason.hint }}</small> }
             </label>
@@ -189,6 +189,8 @@ const ODAKLANABILIR =
 })
 export class ConfirmModalComponent {
   confirm = inject(ConfirmService);
+  /** Gerekçe alanının varsayılan sınırı (çağıran `reason.maxLength` vermezse). */
+  readonly gerekceEnFazla = GEREKCE_ALANI_EN_FAZLA;
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
 

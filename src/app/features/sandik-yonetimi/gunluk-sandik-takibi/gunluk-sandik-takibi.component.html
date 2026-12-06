@@ -1,0 +1,229 @@
+<div class="gst-page">
+  <div class="page-title-area mb-4">
+    <div class="d-flex align-items-start justify-content-between flex-wrap gap-3">
+      <div class="sayfa-baslik">
+        <span class="sayfa-ikon" style="--ton: var(--successColor)"><i class="ri-calendar-check-line" aria-hidden="true"></i></span>
+        <div>
+          <h2 class="fw-bold mb-1">{{ 'GUNLUK_SANDIK.BASLIK' | translate }}</h2>
+          <app-breadcrumb [items]="breadcrumb()" />
+        </div>
+      </div>
+      <div class="gst-head-actions">
+        <button type="button" class="tz-btn gst-yenile" [disabled]="ozetYukleniyor() || listeYukleniyor()" (click)="yenile()">
+          <i class="ri-refresh-line tz-ico-primary" [class.tz-spin]="ozetYukleniyor() || listeYukleniyor()" aria-hidden="true"></i>{{ 'GUNLUK_SANDIK.YENILE' | translate }}
+        </button>
+        <div *appCanAccess="[izin.GUNLUK_SANDIK_TAKIBI]" class="gst-rapor" role="group" [attr.aria-label]="'GUNLUK_SANDIK.RAPOR_IPUCU' | translate">
+          <button type="button" class="tz-btn gst-pdf" [disabled]="indiriliyor() !== null" [attr.aria-busy]="indiriliyor() === 'pdf'"
+            [title]="'GUNLUK_SANDIK.RAPOR_IPUCU' | translate" (click)="raporIndir('pdf')">
+            <i [class]="indiriliyor() === 'pdf' ? 'ri-loader-4-line tz-spin' : 'ri-file-pdf-2-line tz-ico-danger'" aria-hidden="true"></i>PDF
+          </button>
+          <button type="button" class="tz-btn gst-excel" [disabled]="indiriliyor() !== null" [attr.aria-busy]="indiriliyor() === 'excel'"
+            [title]="'GUNLUK_SANDIK.RAPOR_IPUCU' | translate" (click)="raporIndir('excel')">
+            <i [class]="indiriliyor() === 'excel' ? 'ri-loader-4-line tz-spin' : 'ri-file-excel-2-line tz-ico-success'" aria-hidden="true"></i>Excel
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Süzgeç: gün (Türkiye günü, en fazla bugün) ve isteğe bağlı proje. Değişince sayaçlar ve liste baştan okunur. -->
+  <section class="trezo-card border-0 bg-white gst-card gst-suzgec mb-4">
+    <div class="gst-filtreler">
+      <div class="tz-field gst-gun">
+        <label for="gst-tarih">{{ 'GUNLUK_SANDIK.TARIH' | translate }}</label>
+        <div class="gst-gun__satir">
+          <input #tarihKutusu id="gst-tarih" type="date" class="form-control" [value]="tarih()" [max]="bugun()" required
+            [attr.aria-invalid]="gunUyarisi() ? true : null" [attr.aria-describedby]="gunUyarisi() ? 'gst-gun-uyari' : null"
+            (change)="gunDegisti($any($event.target).value)" />
+          <button type="button" class="tz-btn gst-bugun" [disabled]="bugunMu() && !gunUyarisi()" (click)="bugunuSec()">
+            {{ 'GUNLUK_SANDIK.BUGUN' | translate }}
+          </button>
+        </div>
+      </div>
+
+      <div class="tz-field gst-proje">
+        <label for="gst-proje-ara">{{ 'GUNLUK_SANDIK.PROJE' | translate }}</label>
+        @if (proje(); as p) {
+          <div class="gst-proje-secili">
+            <i class="ri-folder-3-line" aria-hidden="true"></i>
+            <strong>{{ p.projeNo }}</strong>
+            @if (p.musteri) {
+              <span class="gst-proje-secili__musteri">{{ p.musteri }}</span>
+            }
+            <button type="button" class="gst-proje-temizle" (click)="projeyiTemizle()"
+              [attr.aria-label]="'GUNLUK_SANDIK.PROJE_TEMIZLE' | translate" [title]="'GUNLUK_SANDIK.PROJE_TEMIZLE' | translate">
+              <i class="ri-close-line" aria-hidden="true"></i>
+            </button>
+          </div>
+        } @else {
+          <div class="gst-arama" (focusout)="projeListesiniKapat()">
+            <i class="ri-search-line" aria-hidden="true"></i>
+            <input id="gst-proje-ara" type="search" role="combobox" autocomplete="off" maxlength="100"
+              [placeholder]="'GUNLUK_SANDIK.PROJE_ARA' | translate" [value]="projeArama()"
+              aria-autocomplete="list" aria-controls="gst-proje-oneriler" [attr.aria-expanded]="projeListesiAcik() && projeArama().trim() !== ''"
+              [attr.aria-activedescendant]="aktifOneri() >= 0 ? 'gst-proje-oneri-' + aktifOneri() : null"
+              (input)="projeAramaDegisti($any($event.target).value)" (keydown)="projeTusu($event)" />
+            @if (projeListesiAcik() && projeArama().trim() !== '') {
+              <ul id="gst-proje-oneriler" class="gst-oneriler" role="listbox" [attr.aria-label]="'GUNLUK_SANDIK.PROJE' | translate">
+                @if (projeAraniyor()) {
+                  <li class="gst-oneri-durum" role="presentation">{{ 'GUNLUK_SANDIK.PROJE_YUKLENIYOR' | translate }}</li>
+                } @else if (projeAramaHatasi(); as hata) {
+                  <li class="gst-oneri-durum gst-oneri-durum--hata" role="presentation">
+                    <i class="ri-error-warning-line" aria-hidden="true"></i>{{ hata }}
+                  </li>
+                } @else {
+                  @for (o of projeOnerileri(); track o.id; let i = $index) {
+                    <li [id]="'gst-proje-oneri-' + i" class="gst-oneri" role="option" [attr.aria-selected]="i === aktifOneri()"
+                      [class.is-aktif]="i === aktifOneri()" (mousedown)="$event.preventDefault()" (click)="projeSec(o)">
+                      <strong>{{ o.projeNo }}</strong><span>{{ o.musteri }}</span>
+                    </li>
+                  } @empty {
+                    <li class="gst-oneri-durum" role="presentation">{{ 'GUNLUK_SANDIK.PROJE_YOK' | translate }}</li>
+                  }
+                }
+              </ul>
+            }
+          </div>
+        }
+      </div>
+    </div>
+    @if (gunUyarisi(); as uyari) {
+      <p id="gst-gun-uyari" class="gst-uyari" role="alert"><i class="ri-error-warning-line" aria-hidden="true"></i>{{ uyari | translate }}</p>
+    }
+  </section>
+
+  <!-- Sayaçlar listeyi seçer; Bekleyen seçilen günden bağımsızdır ("Şu an"). Kart bir <button> içine konmaz
+       (app-stat-card blok içerik taşır): role="button" + tabindex, Enter/Boşluk ve aria-pressed. -->
+  @if (ozetHatasi(); as hata) {
+    <p class="gst-ozet-hata mb-4" role="alert"><i class="ri-error-warning-line" aria-hidden="true"></i>{{ hata }}</p>
+  }
+  <div class="gst-kpi mb-4" role="group" [attr.aria-label]="'GUNLUK_SANDIK.SAYACLAR' | translate" [attr.aria-busy]="ozetYukleniyor()">
+    @for (k of sayaclar(); track k.liste) {
+      <div role="button" tabindex="0" class="gst-sayac" [class.is-secili]="liste() === k.liste" [attr.aria-pressed]="liste() === k.liste"
+        [attr.data-liste]="k.liste" (click)="listeSec(k.liste)" (keydown)="sayacTusu($event, k.liste)">
+        <app-stat-card [loading]="ozetYukleniyor() && !ozet()" [value]="k.deger" [label]="k.etiketAnahtari | translate"
+          [hint]="k.ipucuAnahtari | translate" [icon]="k.ikon" [color]="k.renk" />
+        @if (k.suAn) {
+          <span class="gst-su-an"><i class="ri-time-line" aria-hidden="true"></i>{{ 'GUNLUK_SANDIK.SU_AN' | translate }}</span>
+        }
+      </div>
+    }
+  </div>
+
+  <section class="trezo-card border-0 bg-white gst-card">
+    <header class="gst-card__head">
+      <div class="gst-card__title">
+        <span class="gst-card__icon" aria-hidden="true"><i class="ri-archive-line"></i></span>
+        <div>
+          <h3 id="gst-liste-baslik">{{ listeAnahtarlari().baslik | translate }}</h3>
+          <p>{{ listeAltBasligi() }}</p>
+        </div>
+      </div>
+    </header>
+
+    @if (listeHatasi(); as hata) {
+      <div class="gst-state gst-state--hata" role="alert">
+        <i class="ri-error-warning-line" aria-hidden="true"></i><span>{{ hata }}</span>
+        <button type="button" class="tz-btn tz-btn--sm gst-tekrar" (click)="listeyiYukle()">
+          <i class="ri-refresh-line" aria-hidden="true"></i>{{ 'GUNLUK_SANDIK.TEKRAR_DENE' | translate }}
+        </button>
+      </div>
+    } @else if (!veri() && listeYukleniyor()) {
+      <div class="gst-state" role="status">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>{{ 'GUNLUK_SANDIK.YUKLENIYOR' | translate }}
+      </div>
+    } @else if (veri() && satirlar().length === 0) {
+      <div class="gst-empty">
+        <span class="gst-empty__icon" aria-hidden="true"><i class="ri-archive-line"></i></span>
+        <h4>{{ 'GUNLUK_SANDIK.BOS_BASLIK' | translate }}</h4>
+        <p>{{ listeAnahtarlari().bos | translate }}</p>
+      </div>
+    } @else if (veri(); as v) {
+      <div class="table-responsive" [class.is-yukleniyor]="listeYukleniyor()" [attr.aria-busy]="listeYukleniyor()">
+        <table class="gst-table" aria-labelledby="gst-liste-baslik">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'GUNLUK_SANDIK.COL_SANDIK' | translate }}</th>
+              <th scope="col">{{ 'GUNLUK_SANDIK.COL_PROJE' | translate }}</th>
+              <th scope="col">{{ 'GUNLUK_SANDIK.COL_KAPATAN' | translate }}</th>
+              <th scope="col">{{ 'GUNLUK_SANDIK.COL_KALITE' | translate }}</th>
+              <th scope="col">{{ 'GUNLUK_SANDIK.COL_ONAYLAYAN' | translate }}</th>
+              <th scope="col" class="text-end">{{ 'GUNLUK_SANDIK.COL_BEKLEME' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (x of satirlar(); track x.satir.sandikId) {
+              <!-- Satıra tıklamak madde sonuçlarını açar; klavyede sandık düğmesi (Enter/Boşluk) aynı işi yapar. -->
+              <tr class="gst-satir" [attr.data-sandik]="x.satir.sandikId" (click)="detayiAc(x.satir, $event)">
+                <td>
+                  <button type="button" class="gst-sandik" [attr.aria-label]="x.ipucu" [title]="x.ipucu" aria-haspopup="dialog">
+                    {{ x.satir.sandikNo }}
+                  </button>
+                  @if (x.satir.sandikAdi) {
+                    <small class="gst-sandik-adi">{{ x.satir.sandikAdi }}</small>
+                  }
+                </td>
+                <td>
+                  <div class="gst-proje-hucre">
+                    <strong>{{ x.satir.projeNo }}</strong>
+                    <span class="gst-tip" [attr.data-tip]="x.satir.projeTipiId">{{ x.tipAnahtari | translate }}</span>
+                  </div>
+                  @if (x.satir.musteri) {
+                    <small>{{ x.satir.musteri }}</small>
+                  }
+                </td>
+                <td>
+                  <!-- Kapatan: ad; kapanış olayı var ama kişisi yoksa "Sistem"; kapanış olayı yoksa "—". -->
+                  <span class="gst-kim"><span [class.gst-yok]="!x.kapatanMetni">{{ x.kapatanMetni ?? '—' }}</span>@if (x.kapanisZamani) {<span class="gst-saat"> · {{ x.kapanisZamani }}</span>}</span>
+                  @if (x.kaynakAnahtari || x.satir.sonradanAcildi || x.kapanisSayisiMetni) {
+                    <span class="gst-etiketler">
+                      @if (x.kaynakAnahtari) {
+                        <span class="gst-etiket">{{ x.kaynakAnahtari | translate }}</span>
+                      }
+                      @if (x.kapanisSayisiMetni) {
+                        <span class="gst-etiket gst-etiket--kez" [title]="x.kapanisSayisiIpucu">{{ x.kapanisSayisiMetni }}</span>
+                      }
+                      @if (x.satir.sonradanAcildi) {
+                        <span class="gst-etiket gst-etiket--acildi" [title]="'GUNLUK_SANDIK.SONRADAN_ACILDI_IPUCU' | translate">
+                          <i class="ri-lock-unlock-line" aria-hidden="true"></i>{{ 'GUNLUK_SANDIK.SONRADAN_ACILDI' | translate }}
+                        </span>
+                      }
+                    </span>
+                  }
+                </td>
+                <td>
+                  <span class="gst-hap" [attr.data-ton]="x.kaliteDurumu.ton">
+                    <span class="gst-hap__nokta" aria-hidden="true"></span>{{ x.kaliteDurumu.anahtar | translate }}
+                  </span>
+                  @if (x.maddeMetni) {
+                    <small class="gst-madde">{{ x.maddeMetni }}</small>
+                  }
+                </td>
+                <td>
+                  @if (x.onaylayanMetni; as onaylayan) {
+                    <span class="gst-kim">{{ onaylayan }}@if (x.onayZamani) {<span class="gst-saat"> · {{ x.onayZamani }}</span>}</span>
+                  } @else {
+                    <span class="gst-yok">—</span>
+                  }
+                  @if (x.onayKaydi; as kayit) {
+                    <span class="gst-kayit" [attr.data-ton]="kayit.ton">{{ kayit.anahtar | translate }}</span>
+                  }
+                </td>
+                <td class="text-end"><span class="gst-bekleme" [class.gst-yok]="x.bekleme === '—'">{{ x.bekleme }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="gst-card__foot">
+        <app-server-pager [pageNumber]="v.pageNumber" [pageSize]="v.pageSize" [totalCount]="v.totalCount" [totalPages]="v.totalPages"
+          [hasPreviousPage]="v.hasPreviousPage" [hasNextPage]="v.hasNextPage" [pageSizeOptions]="SAYFA_BOYUTLARI"
+          (pageChange)="sayfaDegisti($event)" (pageSizeChange)="boyutDegisti($event)" />
+      </div>
+    }
+  </section>
+</div>
+
+@if (detay(); as d) {
+  <app-gunluk-sandik-kalite-detayi [satir]="d" (kapat)="detay.set(null)" />
+}

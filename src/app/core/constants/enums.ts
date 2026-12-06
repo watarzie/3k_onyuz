@@ -41,6 +41,11 @@ export enum SandikKaliteOnayKaldirmaTuru {
   IcerikDegisti = 3,
   /** Sevkli sandık, sevkiyat kaydı korunarak düzeltmeye açıldı. */
   DuzeltmeyeAcildi = 4,
+  /**
+   * Yalnız kontrol maddesi kayıtlarında (C-21): maddenin sonucu ya da uygunsuzluk açıklaması değişti, eski kayıt
+   * bu türle kapandı. Onay geçmişinde gelmez (onay kaydının kısıtı 1–4).
+   */
+  SonucDegisti = 5,
 }
 
 /** Sunucudaki `SandikKaliteOnayGecmisDurumu`: geçmiş kaydının bugünkü durumu (`kalite-onay-gecmisi` → `durumId`). */
@@ -49,6 +54,34 @@ export enum SandikKaliteOnayGecmisDurumu {
   Kaldirildi = 2,
   /** Sandık geri açıldığı için onay düştü. */
   Dustu = 3,
+}
+
+/** Sunucudaki `SandikKaliteMaddeSonucu` (C-21): kontrol maddesinin sonucu; madde sonucu yoksa alan boştur. */
+export enum SandikKaliteMaddeSonucu {
+  Uygun = 1,
+  /** Uygunsuzluk açıklaması zorunludur; sandık Kapandı ise kalite durumu Düzeltme Bekliyor olur. */
+  UygunDegil = 2,
+}
+
+/**
+ * Sunucudaki `SandikKaliteDurumu` (C-21): yalnız Kapandı ya da Sevk Edildi sandıkta hesaplanır, açık sandıkta boştur.
+ * Saklanmaz; sunucu onay ve madde sonuçlarından türetir.
+ */
+export enum SandikKaliteDurumu {
+  OnayBekliyor = 1,
+  /** En az bir geçerli aktif madde Uygun değil (onaysız sandık). */
+  DuzeltmeBekliyor = 2,
+  Onaylandi = 3,
+  /** Sandık kalite onayı alınmadan sevk edildi. */
+  OnaysizSevkEdildi = 4,
+}
+
+/** Sunucudaki `GunlukSandikListesi` (C-22): Günlük Sandık Takibi ekranının listeleri. */
+export enum GunlukSandikListesi {
+  Kapanan = 1,
+  OnayAlan = 2,
+  /** Her zaman şu anki durum (seçilen günden bağımsız). */
+  Bekleyen = 3,
 }
 
 // ===== Sandık Tipi =====

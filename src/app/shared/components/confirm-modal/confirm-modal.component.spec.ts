@@ -72,6 +72,22 @@ describe('ConfirmModalComponent (klavye ve odak)', () => {
     expect(document.activeElement).toBe(oge('#acan'));
   });
 
+  it('gerekçe alanı başlangıç metniyle ve verilen karakter sınırıyla açılır (varsayılan 1000)', async () => {
+    kur();
+    servis.askWithReason({ message: 'Düzenle', reason: { label: 'Açıklama', value: 'Mühür eksik', maxLength: 500 } });
+    await ciz();
+    const alan = oge<HTMLTextAreaElement>('.confirm-reason textarea')!;
+    expect(alan.value).toBe('Mühür eksik');
+    expect(alan.maxLength).toBe(500);
+    servis.cancel();
+    await ciz();
+
+    servis.askWithReason({ message: 'Sil', reason: { label: 'Gerekçe' } });
+    await ciz();
+    expect(oge<HTMLTextAreaElement>('.confirm-reason textarea')!.maxLength).toBe(1000);
+    expect(oge<HTMLTextAreaElement>('.confirm-reason textarea')!.value).toBe('');
+  });
+
   it('gerekçesiz pencerede odak Vazgeç düğmesine, Vazgeç yoksa onay düğmesine gelir', async () => {
     kur();
     servis.ask({ message: 'Silinsin mi?' });

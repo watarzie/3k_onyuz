@@ -109,7 +109,7 @@
         </button>
         <button type="button" class="btn btn-sm btn-filter us-suzgec-onay-bekleyen"
           [ngClass]="{'active': kaliteSuzgeci() === 'bekleyen'}" [attr.aria-pressed]="kaliteSuzgeci() === 'bekleyen'"
-          (click)="toggleKaliteSuzgeci('bekleyen')" title="Kapalı ve kalite onayı verilmemiş sandıklar">
+          (click)="toggleKaliteSuzgeci('bekleyen')" [title]="'KALITE_KONTROL.SUZGEC_BEKLEYEN_IPUCU' | translate">
           <i class="ri-shield-line me-1"></i> Onay bekleyen ({{ kaliteBekleyenCount() }})
         </button>
       </div>
@@ -286,9 +286,10 @@
           </div>
           }
           <!-- Kalite Kontrol: kontrol maddeleri, onay ve geçmiş tek pencerede (onay bekleyen sandıkta onaycıya vurgulu).
-               Onaysız sandıkta işaretli madde varsa yanında "x/5" rozeti (onaylıda köşe rozeti gösterilir). Malzeme
+               Onaysız sandıkta Uygun madde varsa yanında "x/N" rozeti, Uygun değil madde varsa "Düzeltme bekliyor"
+               rozeti (onaylıda köşe rozeti gösterilir). Malzeme
                düğmesi malzeme giren personel için ayrıca kalır (kilitli/sevkli kartta da açılır). -->
-          @if (canSeeKaliteKontrol() || canSeeMalzeme() || kaliteMaddeRozetiVar(s)) {
+          @if (canSeeKaliteKontrol() || canSeeMalzeme() || kaliteMaddeRozetiVar(s) || kaliteDuzeltmeBekliyor(s)) {
           <div class="card-kalite-satir">
           @if (canSeeKaliteKontrol()) {
           <button type="button" class="card-kalite-kontrol" [class.is-vurgulu]="canKaliteOnayla() && isKaliteOnaylanabilir(s)"
@@ -304,6 +305,13 @@
             <i class="ri-shield-line" aria-hidden="true"></i>
             <span aria-hidden="true">{{ s.kaliteMaddeSayisi }}/{{ s.kaliteMaddeToplam }}</span>
             <span class="visually-hidden">{{ rozetMetni }}</span>
+          </span>
+          }
+          @if (kaliteDuzeltmeBekliyor(s)) {
+          <span class="card-kalite-duzeltme" [title]="kaliteDuzeltmeIpucu(s)">
+            <i class="ri-error-warning-line" aria-hidden="true"></i>
+            <span aria-hidden="true">{{ 'KALITE_KONTROL.KART_DUZELTME' | translate }}</span>
+            <span class="visually-hidden">{{ kaliteDuzeltmeIpucu(s) }}</span>
           </span>
           }
           @if (canSeeMalzeme()) {

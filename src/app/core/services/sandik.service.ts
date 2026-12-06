@@ -154,9 +154,9 @@ export class SandikService {
   }
 
   /**
-   * Tek kontrol maddesini işaretler ya da kaldırır (sandik-kalite-onayi W); yanıt güncel hâldir. Son aktif maddeyi
-   * tamamlayan işaret kapalı olmayan sandıkta, yeni işaret sevkli sandıkta 400 alır; onaylı sandıkta kaldırma gerekçe
-   * ister.
+   * Tek kontrol maddesine sonuç verir (`sonuc` 1 Uygun / 2 Uygun değil + `uygunsuzlukAciklamasi`) ya da sonucu kaldırır
+   * (`sonuc` null) (sandik-kalite-onayi W); yanıt güncel hâldir. Listeyi tamamlayan Uygun kapalı olmayan sandıkta, yeni
+   * sonuç sevkli sandıkta 400 alır; onaylı sandıkta kaldırma gerekçe ister, Uygun değil onayı düşürür.
    */
   kaliteMaddesiIsaretle(dto: SandikKaliteMaddesiIsaretleDto): Observable<ApiResult<SandikKaliteKontrolDto>> {
     return this.api.post<SandikKaliteKontrolDto>(API.SANDIK.KALITE_MADDESI, dto);
