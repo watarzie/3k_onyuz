@@ -465,18 +465,21 @@
   transition: background .15s ease, border-color .15s ease, color .15s ease;
 }
 
-// Kalite Kontrol: üç hâl, kapalı sandığın yeşil durum renginden ayrışsın diye yalnız yeşile dayanmaz.
-//  - Sade (açık sandık / görüntüleme): gri madalyon, nötr düğme.
+// Kalite Kontrol: kendi rengi (çivit) vardır; sandığın durum renginden (açıkta turuncu/gri, kapalıda yeşil, sevkte mavi)
+// bağımsız kalır, yeşil kartın içinde yeşile karışmaz.
+//  - Sade (onaysız, onay bekleyen değil): beyaz zemin, çivit kenar/yazı, açık çivit madalyon.
 //  - Onay bekliyor (onaycı, kapalı ve onaysız sandık; `is-vurgulu`): kehribar mühür — sıcak zemin, dolu madalyon ve
-//    madalyonda yavaş nabız halkası. "Burada senin işin var" der; yeşil kartın içinde de göze batar.
-//  - Onaylı (`is-onayli`): yeşil dolu madalyon, düğme sakin kalır (onayı köşedeki rozet zaten anlatır).
+//    madalyonda yavaş nabız halkası. "Burada senin işin var" der.
+//  - Onaylı (`is-onayli`): koyu çivit dolu madalyon, dolu kalkan ve açık çivit zemin.
 // Renk tek işaret değil: madalyonun dolu/boş ikonu ve nabız da hâli anlatır.
 .card-kalite-kontrol {
-  --ckk-madalyon-zemin: #F1F5F9;
-  --ckk-madalyon-ikon: #64748B;
+  --ckk-madalyon-zemin: #E0E7FF;
+  --ckk-madalyon-ikon: #4F46E5;
   gap: 5px; height: 24px; padding: 0 9px 0 3px; border-radius: 4px;
-  color: var(--bodyColor); font-size: 11px; font-weight: 700; letter-spacing: .01em; white-space: nowrap;
-  box-shadow: 0 1px 1px rgba(15, 23, 42, .04);
+  border-color: #C7D2FE;
+  background: #FFFFFF;
+  color: #3730A3; font-size: 11px; font-weight: 700; letter-spacing: .01em; white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(55, 48, 163, .08);
   transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, transform .15s ease;
 
   .ckk-madalyon {
@@ -489,24 +492,30 @@
 
   &:hover,
   &:focus-visible {
-    border-color: #CBD5E1;
-    background: #F8FAFC;
-    color: var(--blackColor);
-    box-shadow: 0 2px 6px rgba(15, 23, 42, .08);
-    --ckk-madalyon-zemin: #E2E8F0;
-    --ckk-madalyon-ikon: #334155;
+    border-color: #A5B4FC;
+    background: #EEF2FF;
+    color: #312E81;
+    box-shadow: 0 2px 6px rgba(67, 56, 202, .16);
+    --ckk-madalyon-zemin: #C7D2FE;
+    --ckk-madalyon-ikon: #4338CA;
   }
   &:active { transform: translateY(1px); box-shadow: none; }
-  &:focus-visible { outline: 2px solid #94A3B8; outline-offset: 2px; }
+  &:focus-visible { outline: 2px solid #818CF8; outline-offset: 2px; }
 
-  // Onaylı: sakin, yeşil dolu madalyon.
+  // Onaylı: dolu çivit madalyon (yeşil kartta da ayrışır; onayı köşedeki rozet ayrıca gösterir).
   &.is-onayli {
-    --ckk-madalyon-zemin: var(--brandColor);
+    --ckk-madalyon-zemin: linear-gradient(180deg, #6366F1 0%, #4338CA 100%);
     --ckk-madalyon-ikon: #FFFFFF;
+    border-color: #A5B4FC;
+    background: linear-gradient(180deg, #F5F7FF 0%, #E8ECFF 100%);
+    color: #312E81;
+    .ckk-madalyon { box-shadow: 0 1px 2px rgba(55, 48, 163, .35), inset 0 1px 0 rgba(255, 255, 255, .3); }
     &:hover,
     &:focus-visible {
-      --ckk-madalyon-zemin: var(--brandColorHover);
+      --ckk-madalyon-zemin: linear-gradient(180deg, #4F46E5 0%, #3730A3 100%);
       --ckk-madalyon-ikon: #FFFFFF;
+      border-color: #818CF8;
+      background: linear-gradient(180deg, #EEF2FF 0%, #E0E7FF 100%);
     }
   }
 
@@ -584,16 +593,19 @@
   }
 }
 
-// Malzeme düğmesi: kalite satırında, onaycının malzemeyi görmesi için (nötr ton; işlem değil görüntüleme).
+// Malzeme düğmesi: kalite satırında, onaycının malzemeyi görmesi için (gök mavisi ton; işlem değil görüntüleme).
 .card-malzeme-btn {
-  gap: 3px; height: 24px; padding: 0 9px; border-radius: 4px;
-  color: var(--bodyColor); font-size: 11px; font-weight: 700; white-space: nowrap;
-  i { font-size: 12px; color: var(--infoColor); }
+  gap: 4px; height: 24px; padding: 0 9px; border-radius: 4px;
+  border-color: #BAE6FD; background: #FFFFFF;
+  color: #075985; font-size: 11px; font-weight: 700; white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(7, 89, 133, .07);
+  i { font-size: 12px; color: #0284C7; }
   &:hover:not(:disabled),
   &:focus-visible {
-    border-color: color-mix(in srgb, var(--infoColor) 45%, transparent);
-    background: color-mix(in srgb, var(--infoColor) 8%, var(--whiteColor));
-    color: var(--blackColor);
+    border-color: #7DD3FC;
+    background: #F0F9FF;
+    color: #0C4A6E;
+    box-shadow: 0 2px 6px rgba(2, 132, 199, .15);
   }
 }
 
