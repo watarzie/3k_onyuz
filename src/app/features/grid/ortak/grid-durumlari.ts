@@ -1,4 +1,29 @@
-import { SurecDurum } from '../../../core/constants/enums';
+import { GridDurum, SurecDurum } from '../../../core/constants/enums';
+
+/**
+ * Grid satır durumu tanımı: sunucudaki `GridDurum` sayısı, sunucunun `gridDurumuMetni` değeri, tablodaki büyük harfli
+ * etiket, rozet rengi ve satır sınıfı.
+ */
+export interface GridDurumTanimi {
+  id: GridDurum;
+  value: string;
+  label: string;
+  color: string;
+  bgClass: string;
+}
+
+/**
+ * Grid ürün ekranının durum süzgeci ve rozetleri; sandık görünümünün durum dağılımı da aynı renk ve sırayı kullanır.
+ * Bu listede olmayan durumlar (Bekliyor gibi) rozette gri görünür.
+ */
+export const GRID_DURUM_TANIMLARI: readonly GridDurumTanimi[] = [
+  { id: GridDurum.TamGeldi, value: 'Tam Geldi', label: 'TAM GELDİ', color: '#25B003', bgClass: 'row-tam-geldi' },
+  { id: GridDurum.EksikGeldi, value: 'Eksik Geldi', label: 'EKSİK GELDİ', color: '#FD5812', bgClass: 'row-eksik-geldi' },
+  { id: GridDurum.Gelmedi, value: 'Gelmedi', label: 'GELMEDİ', color: '#FF4023', bgClass: 'row-gelmedi' },
+  { id: GridDurum.TrafoSevk, value: 'Trafo Sevk', label: 'TRAFO SEVK', color: '#00BCD4', bgClass: 'row-trafo-sevk' },
+  { id: GridDurum.Iptal, value: 'İptal', label: 'İPTAL', color: '#FFB200', bgClass: 'row-iptal' },
+  { id: GridDurum.GridKapandi, value: 'Grid Kapandı', label: 'GRİD KAPANDI', color: '#37474F', bgClass: 'row-grid-kapandi' },
+];
 
 /** Grid satır durumu seçeneği (süreç, kalite): sunucudaki lookup sayısı, görünen adı ve rozet rengi. */
 export interface DurumSecenegi {

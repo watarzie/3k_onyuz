@@ -27,6 +27,19 @@
   min-width: 0;
 }
 
+// Başlıktaki Liste | Sandık geçişi: yanındaki düğmelerle aynı yükseklik.
+.gu-gorunum-gecisi {
+  align-items: center;
+  min-height: 40px;
+  padding: 3px;
+
+  button {
+    min-height: 32px;
+    padding: 5px 13px;
+    white-space: nowrap;
+  }
+}
+
 // Grid'den sandık kapatma şeridi (süzgeçte sandık seçiliyken); renk tonu sunucunun uygunluk kararından gelir.
 .sandik-kapanis {
   --ton: var(--orangeColor);

@@ -1,0 +1,425 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.trezo-card {
+  background: var(--whiteColor);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.card-header {
+  padding: 18px 24px;
+  background: transparent;
+  border-bottom: 1px solid var(--borderColor);
+}
+
+.card-body {
+  padding: 20px 24px 24px;
+}
+
+h5 {
+  color: var(--blackColor);
+  font-size: 15px;
+}
+
+// ===== Süzgeç hapları ve arama (Grid ürün listesindeki süzgeçlerle aynı ölçü) =====
+.gs-suzgecler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gs-hap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--borderColor);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bodyColor);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .2px;
+  transition: border-color .15s ease, color .15s ease, background .15s ease;
+
+  &:hover:not(.active) {
+    border-color: var(--primaryColor);
+    color: var(--primaryColor);
+  }
+
+  &.active {
+    border-color: var(--primaryColor);
+    background: var(--primaryColor);
+    color: var(--whiteColor);
+
+    .gs-hap__sayi {
+      background: color-mix(in srgb, var(--whiteColor) 22%, transparent);
+      color: var(--whiteColor);
+    }
+  }
+}
+
+.gs-hap__sayi {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--brandSurface);
+  color: var(--blackColor);
+  font-size: 10.5px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.search-box {
+  input {
+    width: 220px;
+    height: 38px;
+    padding-left: 36px;
+    border: 1px solid var(--borderColor);
+    border-radius: 8px;
+    background: var(--brandSurface);
+    font-size: 13px;
+
+    &:focus {
+      border-color: var(--primaryColor);
+      box-shadow: none;
+    }
+  }
+
+  i {
+    left: 12px;
+    color: var(--bodyColor);
+  }
+}
+
+.gs-uyari {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--orangeColor) 30%, var(--whiteColor));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--orangeColor) 6%, var(--whiteColor));
+  color: color-mix(in srgb, var(--orangeColor) 70%, var(--blackColor));
+  font-size: 13px;
+
+  i { font-size: 16px; }
+}
+
+.gs-bos__ikon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto;
+  border-radius: 16px;
+  background: var(--brandSurface);
+
+  i {
+    color: var(--bodyColor);
+    font-size: 28px;
+  }
+}
+
+// ===== Kart ızgarası =====
+.gs-izgara {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 14px 12px;
+}
+
+// ===== Sandık kartı: 3K sandık kartının dili (beyaz kart, ince kenar, 4px köşe, sol durum şeridi) =====
+.gs-kart {
+  --ton: color-mix(in srgb, var(--bodyColor) 32%, var(--whiteColor));
+  --ton-metin: var(--bodyColor);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--borderColor);
+  border-radius: 4px;
+  background: var(--whiteColor);
+  color: inherit;
+  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+
+  // Sol kenar: kartın kenarlığının üstüne boydan boya oturan keskin durum şeridi.
+  &::after {
+    content: '';
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    left: -1px;
+    width: 4px;
+    border-radius: 4px 0 0 4px;
+    background: var(--ton);
+  }
+
+  &.is-acilabilir {
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--brandColorLine);
+      box-shadow: 0 3px 10px color-mix(in srgb, var(--primaryColor) 9%, transparent);
+      transform: translateY(-2px);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--primaryColor);
+      outline-offset: 2px;
+    }
+  }
+
+  &[data-ton='hazirlaniyor'] {
+    --ton: var(--orangeColor);
+    --ton-metin: color-mix(in srgb, var(--orangeColor) 78%, var(--blackColor));
+  }
+
+  &[data-ton='kapali'] {
+    --ton: var(--successColor);
+    --ton-metin: color-mix(in srgb, var(--successColor) 70%, var(--blackColor));
+    border-color: color-mix(in srgb, var(--successColor) 28%, var(--whiteColor));
+    background: color-mix(in srgb, var(--successColor) 4%, var(--whiteColor));
+
+    &.is-acilabilir:hover {
+      border-color: color-mix(in srgb, var(--successColor) 50%, var(--whiteColor));
+      box-shadow: 0 4px 14px color-mix(in srgb, var(--successColor) 10%, transparent);
+    }
+  }
+
+  &[data-ton='sevk'] {
+    --ton: var(--secondaryColor);
+    --ton-metin: color-mix(in srgb, var(--secondaryColor) 72%, var(--blackColor));
+    border-color: color-mix(in srgb, var(--secondaryColor) 34%, var(--whiteColor));
+    background: color-mix(in srgb, var(--secondaryColor) 7%, var(--whiteColor));
+
+    .gs-kart__no { color: var(--ton-metin); }
+
+    &.is-acilabilir:hover {
+      border-color: color-mix(in srgb, var(--secondaryColor) 55%, var(--whiteColor));
+      box-shadow: 0 4px 14px color-mix(in srgb, var(--secondaryColor) 12%, transparent);
+    }
+  }
+
+  &[data-ton='saha'] {
+    --ton: var(--brandColor);
+    --ton-metin: var(--brandColorHover);
+    border-color: var(--brandColorLine);
+    background: var(--brandColorSoft);
+  }
+
+  // Sandık kaydı olmayan numara / numarasız satırlar: kesik çizgili, şeritsiz, kapatma yok.
+  &[data-tur='kayitsiz'],
+  &[data-tur='numarasiz'] {
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--bodyColor) 38%, var(--whiteColor));
+    background: var(--brandSurface);
+
+    &::after { display: none; }
+
+    .gs-kart__no { color: var(--bodyColor); }
+  }
+
+  &[data-tur='numarasiz'] .gs-kart__no {
+    font-size: 15px;
+    letter-spacing: 0;
+  }
+
+  // Grid ürünü olmayan sandık: soluk.
+  &.is-grid-bos {
+    .gs-kart__no,
+    .gs-kart__ad,
+    .gs-kart__durum {
+      opacity: .6;
+    }
+  }
+}
+
+.gs-kart__ust {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gs-kart__no {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--blackColor);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -.5px;
+  line-height: 1.05;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gs-kart__kalite {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px 1px 5px;
+  border: 1px solid color-mix(in srgb, var(--successColor) 30%, var(--whiteColor));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--successColor) 8%, var(--whiteColor));
+  color: color-mix(in srgb, var(--successColor) 70%, var(--blackColor));
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  i { font-size: 12px; }
+}
+
+.gs-kart__ad {
+  overflow: hidden;
+  color: var(--blackColor);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gs-kart__durum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 12px;
+}
+
+.gs-kart__nokta {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ton);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ton) 14%, transparent);
+}
+
+.gs-kart__durum-metni {
+  color: var(--ton-metin);
+  font-weight: 600;
+}
+
+.gs-kart__sevk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--secondaryColor) 10%, var(--whiteColor));
+  color: color-mix(in srgb, var(--secondaryColor) 75%, var(--blackColor));
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  i { font-size: 12px; }
+}
+
+.gs-kart__grid {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.gs-kart__grid-ust {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  color: var(--bodyColor);
+  font-size: 11.5px;
+}
+
+.gs-kart__oran {
+  color: var(--blackColor);
+  font-weight: 600;
+}
+
+// Grid durum dağılımı: ince, keskin, segmentli çubuk (satır adedi).
+.gs-dagilim {
+  display: flex;
+  gap: 1px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: var(--borderColor);
+}
+
+.gs-dagilim__dilim {
+  flex-basis: 0;
+  min-width: 3px;
+}
+
+.gs-kart__grid-yok {
+  margin-top: auto;
+  padding-top: 4px;
+  color: color-mix(in srgb, var(--bodyColor) 75%, var(--whiteColor));
+  font-size: 11.5px;
+  font-style: italic;
+}
+
+.gs-kart__kapat {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.gs-kart__neden {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--bodyColor);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+@media (max-width: 767.98px) {
+  .card-header {
+    padding: 14px 16px;
+  }
+
+  .card-body {
+    padding: 14px 12px 16px;
+  }
+
+  .search-box {
+    width: 100%;
+
+    input { width: 100%; }
+  }
+}
+
+@media (max-width: 575.98px) {
+  .gs-izgara {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px 8px;
+  }
+
+  .gs-kart {
+    padding: 10px 12px;
+  }
+
+  .gs-kart__no {
+    font-size: 20px;
+  }
+
+  .gs-kart__kalite {
+    font-size: 0;
+    gap: 0;
+    padding: 2px 4px;
+
+    i { font-size: 13px; }
+  }
+}

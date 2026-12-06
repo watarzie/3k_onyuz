@@ -151,6 +151,14 @@ export class GridService {
   }
 
   /**
+   * Projenin bütün sandıklarının Grid'den kapatılabilirliği ve nedeni (sandık görünümünün kartları; projenin tipinin
+   * Grid R'si). Karar tekil uçla ve kapatma komutuyla aynıdır; sayfasızdır.
+   */
+  sandikKapanisDurumlari(projeId: number): Observable<ApiResult<GridSandikKapanisDurumuDto[]>> {
+    return this.api.get<GridSandikKapanisDurumuDto[]>(API.GRID.SANDIK_KAPANIS_DURUMLARI(projeId));
+  }
+
+  /**
    * İçindeki bütün ürünler Grid Kapandı olan sandığı 3K'nın normal Kapandı durumuna alır (tipin Grid R +
    * grid-sandik-kapat W). Gövde yoktur; Grid'den geri açma yoktur.
    */

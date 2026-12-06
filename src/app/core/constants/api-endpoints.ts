@@ -286,6 +286,8 @@ export const API = {
     /** GET: sandığın Grid'den kapatılabilirliği ve nedeni (projenin tipinin Grid R). */
     SANDIK_KAPANIS_DURUMU: (projeId: number, sandikId: number) =>
       `${BASE}/grid/${projeId}/sandiklar/${sandikId}/kapanis-durumu`,
+    /** GET: projenin bütün sandıklarının Grid'den kapatılabilirliği ve nedeni; sayfasız (projenin tipinin Grid R). */
+    SANDIK_KAPANIS_DURUMLARI: (projeId: number) => `${BASE}/grid/${projeId}/sandiklar/kapanis-durumlari`,
     /** POST (gövdesiz): bütün ürünleri Grid Kapandı olan sandığı kapatır (tipin Grid R + grid-sandik-kapat W). */
     SANDIK_KAPAT: (projeId: number, sandikId: number) => `${BASE}/grid/${projeId}/sandiklar/${sandikId}/kapat`,
   },

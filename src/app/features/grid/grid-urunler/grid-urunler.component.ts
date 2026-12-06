@@ -1,9 +1,9 @@
 import { Component, inject, signal, computed, OnInit, OnDestroy, ChangeDetectionStrategy, WritableSignal, HostListener } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { DatePipe, NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Subscription, catchError, concat, map, of, switchMap, toArray } from 'rxjs';
+import { Subscription, catchError, concat, distinctUntilChanged, map, of, switchMap, toArray } from 'rxjs';
 import { TranslationService } from '../../../core/services/translation.service';
 import { GridService } from '../../../core/services/grid.service';
 import { SandikService } from '../../../core/services/sandik.service';
@@ -36,9 +36,14 @@ import { TzSecenek, TzSeciciComponent } from '../../../shared/components/tz-seci
 import { GridDurumSeciciComponent } from '../grid-durum-secici/grid-durum-secici.component';
 import { GridSeferRozetiComponent } from '../../../shared/components/grid-sefer-rozeti/grid-sefer-rozeti.component';
 import {
-  KALITE_SECENEKLERI, SUREC_SECENEKLERI, TALEP_SUREC_SECENEKLERI, kaliteDurumRengi, kaliteEtiketi, surecDurumRengi,
-  surecEtiketi, talepSurecGruplari,
+  GRID_DURUM_TANIMLARI, KALITE_SECENEKLERI, SUREC_SECENEKLERI, TALEP_SUREC_SECENEKLERI, kaliteDurumRengi, kaliteEtiketi,
+  surecDurumRengi, surecEtiketi, talepSurecGruplari,
 } from '../ortak/grid-durumlari';
+import {
+  GridGorunum, gridGorunumuCoz, gridSandikKartlari, sandikNoAnahtari, sandikNoKarsilastir,
+} from '../ortak/grid-sandik-gorunumu';
+import { GridGorunumSeciciComponent } from '../grid-gorunum-secici/grid-gorunum-secici.component';
+import { GridSandikKapatIstegi, GridSandiklarComponent } from '../grid-sandiklar/grid-sandiklar.component';
 
 
 interface AmbarTalepItem {
@@ -54,14 +59,8 @@ interface AmbarTalepItem {
 // ===== Durum tanımları =====
 interface DurumSecenegi { id: number; value: string; label: string; color: string; bgClass: string; }
 
-const GRID_DURUMLARI: DurumSecenegi[] = [
-  { id: GridDurum.TamGeldi, value: 'Tam Geldi', label: 'TAM GELDİ', color: '#25B003', bgClass: 'row-tam-geldi' },
-  { id: GridDurum.EksikGeldi, value: 'Eksik Geldi', label: 'EKSİK GELDİ', color: '#FD5812', bgClass: 'row-eksik-geldi' },
-  { id: GridDurum.Gelmedi, value: 'Gelmedi', label: 'GELMEDİ', color: '#FF4023', bgClass: 'row-gelmedi' },
-  { id: GridDurum.TrafoSevk, value: 'Trafo Sevk', label: 'TRAFO SEVK', color: '#00BCD4', bgClass: 'row-trafo-sevk' },
-  { id: GridDurum.Iptal, value: 'İptal', label: 'İPTAL', color: '#FFB200', bgClass: 'row-iptal' },
-  { id: GridDurum.GridKapandi, value: 'Grid Kapandı', label: 'GRİD KAPANDI', color: '#37474F', bgClass: 'row-grid-kapandi' },
-];
+/** Grid durum tanımları modülün ortak dosyasındadır; sandık görünümü de aynı renkleri kullanır. */
+const GRID_DURUMLARI = GRID_DURUM_TANIMLARI;
 
 /** Seçili sandığın Grid'den kapatma şeridi; metinler ve karar sunucunun uygunluk yanıtından hazırlanır. */
 export interface SandikKapanisGorunumu {
@@ -83,6 +82,11 @@ type KapanisSorguSonucu =
   | { tur: 'durum'; sandikId: number; durum: GridSandikKapanisDurumuDto }
   | { tur: 'hata'; sandikId: number };
 
+/** Sandık görünümünün toplu uygunluk sorgusu: projenin bütün sandıklarının kararı ya da (403 dışı) sorgu hatası. */
+type TopluKapanisSonucu =
+  | { tur: 'durum'; projeId: number; durumlar: GridSandikKapanisDurumuDto[] }
+  | { tur: 'hata'; projeId: number };
+
 const SANDIK_DURUM_ANAHTARLARI: Readonly<Record<number, string>> = {
   [SandikDurum.Bos]: 'DURUM_BOS',
   [SandikDurum.Hazirlaniyor]: 'DURUM_HAZIRLANIYOR',
@@ -100,7 +104,7 @@ const SEVK_DURUMLARI: DurumSecenegi[] = [
 @Component({
   selector: 'app-grid-urunler',
   standalone: true,
-  imports: [NgClass, DatePipe, FormsModule, BreadcrumbComponent, StatCardComponent, CanWriteDirective, ReadOnlyBannerComponent, TzSeciciComponent, UrunBilgisiDuzenleComponent, GridDurumSeciciComponent, GridSeferRozetiComponent, TranslatePipe],
+  imports: [NgClass, DatePipe, FormsModule, BreadcrumbComponent, StatCardComponent, CanWriteDirective, ReadOnlyBannerComponent, TzSeciciComponent, UrunBilgisiDuzenleComponent, GridDurumSeciciComponent, GridSeferRozetiComponent, GridGorunumSeciciComponent, GridSandiklarComponent, TranslatePipe],
   templateUrl: './grid-urunler.component.html',
   styleUrl: './grid-urunler.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -110,6 +114,7 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
 
   ts = inject(TranslationService);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private gridService = inject(GridService);
   private sandikService = inject(SandikService);
   private projeService = inject(ProjeService);
@@ -133,6 +138,13 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
   searchTerm = signal('');
   selectedSandikNo = signal('');
   focusCekiSatiriId = signal<number | null>(null);
+
+  /** Rotanın sorgu parametreleri; görünüm ve sandık süzgeci buradan okunur (aynı rota, bileşen yeniden kurulmaz). */
+  private readonly sorguParametreleri = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+  /** Açık görünüm; null ise sayfa içi seçim paneli gösterilir (seçim hatırlanmaz, her açılışta sorulur). */
+  readonly gorunum = computed<GridGorunum | null>(() => gridGorunumuCoz(this.sorguParametreleri()));
 
   // Side panel state
   showPanel = signal(false);
@@ -306,12 +318,30 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
    * yanıtı gelince boşaltılır: eski "kapatılabilir" kararı düğmeyi yeniden etkin göstermez.
    */
   kapanisDurumu = signal<KapanisSorguSonucu | null>(null);
-  sandikKapatiliyor = signal(false);
+  /** Kapatma isteği süren sandık (şerit ya da kart); sürerken başka kapatma başlatılmaz. */
+  kapatilanSandikId = signal<number | null>(null);
+  sandikKapatiliyor = computed(() => this.kapatilanSandikId() !== null);
+  /**
+   * Sandık görünümünün toplu uygunluk yanıtı (kartlardaki "Sandığı kapat"). Yalnız sandık görünümünde ve iki izin
+   * varken sorulur; kapatma yanıtı gelince o sandığın kararı düşürülür.
+   */
+  topluKapanis = signal<TopluKapanisSonucu | null>(null);
+  /** Kartlara giden kararlar; yanıt başka projeye aitse ya da hata varsa boş. */
+  kapanisDurumlari = computed<GridSandikKapanisDurumuDto[] | null>(() => {
+    const sonuc = this.topluKapanis();
+    return sonuc?.tur === 'durum' && sonuc.projeId === this.projeId() ? sonuc.durumlar : null;
+  });
+  kapanisDurumlariAlinamadi = computed(() => this.topluKapanis()?.tur === 'hata');
+  /** Her kapatma isteğinde artar; daha önce gönderilmiş toplu uygunluk sorgusunun yanıtı bununla elenir. */
+  private kapatmaNesli = 0;
+  /** Seçim panelindeki "{n} sandık": sandık görünümündeki kart sayısıyla aynı hesap. */
+  sandikKartSayisi = computed(() =>
+    gridSandikKartlari(this.mevcutSandiklar(), this.urunler(), this.kapanisDurumlari()).length);
   /** Ürün listesi sunucudan her yüklendiğinde artar; yerel satır güncellemeleri uygunluğu yeniden sormaz. */
   urunListesiSurumu = signal(0);
   /** Aynı proje ve sandık için yeni nesne üretilse de (sandık listesi yeniden yüklenince) istek tekrarlanmaz. */
   private readonly kapanisIstegi = computed(() => {
-    const sandik = this.canSandikKapat() ? this.seciliSandik() : null;
+    const sandik = this.canSandikKapat() && this.gorunum() === 'liste' ? this.seciliSandik() : null;
     return sandik ? { projeId: this.projeId(), sandikId: sandik.id } : null;
   }, { equal: (a, b) => a?.projeId === b?.projeId && a?.sandikId === b?.sandikId });
   /**
@@ -319,6 +349,15 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
    * sonra liste yeniden yüklenir) tazelenir.
    */
   private readonly kapanisTetigi = computed(() => ({ istek: this.kapanisIstegi(), surum: this.urunListesiSurumu() }));
+  /**
+   * Toplu uygunluk: sandık görünümüne geçince ve ürün listesi sunucudan yeniden yüklenince (kapatma ve Grid durumu
+   * değişikliklerinden sonra) sorulur; ürünler gelmeden sorulmaz.
+   */
+  private readonly topluKapanisTetigi = computed(() => {
+    const surum = this.urunListesiSurumu();
+    const istek = this.canSandikKapat() && this.gorunum() === 'sandik' && surum > 0 ? this.projeId() : null;
+    return { projeId: istek, surum };
+  });
   sandikKapanis = computed<SandikKapanisGorunumu | null>(() => {
     const istek = this.kapanisIstegi();
     const sonuc = this.kapanisDurumu();
@@ -417,6 +456,38 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
         : of(null)),
       takeUntilDestroyed(),
     ).subscribe(durum => this.kapanisDurumu.set(durum));
+
+    // Sandık görünümünün kartları için tek istek; 403'te karar yoktur (düğme çıkmaz), diğer hatalarda kısa uyarı.
+    // İstek kapatma başlamadan önce gönderildiyse yanıtı yok sayılır (eski "kapatılabilir" kararı geri gelmesin).
+    toObservable(this.topluKapanisTetigi).pipe(
+      map(tetik => tetik.projeId),
+      switchMap(projeId => {
+        const nesil = this.kapatmaNesli;
+        const sonuc$ = projeId
+          ? this.gridService.sandikKapanisDurumlari(projeId).pipe(
+            map((res): TopluKapanisSonucu | null => {
+              if (res.isSuccess && res.value) return { tur: 'durum', projeId, durumlar: res.value };
+              return res.statusCode === 403 ? null : { tur: 'hata', projeId };
+            }),
+            catchError(() => of<TopluKapanisSonucu>({ tur: 'hata', projeId })))
+          : of(null);
+        return sonuc$.pipe(map(sonuc => ({ sonuc, nesil })));
+      }),
+      takeUntilDestroyed(),
+    ).subscribe(({ sonuc, nesil }) => {
+      if (nesil === this.kapatmaNesli) this.topluKapanis.set(sonuc);
+    });
+
+    // Adres çubuğundaki sandık süzgeci (karta tıklama, "Sandıklara dön", geri tuşu) listedeki süzgece yansır.
+    this.route.queryParamMap.pipe(
+      map(p => (p.get('sandik') ?? '').trim()),
+      distinctUntilChanged(),
+      takeUntilDestroyed(),
+    ).subscribe(sandikNo => {
+      if (sandikNo === this.selectedSandikNo()) return;
+      this.selectedSandikNo.set(sandikNo);
+      this.applyFilter();
+    });
   }
 
   ngOnInit() {
@@ -560,24 +631,45 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
    */
   async sandigiKapat(): Promise<void> {
     const kapanis = this.sandikKapanis();
-    if (!kapanis?.kapatilabilir || this.sandikKapatiliyor()) return;
+    if (!kapanis?.kapatilabilir) return;
+    await this.sandikKapat(kapanis.sandikId, kapanis.baslik);
+  }
+
+  /**
+   * Sandık görünümündeki kartın "Sandığı kapat" düğmesi: izin ve sunucunun son kararı yeniden denetlenir, sonra
+   * listedeki şeritle aynı akış çalışır.
+   */
+  async sandikKartiniKapat(istek: GridSandikKapatIstegi): Promise<void> {
+    if (!this.canSandikKapat()) return;
+    const karar = this.kapanisDurumlari()?.find(d => d.sandikId === istek.sandikId);
+    if (!karar?.kapatilabilir) return;
+    await this.sandikKapat(istek.sandikId, this.kapanisMetni('SANDIK').replace('{no}', istek.sandikNo));
+  }
+
+  /**
+   * Liste şeridi ve sandık kartı için tek kapatma akışı: onay penceresi, istek, 202 (onaya alındı), hata ve başarıda
+   * yenileme. Arada veri değişirse sunucu yine reddeder.
+   */
+  async sandikKapat(sandikId: number, baslik: string): Promise<void> {
+    if (this.sandikKapatiliyor()) return;
 
     const onay = await this.confirmService.ask({
       title: this.kapanisMetni('ONAY_BASLIK'),
-      message: this.kapanisMetni('ONAY_MESAJ').replace('{no}', `<strong>${duzMetin(kapanis.baslik)}</strong>`)
+      message: this.kapanisMetni('ONAY_MESAJ').replace('{no}', `<strong>${duzMetin(baslik)}</strong>`)
         + `<br><br><small class="text-muted">${duzMetin(this.kapanisMetni('ONAY_UYARI'))}</small>`,
       confirmText: this.kapanisMetni('ONAY_DUGME'),
       cancelText: this.kapanisMetni('VAZGEC'),
       type: 'warning',
     });
-    if (!onay) return;
+    if (!onay || this.sandikKapatiliyor()) return;
 
-    this.sandikKapatiliyor.set(true);
-    this.gridService.sandikKapat(this.projeId(), kapanis.sandikId).subscribe({
+    this.kapatilanSandikId.set(sandikId);
+    this.kapatmaNesli++;
+    this.gridService.sandikKapat(this.projeId(), sandikId).subscribe({
       next: (res) => {
-        this.sandikKapatiliyor.set(false);
+        this.kapatilanSandikId.set(null);
         // Hangi yanıt gelirse gelsin eski karar geçersizdir; yeni karar gelene kadar düğme görünmez.
-        this.kapanisDurumu.set(null);
+        this.kapanisKarariniDusur(sandikId);
         if (!res.isSuccess) {
           this.toast.error(res.error ?? this.kapanisMetni('HATA'));
           // Ret, ekranın gördüğünden farklı bir duruma dayanır; liste ve uygunluk güncellenir.
@@ -585,21 +677,30 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
           return;
         }
         if (onayaAlindi(res)) {
-          this.toast.info(this.kapanisMetni('ONAYA_ALINDI').replace('{no}', kapanis.baslik));
+          this.toast.info(this.kapanisMetni('ONAYA_ALINDI').replace('{no}', baslik));
           return;
         }
-        this.toast.success(this.kapanisMetni('BASARILI').replace('{no}', kapanis.baslik));
+        this.toast.success(this.kapanisMetni('BASARILI').replace('{no}', baslik));
         // notifyGridUpdated bu sekmede de gridGuncellendi$ yayar; ngOnInit aboneliği ürünleri (ve uygunluğu) bir kez
         // yeniden yükler. Ayrıca loadUrunler çağrılmaz, yoksa uygunluk iki kez sorulurdu.
         this.gridService.notifyGridUpdated();
         this.loadSandiklar();
       },
       error: () => {
-        this.sandikKapatiliyor.set(false);
-        this.kapanisDurumu.set(null);
+        this.kapatilanSandikId.set(null);
+        this.kapanisKarariniDusur(sandikId);
         this.toast.error(this.kapanisMetni('SUNUCU_HATASI'));
       },
     });
+  }
+
+  /** Şeridin kararı ve kartlardaki o sandığın kararı silinir; yeni karar gelene kadar düğme görünmez. */
+  private kapanisKarariniDusur(sandikId: number): void {
+    this.kapanisDurumu.set(null);
+    const toplu = this.topluKapanis();
+    if (toplu?.tur === 'durum') {
+      this.topluKapanis.set({ ...toplu, durumlar: toplu.durumlar.filter(d => d.sandikId !== sandikId) });
+    }
   }
 
   loadProjeBilgisi() {
@@ -610,24 +711,13 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Sandık süzgecinin anahtarı; sandık görünümünün gruplamasıyla aynı (ortak yardımcı). */
   private normalizeSandikNo(value: string | null | undefined): string {
-    return (value ?? '').trim().toLocaleLowerCase('tr-TR');
+    return sandikNoAnahtari(value);
   }
 
   private compareSandikNo(a: string, b: string): number {
-    const numberA = this.extractSandikNumber(a);
-    const numberB = this.extractSandikNumber(b);
-
-    if (numberA !== numberB) {
-      return numberA - numberB;
-    }
-
-    return a.localeCompare(b, 'tr-TR', { numeric: true, sensitivity: 'base' });
-  }
-
-  private extractSandikNumber(value: string): number {
-    const match = value.match(/\d+/);
-    return match ? Number(match[0]) : Number.MAX_SAFE_INTEGER;
+    return sandikNoKarsilastir(a, b);
   }
 
   onSearch(event: Event) {
@@ -635,9 +725,43 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
     this.applyFilter();
   }
 
+  /**
+   * Listedeki sandık seçicisi: süzgeç hemen uygulanır, adres çubuğundaki `sandik` parametresi de güncellenir (geçmişe
+   * yeni adım eklenmez); böylece görünüm geçişi ve "Sandıklara dön" aynı süzgeci bilir.
+   */
   onSandikFilterChange(sandikNo: string) {
     this.selectedSandikNo.set(sandikNo);
     this.applyFilter();
+    if (this.gorunum() === 'liste') {
+      void this.router.navigate([], {
+        // gorunum da yazılır: "Tüm sandıklar" seçilip sandik parametresi kalkınca seçim paneline düşülmez.
+        relativeTo: this.route, queryParams: { gorunum: 'liste', sandik: sandikNo || null }, queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    }
+  }
+
+  // ===== Görünüm (Liste / Sandık) =====
+  /** Seçim panelinden ya da başlıktaki geçişten görünüm seçer; ürünler yeniden yüklenmez, geri tuşu öncekine döner. */
+  gorunumSec(gorunum: GridGorunum) {
+    if (gorunum === this.gorunum()) return;
+    void this.router.navigate([], {
+      relativeTo: this.route, queryParams: { gorunum, sandik: null }, queryParamsHandling: 'merge',
+    });
+  }
+
+  /** Sandık kartına tıklama: Liste görünümü o sandığa süzülü açılır; Grid'den kapatma şeridi orada da çalışır. */
+  sandigiListedeAc(sandikNo: string) {
+    // Eski satır seçimi temizlenir: toplu işlem ekranda görünmeyen sandığın satırlarına uygulanmasın.
+    this.selectedRowKeys.set(new Set());
+    void this.router.navigate([], {
+      relativeTo: this.route, queryParams: { gorunum: 'liste', sandik: sandikNo }, queryParamsHandling: 'merge',
+    });
+  }
+
+  sandiklaraDon() {
+    this.selectedRowKeys.set(new Set());
+    this.gorunumSec('sandik');
   }
 
   onFilterDurum(durum: string) {

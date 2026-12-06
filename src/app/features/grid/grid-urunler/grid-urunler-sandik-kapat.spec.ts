@@ -49,9 +49,9 @@ const METINLER: Record<string, string> = {
 
 /** Normal, saha ve yedek Grid rotaları: ekran üçünde de aynı bileşendir. */
 const BAGLAMLAR = [
-  { ad: 'normal', yol: '/grid/699', path: 'grid/:projeId', menuKod: YETKI.SANDIK.GRID_MODULU, projeTipi: ProjeTipi.Normal },
-  { ad: 'saha', yol: '/saha-yonetimi/grid/699', path: 'saha-yonetimi/grid/:projeId', menuKod: YETKI.SAHA.GRID_MODULU, projeTipi: ProjeTipi.Saha },
-  { ad: 'yedek', yol: '/yedek-yonetimi/grid/699', path: 'yedek-yonetimi/grid/:projeId', menuKod: YETKI.YEDEK.GRID_MODULU, projeTipi: ProjeTipi.Yedek },
+  { ad: 'normal', yol: '/grid/699?gorunum=liste', path: 'grid/:projeId', menuKod: YETKI.SANDIK.GRID_MODULU, projeTipi: ProjeTipi.Normal },
+  { ad: 'saha', yol: '/saha-yonetimi/grid/699?gorunum=liste', path: 'saha-yonetimi/grid/:projeId', menuKod: YETKI.SAHA.GRID_MODULU, projeTipi: ProjeTipi.Saha },
+  { ad: 'yedek', yol: '/yedek-yonetimi/grid/699?gorunum=liste', path: 'yedek-yonetimi/grid/:projeId', menuKod: YETKI.YEDEK.GRID_MODULU, projeTipi: ProjeTipi.Yedek },
 ];
 
 /**

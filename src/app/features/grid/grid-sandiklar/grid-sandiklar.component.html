@@ -1,0 +1,99 @@
+<div class="trezo-card border-0 shadow-none gs-sandiklar">
+  <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <h5 class="fw-semibold mb-0 me-2">{{ baslik() }}</h5>
+      <div class="gs-suzgecler" role="group" [attr.aria-label]="'GRID_GORUNUM.SUZGEC_ETIKETI' | translate">
+        @for (s of suzgecler(); track s.deger) {
+        <button type="button" class="gs-hap" [class.active]="suzgec() === s.deger" [attr.aria-pressed]="suzgec() === s.deger"
+          [attr.data-suzgec]="s.deger" (click)="suzgecSec(s.deger)">
+          {{ s.etiket }} <span class="gs-hap__sayi">{{ s.sayi }}</span>
+        </button>
+        }
+      </div>
+    </div>
+    <div class="search-box position-relative">
+      <i class="ri-search-line position-absolute top-50 translate-middle-y" aria-hidden="true"></i>
+      <input type="search" class="form-control" [placeholder]="'GRID_GORUNUM.ARA' | translate"
+        [attr.aria-label]="'GRID_GORUNUM.ARA' | translate" [value]="arama()" (input)="aramaDegisti($event)" />
+    </div>
+  </div>
+
+  <div class="card-body">
+    @if (kapatabilir() && kapanisAlinamadi()) {
+    <div class="gs-uyari" role="status" data-kapanis-alinamadi>
+      <i class="ri-error-warning-line" aria-hidden="true"></i>{{ 'GRID_GORUNUM.KAPANIS_ALINAMADI' | translate }}
+    </div>
+    }
+
+    @if (yukleniyor()) {
+    <div class="text-center py-5"><span class="spinner-border text-primary"></span></div>
+    } @else if (gorunenler().length === 0) {
+    <div class="gs-bos text-center py-5">
+      <div class="gs-bos__ikon mb-3" aria-hidden="true"><i class="ri-archive-line"></i></div>
+      <h6 class="fw-semibold mb-1">{{ 'GRID_GORUNUM.BOS_BASLIK' | translate }}</h6>
+      <p class="text-muted mb-0">{{ 'GRID_GORUNUM.BOS_ACIKLAMA' | translate }}</p>
+    </div>
+    } @else {
+    <div class="gs-izgara">
+      @for (g of gorunenler(); track g.kart.anahtar) {
+      <div class="gs-kart" [attr.data-ton]="g.kart.ton" [attr.data-tur]="g.kart.tur"
+        [class.is-grid-bos]="g.kart.satirSayisi === 0" [class.is-acilabilir]="g.acilabilir"
+        [attr.role]="g.acilabilir ? 'link' : null" [attr.tabindex]="g.acilabilir ? 0 : null"
+        [attr.aria-label]="g.ariaEtiketi" [attr.title]="g.ipucu"
+        data-sandik-karti [attr.data-sandik-no]="g.kart.sandikNo"
+        (click)="ac(g)" (keydown.enter)="ac(g)">
+        <div class="gs-kart__ust">
+          <span class="gs-kart__no">{{ g.numara }}</span>
+          @if (g.kart.kaliteOnayli) {
+          <span class="gs-kart__kalite" data-kalite-onayli [title]="'GRID_GORUNUM.KALITE_ONAYLI' | translate">
+            <i class="ri-shield-check-line" aria-hidden="true"></i>{{ 'GRID_GORUNUM.KALITE_ONAYLI' | translate }}
+          </span>
+          }
+        </div>
+        @if (g.kart.ad) {
+        <div class="gs-kart__ad" [title]="g.kart.ad">{{ g.kart.ad }}</div>
+        }
+        <div class="gs-kart__durum">
+          <span class="gs-kart__nokta" aria-hidden="true"></span>
+          <span class="gs-kart__durum-metni">{{ g.durumMetni }}</span>
+          @if (g.kart.sevkteSatirSayisi > 0) {
+          <span class="gs-kart__sevk" data-sevkte [title]="'GRID_GORUNUM.SEVKTE_IPUCU' | translate">
+            <i class="ri-truck-line" aria-hidden="true"></i>{{ g.sevkMetni }}
+          </span>
+          }
+        </div>
+
+        @if (g.kart.satirSayisi > 0) {
+        <div class="gs-kart__grid">
+          <div class="gs-kart__grid-ust">
+            <span data-satir-sayisi>{{ g.satirMetni }}</span>
+            <span class="gs-kart__oran" data-grid-kapandi-orani>{{ g.oranMetni }}</span>
+          </div>
+          <div class="gs-dagilim" role="img" [attr.aria-label]="g.kart.dagilimOzeti" [title]="g.kart.dagilimOzeti">
+            @for (d of g.kart.dagilim; track d.durumId) {
+            <span class="gs-dagilim__dilim" [style.flex-grow]="d.sayi" [style.background]="d.renk"></span>
+            }
+          </div>
+        </div>
+        } @else {
+        <div class="gs-kart__grid-yok" data-grid-urunu-yok>{{ 'GRID_GORUNUM.GRID_URUNU_YOK' | translate }}</div>
+        }
+
+        @if (kapatabilir() && g.kart.kapatilabilir) {
+        <button type="button" class="tz-btn tz-btn--sm gs-kart__kapat" data-kart-kapat
+          [disabled]="kapatilanSandikId() !== null" (click)="kapatTiklandi($event, g)" (keydown.enter)="$event.stopPropagation()">
+          @if (kapatilanSandikId() === g.kart.sandikId) {
+          <i class="ri-loader-4-line tz-spin" aria-hidden="true"></i>{{ 'GRID_SANDIK_KAPANIS.KAPATILIYOR' | translate }}
+          } @else {
+          <i class="ri-lock-2-line tz-ico-success" aria-hidden="true"></i>{{ 'GRID_SANDIK_KAPANIS.DUGME' | translate }}
+          }
+        </button>
+        } @else if (kapatabilir() && g.kart.kapanisNedeni) {
+        <small class="gs-kart__neden" data-kart-neden [title]="g.kart.kapanisNedeni">{{ g.kart.kapanisNedeni }}</small>
+        }
+      </div>
+      }
+    </div>
+    }
+  </div>
+</div>

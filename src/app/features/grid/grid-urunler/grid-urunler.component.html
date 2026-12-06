@@ -11,7 +11,22 @@
     </div>
     <div class="page-actions d-flex align-items-center gap-2 flex-wrap">
       <app-readonly-banner />
-      @if (canSelectRows) {
+      <!-- Görünüm geçişi: aynı rota, sorgu parametresi değişir; ürünler yeniden yüklenmez. -->
+      @if (gorunum(); as aktifGorunum) {
+      <div class="tz-segmented gu-gorunum-gecisi" role="group" [attr.aria-label]="'GRID_GORUNUM.GECIS_ETIKETI' | translate"
+        data-gorunum-gecisi>
+        <button type="button" data-gorunum="liste" [class.active]="aktifGorunum === 'liste'"
+          [attr.aria-pressed]="aktifGorunum === 'liste'" (click)="gorunumSec('liste')">
+          <i class="ri-list-check-2" aria-hidden="true"></i>{{ 'GRID_GORUNUM.LISTE' | translate }}
+        </button>
+        <button type="button" data-gorunum="sandik" [class.active]="aktifGorunum === 'sandik'"
+          [attr.aria-pressed]="aktifGorunum === 'sandik'" (click)="gorunumSec('sandik')">
+          <i class="ri-archive-stack-line" aria-hidden="true"></i>{{ 'GRID_GORUNUM.SANDIK' | translate }}
+        </button>
+      </div>
+      }
+      <!-- Satır seçimine bağlı toplu işlemler yalnız Liste görünümünde (seçim tablodadır). -->
+      @if (gorunum() === 'liste' && canSelectRows) {
       <div class="tz-btn-group" role="group" aria-label="Seçili ürünler için toplu işlemler" [class.has-selection]="hasSelection">
         <span class="tz-btn-group__label" title="Bu işlemler tabloda seçili ürünlere uygulanır">
           <span class="tz-btn-group__count">{{ selectedRowKeys().size }}</span>seçili
@@ -100,6 +115,11 @@
   </div>
 </div>
 
+@if (gorunum() === null) {
+<!-- Görünüm seçimi: sayfanın içinde (pencere değil); seçim adres çubuğuna yazılır, geri tuşu buraya döner. -->
+<app-grid-gorunum-secici [urunSayisi]="toplamUrun()" [sandikSayisi]="sandikKartSayisi()" [yukleniyor]="loading()"
+  (secildi)="gorunumSec($event)" />
+} @else {
 <!-- Stat Cards -->
 <div class="stat-grid mb-4">
   <div><app-stat-card [value]="toplamUrun()" label="Toplam" icon="ri-list-check-2" color="primary" /></div>
@@ -113,10 +133,22 @@
   </div>
 </div>
 
+@if (gorunum() === 'sandik') {
+<!-- Sandık görünümü: kartlar ürünlerden ve projenin sandık kayıtlarından kurulur; kapatma kararı sunucudandır. -->
+<app-grid-sandiklar [urunler]="urunler()" [sandiklar]="mevcutSandiklar()" [kapanisDurumlari]="kapanisDurumlari()"
+  [kapanisAlinamadi]="kapanisDurumlariAlinamadi()" [kapatabilir]="canSandikKapat()"
+  [kapatilanSandikId]="kapatilanSandikId()" [yukleniyor]="loading()"
+  (sandikSecildi)="sandigiListedeAc($event)" (kapat)="sandikKartiniKapat($event)" />
+} @else {
 <!-- Filtre & Tablo -->
 <div class="trezo-card border-0 shadow-none">
   <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
     <div class="d-flex align-items-center gap-2 flex-wrap">
+      @if (selectedSandikNo()) {
+      <button type="button" class="tz-btn tz-btn--sm gu-sandiklara-don" data-sandiklara-don (click)="sandiklaraDon()">
+        <i class="ri-arrow-left-line" aria-hidden="true"></i>{{ 'GRID_GORUNUM.SANDIKLARA_DON' | translate }}
+      </button>
+      }
       <h5 class="fw-semibold mb-0 me-3">Ürünler</h5>
       @for (d of gridDurumlari; track d.value) {
       <button class="btn btn-sm btn-filter" [ngClass]="{'active': filterDurum() === d.value}"
@@ -134,7 +166,8 @@
         [deger]="selectedSandikNo()" (degisti)="onSandikFilterChange($event)" />
       <div class="search-box position-relative">
         <i class="ri-search-line position-absolute top-50 translate-middle-y"></i>
-        <input type="text" class="form-control" placeholder="Ara..." (input)="onSearch($event)" />
+        <input type="text" class="form-control" placeholder="Ara..." data-urun-arama
+          [value]="searchTerm()" (input)="onSearch($event)" />
       </div>
     </div>
   </div>
@@ -460,6 +493,8 @@
     }
   </div>
 </div>
+}
+}
 
 @if (showSahaIzModal() && sahaIzModalUrun()) {
 <div class="saha-trace-overlay" (click)="closeSahaIzModal()">
