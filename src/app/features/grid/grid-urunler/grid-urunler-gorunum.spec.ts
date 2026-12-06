@@ -51,6 +51,7 @@ const METINLER: Record<string, string> = {
   'GRID_SANDIK_KAPANIS.SANDIK': 'Sandık {no}',
   'GRID_SANDIK_KAPANIS.ONAY_MESAJ': '{no} kapatılacak.',
   'GRID_SANDIK_KAPANIS.BASARILI': '{no} kapatıldı.',
+  'GRID_GORUNUM.KAPATILAMAZ': 'Sandık {no} kapatılamaz',
 };
 
 const BAGLAMLAR = [
@@ -164,7 +165,7 @@ describe('Grid ürünler: Liste / Sandık görünümü', () => {
       expect(kartlar.map(k => k.getAttribute('data-sandik-no'))).toEqual(['4', '5']);
       expect(grid.sandikKapanisDurumlari).toHaveBeenCalledOnceWith(699);
       expect(grid.sandikKapanisDurumu).not.toHaveBeenCalled();
-      expect(kok.querySelectorAll('[data-kart-kapat]').length).toBe(1);
+      expect(kok.querySelectorAll('[data-kart-kapat]').length).withContext('Grid satırı olan iki açık sandık').toBe(2);
       expect(kok.querySelector('table')).toBeNull();
     });
   }
@@ -220,6 +221,17 @@ describe('Grid ürünler: Liste / Sandık görünümü', () => {
     expect(grid.sandikKapanisDurumlari.calls.count()).toBe(kapanisCagrisi + 1);
   });
 
+  it('kapatılamaz sandığın Kapat düğmesi istek göndermez; sunucunun nedeni uyarı olarak gösterilir', async () => {
+    const { harness, kok } = await kur('/grid/699?gorunum=sandik');
+    expect(kok.textContent).withContext('neden kartta yazılmaz').not.toContain('1 ürün Grid Kapandı değil.');
+
+    await tikla(harness, kok.querySelector('[data-sandik-no="5"] [data-kart-kapat]'));
+
+    expect(toast.warning).toHaveBeenCalledOnceWith('Sandık 5 kapatılamaz: 1 ürün Grid Kapandı değil.', 6000);
+    expect(confirm.ask).not.toHaveBeenCalled();
+    expect(grid.sandikKapat).not.toHaveBeenCalled();
+  });
+
   it('karttan kapatma 202 dönerse başarı bildirimi ve yenileme yoktur; eski karar düğmeyi göstermez', async () => {
     const { harness, kok } = await kur('/grid/699?gorunum=sandik');
     grid.sandikKapat.and.returnValue(of({ isSuccess: true, statusCode: 202, value: { statusCode: 202 } } as ApiResult<unknown>));
@@ -231,7 +243,8 @@ describe('Grid ürünler: Liste / Sandık görünümü', () => {
     expect(toast.success).not.toHaveBeenCalled();
     expect(grid.notifyGridUpdated).not.toHaveBeenCalled();
     expect(grid.getUrunler.calls.count()).toBe(urunCagrisi);
-    expect(kok.querySelector('[data-kart-kapat]')).toBeNull();
+    expect(kok.querySelector<HTMLButtonElement>('[data-sandik-no="4"] [data-kart-kapat]')!.disabled)
+      .withContext('eski "kapatılabilir" kararı düşürülür; yenilemeye kadar pasif').toBeTrue();
   });
 
   it('karttan kapatma reddedilirse sunucu mesajı gösterilir, liste ve kararlar yeniden sorulur', async () => {
@@ -253,13 +266,18 @@ describe('Grid ürünler: Liste / Sandık görünümü', () => {
     expect(grid.sandikKapat).not.toHaveBeenCalled();
   });
 
-  it('toplu kapanış sorgusu hata verirse (403 dışı) kartlar görünür, uyarı çıkar, düğme yoktur', async () => {
+  it('toplu kapanış sorgusu hata verirse (403 dışı) kartlar görünür; Kapat istek göndermez, uyarı verir', async () => {
     const { harness, kok } = await kur();
     grid.sandikKapanisDurumlari.and.returnValue(of({ isSuccess: false, error: 'Sunucu hatası.', statusCode: 500 }));
     await tikla(harness, kok.querySelector('[data-gorunum-sec="sandik"]'));
     expect(kok.querySelectorAll('[data-sandik-karti]').length).toBe(2);
     expect(kok.querySelector('[data-kapanis-alinamadi]')).not.toBeNull();
-    expect(kok.querySelector('[data-kart-kapat]')).toBeNull();
+
+    await tikla(harness, kok.querySelector('[data-sandik-no="4"] [data-kart-kapat]'));
+
+    expect(toast.warning).toHaveBeenCalledOnceWith('Sandık 4: GRID_SANDIK_KAPANIS.DURUM_ALINAMADI');
+    expect(confirm.ask).not.toHaveBeenCalled();
+    expect(grid.sandikKapat).not.toHaveBeenCalled();
   });
 
   it('seçim panelinde sandık sayısı sandık görünümündeki kart sayısıdır; Manuel Ürün Ekle görünür', async () => {
@@ -335,11 +353,15 @@ describe('Grid ürünler: Liste / Sandık görünümü', () => {
     expect(grid.sandikKapat).toHaveBeenCalledOnceWith(699, 30);
     kapatYaniti.next({ isSuccess: true, statusCode: 202, value: { statusCode: 202 } } as ApiResult<unknown>);
     await tamamla(harness);
-    expect(kok.querySelector('[data-kart-kapat]')).toBeNull();
+    const dugme = () => kok.querySelector<HTMLButtonElement>('[data-sandik-no="4"] [data-kart-kapat]')!;
+    expect(dugme().disabled).toBeTrue();
 
     geciken.next({ isSuccess: true, value: KARARLAR });
     await tamamla(harness);
-    expect(kok.querySelector('[data-kart-kapat]')).withContext('eski yanıt yok sayılır').toBeNull();
+    expect(dugme().disabled).withContext('eski yanıt yok sayılır').toBeTrue();
+    dugme().click();
+    await tamamla(harness);
+    expect(grid.sandikKapat).toHaveBeenCalledTimes(1);
   });
 
   it('listedeki sandık seçicisi adresi günceller; görünüm geçişinde süzgeç taşınmaz', async () => {

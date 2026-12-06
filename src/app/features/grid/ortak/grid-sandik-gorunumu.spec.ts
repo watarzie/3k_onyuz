@@ -86,7 +86,7 @@ describe('Grid sandık görünümü yardımcıları', () => {
       expect(kayitsiz.every(k => !k.kapatilabilir && k.ton === 'kayitsiz' && k.sandikId === null)).toBeTrue();
     });
 
-    it('kapanış kararı sandık kimliğiyle eşlenir; neden yalnız açık sandıkta gösterilir', () => {
+    it('kapanış kararı sandık kimliğiyle eşlenir; neden kartın modelinde taşınmaz', () => {
       const kapanislar: GridSandikKapanisDurumuDto[] = [
         { sandikId: 1, sandikNo: '1', durumId: SandikDurum.Hazirlaniyor, kapatilabilir: true, neden: null },
         { sandikId: 2, sandikNo: '2', durumId: SandikDurum.Hazirlaniyor, kapatilabilir: false, neden: ' 2 ürün Grid Kapandı değil. ' },
@@ -97,30 +97,42 @@ describe('Grid sandık görünümü yardımcıları', () => {
         [satir('1', GridDurum.GridKapandi), satir('2', GridDurum.Gelmedi), satir('3', GridDurum.TamGeldi)],
         kapanislar,
       );
-      expect(kartlar.map(k => [k.kapatilabilir, k.kapanisNedeni, k.ton])).toEqual([
-        [true, null, 'hazirlaniyor'],
-        [false, '2 ürün Grid Kapandı değil.', 'hazirlaniyor'],
-        [false, null, 'kapali'],
+      expect(kartlar.map(k => [k.kapatilabilir, k.kapanisKarari, k.kapatmaAdayi, k.ton])).toEqual([
+        [true, 'uygun', true, 'hazirlaniyor'],
+        [false, 'engel', true, 'hazirlaniyor'],
+        [false, 'engel', false, 'kapali'],
+      ]);
+      expect(kartlar.some(k => 'kapanisNedeni' in k)).toBeFalse();
+    });
+
+    it('Kapat adayı: Grid satırı olan açık (boş/hazırlanıyor) kayıtlı sandık', () => {
+      const kartlar = gridSandikKartlari([
+        sandik(1, '1'),
+        sandik(2, '2', { durumId: SandikDurum.Bos }),
+        sandik(3, '3'),
+        sandik(4, '4', { durumId: SandikDurum.Sevkedildi }),
+        sandik(5, '5', { sahayaAktarildiMi: true }),
+      ], [
+        satir('1', GridDurum.GridKapandi), satir('2', GridDurum.Gelmedi), satir('4', GridDurum.GridKapandi),
+        satir('5', GridDurum.GridKapandi), satir('9', GridDurum.GridKapandi),
+      ], null);
+      expect(kartlar.map(k => [k.sandikNo, k.kapatmaAdayi])).toEqual([
+        ['1', true], ['2', true], ['3', false], ['4', false], ['5', false], ['9', false],
       ]);
     });
 
-    it('Grid satırı olmayan açık sandıkta neden yazılmaz ("Grid ürünü yok" yeterli)', () => {
-      const kartlar = gridSandikKartlari([sandik(1, '1')], [], [
-        { sandikId: 1, sandikNo: '1', durumId: SandikDurum.Hazirlaniyor, kapatilabilir: false, neden: 'Sandıkta Grid ürünü yok.' },
-      ]);
-      expect(kartlar[0].satirSayisi).toBe(0);
-      expect(kartlar[0].kapanisNedeni).toBeNull();
-    });
-
-    it('karar yokken (izin yok / gelmedi) hiçbir kart kapatılabilir değildir', () => {
+    it('karar yokken (izin yok / gelmedi) hiçbir kart kapatılabilir değildir ve karar null kalır', () => {
       const kartlar = gridSandikKartlari([sandik(1, '1')], [satir('1', GridDurum.GridKapandi)], null);
       expect(kartlar[0].kapatilabilir).toBeFalse();
-      expect(kartlar[0].kapanisNedeni).toBeNull();
+      expect(kartlar[0].kapanisKarari).toBeNull();
+      expect(kartlar[0].kapatmaAdayi).toBeTrue();
     });
 
     it('3K durumu, saha durumları, kalite ve ad sandık kaydından gelir', () => {
       const kartlar = gridSandikKartlari([
-        sandik(1, '1', { ad: ' Pano ', kaliteOnayliMi: true, durumId: SandikDurum.Hazir }),
+        sandik(1, '1', {
+          ad: ' Pano ', kaliteOnayliMi: true, durumId: SandikDurum.Hazir, kaliteOnaylayanAdi: 'Ayşe K.',
+        }),
         sandik(2, '2', { durumId: SandikDurum.Sevkedildi }),
         sandik(3, '3', { sahayaAktarildiMi: true }),
         sandik(4, '4', { sahaUzerindenSevkEdildiMi: true, sahayaAktarildiMi: true }),
@@ -135,6 +147,8 @@ describe('Grid sandık görünümü yardımcıları', () => {
       ]);
       expect(kartlar[0].ad).toBe('Pano');
       expect(kartlar[0].kaliteOnayli).toBeTrue();
+      expect(kartlar[0].kaliteEtiketi).toBe('Kalite onayı: Ayşe K.');
+      expect(kartlar[1].kaliteEtiketi).toBeNull();
     });
 
     it('sandık listesi yoksa kapanış yanıtındaki sandıklar kart olur', () => {

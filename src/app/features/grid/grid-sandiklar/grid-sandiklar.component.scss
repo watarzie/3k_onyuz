@@ -126,41 +126,39 @@ h5 {
   }
 }
 
-// ===== Kart ızgarası =====
-.gs-izgara {
+// ===== Kart ızgarası (3K: .sandik-grid) =====
+// Renk ve ölçüler 3K sandık kartıyla (uck-sandiklar) birebir aynıdır; 3K stilleri bileşene
+// kapsüllü olduğundan değerler burada yeniden yazılır.
+.sandik-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
-  gap: 14px 12px;
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  // Satır arası, köşeden taşan kalite rozetine yer bırakır.
+  gap: 24px 12px;
+  padding-top: 12px;
+
+  > .sandik-hucre {
+    position: relative;
+    min-width: 0;
+
+    &:hover { z-index: 20; }
+  }
 }
 
-// ===== Sandık kartı: 3K sandık kartının dili (beyaz kart, ince kenar, 4px köşe, sol durum şeridi) =====
-.gs-kart {
-  --ton: color-mix(in srgb, var(--bodyColor) 32%, var(--whiteColor));
-  --ton-metin: var(--bodyColor);
+// ===== Sandık kartı (3K: .sandik-card) =====
+.sandik-card {
+  --durum: #94A3B8;
 
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-width: 0;
-  padding: 14px 16px 12px;
-  border: 1px solid var(--borderColor);
+  padding: 1.5rem 16px 12px;
+  border: 1px solid #E2E8F0;
   border-radius: 4px;
   background: var(--whiteColor);
   color: inherit;
-  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
-
-  // Sol kenar: kartın kenarlığının üstüne boydan boya oturan keskin durum şeridi.
-  &::after {
-    content: '';
-    position: absolute;
-    top: -1px;
-    bottom: -1px;
-    left: -1px;
-    width: 4px;
-    border-radius: 4px 0 0 4px;
-    background: var(--ton);
-  }
+  text-decoration: none;
+  transition: all .2s ease;
 
   &.is-acilabilir {
     cursor: pointer;
@@ -177,184 +175,309 @@ h5 {
     }
   }
 
+  // Sol kenar: durum rengi, kartın kenarlığının üstüne boydan boya oturan keskin şerit.
+  &::after {
+    content: '';
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    left: -1px;
+    width: 4px;
+    border-radius: 4px 0 0 4px;
+    background: #CBD5E1;
+  }
+
   &[data-ton='hazirlaniyor'] {
-    --ton: var(--orangeColor);
-    --ton-metin: color-mix(in srgb, var(--orangeColor) 78%, var(--blackColor));
+    --durum: #FD5812;
+
+    &::after { background: #FD5812; }
   }
 
-  &[data-ton='kapali'] {
-    --ton: var(--successColor);
-    --ton-metin: color-mix(in srgb, var(--successColor) 70%, var(--blackColor));
-    border-color: color-mix(in srgb, var(--successColor) 28%, var(--whiteColor));
-    background: color-mix(in srgb, var(--successColor) 4%, var(--whiteColor));
+  &.is-closed {
+    --durum: #25B003;
+
+    border-color: #BFE8CC;
+    background: linear-gradient(180deg, #FCFFFD 0%, #F4FBF7 100%);
+    box-shadow: inset 0 0 0 1px rgba(22, 163, 74, .04);
+
+    &::after { background: #22C55E; }
+
+    .sandik-no { color: #1F2937; }
+    .sandik-ismi { color: #334155; }
+    .status-text { color: #15803D; }
+
+    .sandik-ismi i,
+    .card-meta span,
+    .card-meta i {
+      color: #64748B;
+    }
+
+    .status-dot {
+      background: #16A34A;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, .11);
+    }
 
     &.is-acilabilir:hover {
-      border-color: color-mix(in srgb, var(--successColor) 50%, var(--whiteColor));
-      box-shadow: 0 4px 14px color-mix(in srgb, var(--successColor) 10%, transparent);
+      border-color: #86D8A3;
+      box-shadow: 0 4px 14px rgba(22, 163, 74, .08);
     }
   }
 
-  &[data-ton='sevk'] {
-    --ton: var(--secondaryColor);
-    --ton-metin: color-mix(in srgb, var(--secondaryColor) 72%, var(--blackColor));
-    border-color: color-mix(in srgb, var(--secondaryColor) 34%, var(--whiteColor));
-    background: color-mix(in srgb, var(--secondaryColor) 7%, var(--whiteColor));
+  // Sevk edilmiş sandık: 3K'da kilitli; Grid'de listeyi açar, bu yüzden 3K'nın düzeltmeye
+  // açık sevkli kartı gibi kalkar.
+  &.is-shipped {
+    --durum: #3584FC;
 
-    .gs-kart__no { color: var(--ton-metin); }
+    border-color: #93C5FD;
+    background: linear-gradient(180deg, #EFF6FF 0%, #E0F2FE 100%);
+    box-shadow: inset 0 0 0 1px rgba(53, 132, 252, .08);
+
+    &::after { background: #3B82F6; }
+
+    .sandik-no,
+    .sandik-ismi,
+    .status-text {
+      color: #1D4ED8;
+    }
+
+    .sandik-ismi i,
+    .card-meta span,
+    .card-meta i {
+      color: #3B82F6;
+    }
+
+    .status-dot {
+      background: #3584FC;
+      box-shadow: 0 0 0 3px rgba(53, 132, 252, .12);
+    }
 
     &.is-acilabilir:hover {
-      border-color: color-mix(in srgb, var(--secondaryColor) 55%, var(--whiteColor));
-      box-shadow: 0 4px 14px color-mix(in srgb, var(--secondaryColor) 12%, transparent);
+      border-color: #3B82F6;
+      box-shadow: 0 4px 16px rgba(53, 132, 252, .12);
     }
   }
 
-  &[data-ton='saha'] {
-    --ton: var(--brandColor);
-    --ton-metin: var(--brandColorHover);
-    border-color: var(--brandColorLine);
-    background: var(--brandColorSoft);
+  &.is-field-transferred {
+    --durum: #0F766E;
+
+    border-color: #5EEAD4;
+    background: linear-gradient(180deg, #F0FDFA 0%, #E6FFFB 100%);
+    box-shadow: inset 0 0 0 1px rgba(15, 118, 110, .08);
+
+    &::after { background: #0F766E; }
+
+    .sandik-no,
+    .sandik-ismi,
+    .status-text {
+      color: #0F766E;
+    }
+
+    .sandik-ismi i,
+    .card-meta span,
+    .card-meta i {
+      color: #0F766E;
+    }
+
+    .status-dot {
+      background: #0F766E;
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, .12);
+    }
+
+    &.is-acilabilir:hover {
+      border-color: #2DD4BF;
+      box-shadow: inset 0 0 0 1px rgba(15, 118, 110, .12);
+    }
   }
 
-  // Sandık kaydı olmayan numara / numarasız satırlar: kesik çizgili, şeritsiz, kapatma yok.
+  // Sandık kaydı olmayan numara / numarasız satırlar: aynı kabuk, kesik çizgili, şeritsiz.
   &[data-tur='kayitsiz'],
   &[data-tur='numarasiz'] {
     border-style: dashed;
-    border-color: color-mix(in srgb, var(--bodyColor) 38%, var(--whiteColor));
-    background: var(--brandSurface);
+    border-color: #CBD5E1;
+    background: #FAFBFC;
 
     &::after { display: none; }
 
-    .gs-kart__no { color: var(--bodyColor); }
+    .sandik-no { color: #64748B; }
   }
 
-  &[data-tur='numarasiz'] .gs-kart__no {
+  &[data-tur='numarasiz'] .sandik-no {
     font-size: 15px;
     letter-spacing: 0;
   }
 
   // Grid ürünü olmayan sandık: soluk.
   &.is-grid-bos {
-    .gs-kart__no,
-    .gs-kart__ad,
-    .gs-kart__durum {
+    .sandik-no,
+    .sandik-ismi,
+    .card-status {
       opacity: .6;
     }
   }
 }
 
-.gs-kart__ust {
+// Üst satır: numara + Kapat
+.card-top {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
-  min-width: 0;
+
+  > .d-flex { min-width: 0; }
 }
 
-.gs-kart__no {
+.sandik-no {
   min-width: 0;
   overflow: hidden;
   color: var(--blackColor);
   font-size: 24px;
   font-weight: 800;
   letter-spacing: -.5px;
-  line-height: 1.05;
+  line-height: 1;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.gs-kart__kalite {
+// Kart içi "Kapat" (3K: .card-state-btn)
+.card-state-btn {
+  position: relative;
+  z-index: 2;
   display: inline-flex;
-  flex: none;
+  flex-shrink: 0;
   align-items: center;
   gap: 3px;
-  padding: 1px 7px 1px 5px;
-  border: 1px solid color-mix(in srgb, var(--successColor) 30%, var(--whiteColor));
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--successColor) 8%, var(--whiteColor));
-  color: color-mix(in srgb, var(--successColor) 70%, var(--blackColor));
-  font-size: 10.5px;
-  font-weight: 600;
-  white-space: nowrap;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid #C9ECD3;
+  border-radius: 4px;
+  background: #F3FBF5;
+  color: #1E8A3A;
+  font-size: 11px;
+  font-weight: 700;
+  transition: background .15s ease, border-color .15s ease;
 
   i { font-size: 12px; }
+
+  &:hover:not(:disabled) {
+    border-color: #9FDCB1;
+    background: #E3F6E8;
+  }
+
+  &:disabled {
+    opacity: .6;
+    cursor: wait;
+  }
 }
 
-.gs-kart__ad {
+// Sandık adı (3K: .sandik-ismi)
+.sandik-ismi {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+  color: #374151;
+  font-size: .82rem;
+  font-weight: 700;
+
+  i {
+    flex-shrink: 0;
+    color: #6B7280;
+    font-size: .75rem;
+  }
+}
+
+.sandik-ismi-text {
+  min-width: 0;
   overflow: hidden;
-  color: var(--blackColor);
-  font-size: 12.5px;
-  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.gs-kart__durum {
+// Durum (3K: .card-status)
+.card-status {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
-  font-size: 12px;
+  gap: 5px;
+  margin-top: .5rem;
 }
 
-.gs-kart__nokta {
-  flex: none;
-  width: 8px;
-  height: 8px;
+.status-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--ton);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ton) 14%, transparent);
+  background: var(--durum);
 }
 
-.gs-kart__durum-metni {
-  color: var(--ton-metin);
-  font-weight: 600;
+.status-text {
+  color: var(--durum);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .3px;
+  text-transform: uppercase;
 }
 
-.gs-kart__sevk {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--secondaryColor) 10%, var(--whiteColor));
-  color: color-mix(in srgb, var(--secondaryColor) 75%, var(--blackColor));
-  font-size: 10.5px;
-  font-weight: 600;
-  white-space: nowrap;
-
-  i { font-size: 12px; }
+// Kalite onayı rozeti (3K: .card-kalite-rozeti): sağ üst köşeden taşan, hafif eğik madalyon.
+.card-kalite-rozeti {
+  position: absolute;
+  top: -27px;
+  right: -11px;
+  z-index: 3;
+  display: block;
+  line-height: 0;
+  transform: rotate(-10deg);
+  transform-origin: 50% 45%;
+  filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--brandInk) 22%, transparent));
+  cursor: help;
 }
 
-.gs-kart__grid {
+// Rozetli kartta numara satırı rozetin altına girmez.
+.sandik-card.has-kalite-rozeti .card-top > .d-flex {
+  flex-wrap: wrap;
+  row-gap: 6px;
+  padding-right: 30px;
+}
+
+// Meta (3K: .card-meta): kartın altına hizalı; satır içi kart yükseklikleri eşittir.
+.card-meta {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  width: 100%;
   margin-top: auto;
-  padding-top: 4px;
+  padding-top: .5rem;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: #64748B;
+    font-size: 10.5px;
+
+    i {
+      color: #94A3B8;
+      font-size: 12px;
+    }
+  }
 }
 
-.gs-kart__grid-ust {
+.card-meta__satir {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 2px 8px;
-  color: var(--bodyColor);
-  font-size: 11.5px;
-}
-
-.gs-kart__oran {
-  color: var(--blackColor);
-  font-weight: 600;
+  align-items: center;
+  gap: 2px 10px;
 }
 
 // Grid durum dağılımı: ince, keskin, segmentli çubuk (satır adedi).
 .gs-dagilim {
   display: flex;
   gap: 1px;
-  height: 6px;
+  height: 5px;
   overflow: hidden;
   border-radius: 1px;
-  background: var(--borderColor);
+  background: #E2E8F0;
 }
 
 .gs-dagilim__dilim {
@@ -362,27 +485,15 @@ h5 {
   min-width: 3px;
 }
 
-.gs-kart__grid-yok {
-  margin-top: auto;
-  padding-top: 4px;
-  color: color-mix(in srgb, var(--bodyColor) 75%, var(--whiteColor));
-  font-size: 11.5px;
+.sandik-card .card-meta .gs-oran {
+  color: #64748B;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sandik-card .card-meta .gs-grid-yok {
+  color: #94A3B8;
   font-style: italic;
-}
-
-.gs-kart__kapat {
-  align-self: flex-start;
-  margin-top: 2px;
-}
-
-.gs-kart__neden {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  color: var(--bodyColor);
-  font-size: 11px;
-  line-height: 1.35;
 }
 
 @media (max-width: 767.98px) {
@@ -401,25 +512,23 @@ h5 {
   }
 }
 
-@media (max-width: 575.98px) {
-  .gs-izgara {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 10px 8px;
+// Responsive (3K ile aynı kırılım)
+@media (max-width: 576px) {
+  .sandik-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 22px 8px;
   }
 
-  .gs-kart {
-    padding: 10px 12px;
+  .card-kalite-rozeti {
+    top: -25px;
+    right: -7px;
   }
 
-  .gs-kart__no {
+  .sandik-card {
+    padding: 1.5rem 12px 10px;
+  }
+
+  .sandik-no {
     font-size: 20px;
-  }
-
-  .gs-kart__kalite {
-    font-size: 0;
-    gap: 0;
-    padding: 2px 4px;
-
-    i { font-size: 13px; }
   }
 }

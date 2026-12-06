@@ -1,5 +1,5 @@
 import { GridSevkDurum, GridDurum, SandikDurum } from '../../../core/constants/enums';
-import { GridSandikKapanisDurumuDto, GridUrunDto, SandikDto } from '../../../shared/models/index';
+import { GridSandikKapanisDurumuDto, GridUrunDto, SandikDto, sandikKaliteOnayMetni } from '../../../shared/models/index';
 import { GRID_DURUM_TANIMLARI, SUREC_BOS_RENK } from './grid-durumlari';
 
 /** Grid ürün ekranının iki görünümü; sorgu parametresi `gorunum` ile seçilir. */
@@ -66,6 +66,8 @@ export interface GridSandikKarti {
   /** 3K durumunun çeviri anahtarı; kayıtsız kartta null. */
   durumAnahtari: string | null;
   kaliteOnayli: boolean;
+  /** Kalite rozetinin adı (onaylayan ve tarih, 3K kartındakiyle aynı metin); onaysız sandıkta null. */
+  kaliteEtiketi: string | null;
   /** Karttaki Grid satırı sayısı; bölünmüş ürünün her sandık parçası kendi kartında sayılır. */
   satirSayisi: number;
   gridKapananSayisi: number;
@@ -76,8 +78,13 @@ export interface GridSandikKarti {
   dagilimOzeti: string;
   /** Sunucu "kapatılabilir" dediyse true; karar yoksa ya da kayıtlı sandık değilse false. */
   kapatilabilir: boolean;
-  /** Grid satırı olan açık sandık kapatılamıyorsa sunucunun nedeni; kapalı/sevkli/boş kartta ve karar yokken null. */
-  kapanisNedeni: string | null;
+  /**
+   * Kartta "Kapat" düğmesi adayı: Grid satırı olan açık (boş/hazırlanıyor) kayıtlı sandık. Düğmeye basılınca karar
+   * sunucunundur: kapatılamıyorsa neden uyarı olarak gösterilir, kartta yazılmaz.
+   */
+  kapatmaAdayi: boolean;
+  /** Sunucunun bu sandık için kararı; henüz yoksa (yükleniyor, izin yok, kapatma sonrası düşürüldü) null. */
+  kapanisKarari: 'uygun' | 'engel' | null;
 }
 
 const SANDIK_DURUM_ANAHTARLARI: Readonly<Record<number, string>> = {
@@ -101,6 +108,7 @@ interface SandikBilgisi {
   ad: string | null;
   durumId: number;
   kaliteOnayli: boolean;
+  kaliteEtiketi: string | null;
   sahayaAktarildi: boolean;
   sahaUzerindenSevkEdildi: boolean;
 }
@@ -129,13 +137,13 @@ function durumDagilimi(satirlar: readonly GridUrunDto[]): GridDurumDilimi[] {
 }
 
 function kartOlustur(
-  temel: Pick<GridSandikKarti, 'anahtar' | 'tur' | 'sandikId' | 'sandikNo' | 'ad' | 'ton' | 'durumAnahtari' | 'kaliteOnayli'>,
+  temel: Pick<GridSandikKarti,
+    'anahtar' | 'tur' | 'sandikId' | 'sandikNo' | 'ad' | 'ton' | 'durumAnahtari' | 'kaliteOnayli' | 'kaliteEtiketi'>,
   satirlar: readonly GridUrunDto[],
   kapanis: GridSandikKapanisDurumuDto | null,
 ): GridSandikKarti {
   const dagilim = durumDagilimi(satirlar);
-  // Neden yalnız Grid satırı olan açık sandıkta yazılır; boş kartta "Grid ürünü yok" etiketi yeterlidir.
-  const acik = (temel.ton === 'bos' || temel.ton === 'hazirlaniyor') && satirlar.length > 0;
+  const acik = temel.ton === 'bos' || temel.ton === 'hazirlaniyor';
   return {
     ...temel,
     satirSayisi: satirlar.length,
@@ -144,7 +152,8 @@ function kartOlustur(
     dagilim,
     dagilimOzeti: dagilim.map(d => `${d.etiket} ${d.sayi}`).join(' · '),
     kapatilabilir: kapanis?.kapatilabilir === true,
-    kapanisNedeni: kapanis && !kapanis.kapatilabilir && acik ? kapanis.neden?.trim() || null : null,
+    kapatmaAdayi: temel.tur === 'kayitli' && acik && satirlar.length > 0,
+    kapanisKarari: kapanis ? (kapanis.kapatilabilir ? 'uygun' : 'engel') : null,
   };
 }
 
@@ -167,7 +176,9 @@ export function gridSandikKartlari(
     if (!anahtar || bilgiler.has(anahtar)) continue;
     bilgiler.set(anahtar, {
       id: s.id, sandikNo: s.sandikNo.trim(), ad: s.ad?.trim() || null, durumId: s.durumId,
-      kaliteOnayli: s.kaliteOnayliMi === true, sahayaAktarildi: s.sahayaAktarildiMi === true,
+      kaliteOnayli: s.kaliteOnayliMi === true,
+      kaliteEtiketi: s.kaliteOnayliMi === true ? sandikKaliteOnayMetni(s) : null,
+      sahayaAktarildi: s.sahayaAktarildiMi === true,
       sahaUzerindenSevkEdildi: s.sahaUzerindenSevkEdildiMi === true,
     });
   }
@@ -177,7 +188,7 @@ export function gridSandikKartlari(
     if (!anahtar || bilgiler.has(anahtar)) continue;
     bilgiler.set(anahtar, {
       id: k.sandikId, sandikNo: k.sandikNo.trim(), ad: null, durumId: k.durumId, kaliteOnayli: false,
-      sahayaAktarildi: false, sahaUzerindenSevkEdildi: false,
+      kaliteEtiketi: null, sahayaAktarildi: false, sahaUzerindenSevkEdildi: false,
     });
   }
   const kararlar = new Map((kapanislar ?? []).map(k => [k.sandikId, k] as const));
@@ -200,7 +211,7 @@ export function gridSandikKartlari(
         : SANDIK_DURUM_ANAHTARLARI[b.durumId] ?? null;
     kayitli.push(kartOlustur(
       { anahtar: `s-${b.id}`, tur: 'kayitli', sandikId: b.id, sandikNo: b.sandikNo, ad: b.ad, ton, durumAnahtari,
-        kaliteOnayli: b.kaliteOnayli },
+        kaliteOnayli: b.kaliteOnayli, kaliteEtiketi: b.kaliteEtiketi },
       gruplar.get(anahtar)?.satirlar ?? [],
       kararlar.get(b.id) ?? null,
     ));
@@ -213,7 +224,8 @@ export function gridSandikKartlari(
     const tur: GridSandikKartTuru = anahtar ? 'kayitsiz' : 'numarasiz';
     const kart = kartOlustur(
       { anahtar: anahtar ? `k-${anahtar}` : 'numarasiz', tur, sandikId: null, sandikNo: grup.sandikNo, ad: null,
-        ton: 'kayitsiz', durumAnahtari: null, kaliteOnayli: false },
+        ton: 'kayitsiz', durumAnahtari: null, kaliteOnayli: false,
+        kaliteEtiketi: null },
       grup.satirlar,
       null,
     );

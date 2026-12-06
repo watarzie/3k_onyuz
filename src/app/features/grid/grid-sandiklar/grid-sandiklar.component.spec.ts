@@ -51,34 +51,75 @@ describe('Grid sandık görünümü kartları', () => {
     expect(kart('5').querySelector('[data-kalite-onayli]')).not.toBeNull();
   });
 
-  it('izin ve sunucu "kapatılabilir" dediğinde yalnız o kartta "Sandığı kapat" vardır; açık sandıkta neden yazılır', () => {
-    const { kart, kok } = kur();
-    expect(kok.querySelectorAll('[data-kart-kapat]').length).toBe(1);
-    expect(kart('4').querySelector('[data-kart-kapat]')).not.toBeNull();
-    expect(kart('5').querySelector('[data-kart-neden]')!.textContent).toContain('1 ürün Grid Kapandı değil.');
-    expect(kart('6').querySelector('[data-kart-neden]')).withContext('kapalı sandıkta neden yazılmaz').toBeNull();
-    expect(kart('77').querySelector('[data-kart-kapat]')).withContext('kayıtsız kart kapatılamaz').toBeNull();
+  it('kart 3K kartının parçalarını taşır: büyük numara, durum noktası, büyük harf durum, alt meta', () => {
+    const { kart } = kur();
+    expect(kart('4').classList).toContain('sandik-card');
+    expect(kart('4').querySelector('.sandik-no')!.textContent!.trim()).toBe('4');
+    expect(kart('4').querySelector('.card-status .status-dot')).not.toBeNull();
+    expect(kart('4').querySelector('.status-text')!.textContent!.trim())
+      .toBe('GRID_SANDIK_KAPANIS.DURUM_HAZIRLANIYOR'.toLocaleUpperCase('tr-TR'));
+    expect(kart('4').querySelector('.card-meta [data-grid-kapandi-orani]')).not.toBeNull();
+    expect(kart('6').classList).withContext('kapalı sandık 3K kapalı kart tonunda').toContain('is-closed');
   });
 
-  it('kapatma izni yoksa düğme ve neden görünmez', () => {
+  it('kalite onaylı sandıkta 3K köşe rozeti (app-kalite-rozeti) vardır, yeşil hap yoktur', () => {
+    const { kart } = kur();
+    const rozet = kart('5').querySelector('[data-kalite-onayli]')!;
+    expect(rozet.classList).toContain('card-kalite-rozeti');
+    expect(rozet.querySelector('app-kalite-rozeti')).not.toBeNull();
+    expect(kart('5').classList).toContain('has-kalite-rozeti');
+    expect(kart('4').querySelector('[data-kalite-onayli]')).toBeNull();
+  });
+
+  it('izin varken Grid satırı olan her açık sandıkta "Kapat" vardır; kartta kapatılamama nedeni yazılmaz', () => {
+    const { kart, kok } = kur();
+    expect(kok.querySelectorAll('[data-kart-kapat]').length).toBe(2);
+    expect(kart('4').querySelector('[data-kart-kapat]')).not.toBeNull();
+    expect(kart('5').querySelector('[data-kart-kapat]')).withContext('kapatılamaz sandıkta da düğme').not.toBeNull();
+    expect(kart('6').querySelector('[data-kart-kapat]')).withContext('kapalı sandıkta düğme yok').toBeNull();
+    expect(kart('77').querySelector('[data-kart-kapat]')).withContext('kayıtsız kart kapatılamaz').toBeNull();
+    expect(kok.textContent).not.toContain('1 ürün Grid Kapandı değil.');
+    expect(kok.textContent).not.toContain('Sandık zaten kapalı.');
+  });
+
+  it('kapatma izni yoksa düğme görünmez', () => {
     const { kok } = kur({ kapatabilir: false });
     expect(kok.querySelector('[data-kart-kapat]')).toBeNull();
-    expect(kok.querySelector('[data-kart-neden]')).toBeNull();
   });
 
-  it('sunucu kararı yoksa düğme görünmez', () => {
-    const { kok } = kur({ kapanislar: null });
-    expect(kok.querySelector('[data-kart-kapat]')).toBeNull();
+  it('sunucu kararı henüz yoksa düğme pasif ve yükleniyor görünür; istek bildirilmez', () => {
+    const { fixture, kart } = kur({ kapanislar: null });
+    const dugme = kart('4').querySelector<HTMLButtonElement>('[data-kart-kapat]')!;
+    expect(dugme.disabled).toBeTrue();
+    expect(dugme.getAttribute('aria-busy')).toBe('true');
+    expect(dugme.title).toBe('GRID_GORUNUM.KAPAT_YUKLENIYOR');
+    const kapat: GridSandikKapatIstegi[] = [];
+    fixture.componentInstance.kapat.subscribe(i => kapat.push(i));
+    fixture.componentInstance.kapatTiklandi(new Event('click'), fixture.componentInstance.gorunenler()[0]);
+    expect(kapat).toEqual([]);
   });
 
-  it('kapat düğmesi istek bildirir, karta tıklama (sandık seçimi) tetiklenmez', () => {
+  it('karar alınamadıysa düğme tıklanabilir (sayfa uyarı gösterir)', () => {
+    const { fixture, kart } = kur({ kapanislar: null });
+    fixture.componentRef.setInput('kapanisAlinamadi', true);
+    fixture.detectChanges();
+    const dugme = kart('4').querySelector<HTMLButtonElement>('[data-kart-kapat]')!;
+    expect(dugme.disabled).toBeFalse();
+    const kapat: GridSandikKapatIstegi[] = [];
+    fixture.componentInstance.kapat.subscribe(i => kapat.push(i));
+    dugme.click();
+    expect(kapat).toEqual([{ sandikId: 30, sandikNo: '4' }]);
+  });
+
+  it('kapat düğmesi istek bildirir (kapatılamaz kartta da), karta tıklama tetiklenmez', () => {
     const { fixture, kart } = kur();
     const kapat: GridSandikKapatIstegi[] = [];
     const secilen: string[] = [];
     fixture.componentInstance.kapat.subscribe(i => kapat.push(i));
     fixture.componentInstance.sandikSecildi.subscribe(n => secilen.push(n));
     kart('4').querySelector<HTMLButtonElement>('[data-kart-kapat]')!.click();
-    expect(kapat).toEqual([{ sandikId: 30, sandikNo: '4' }]);
+    kart('5').querySelector<HTMLButtonElement>('[data-kart-kapat]')!.click();
+    expect(kapat).toEqual([{ sandikId: 30, sandikNo: '4' }, { sandikId: 31, sandikNo: '5' }]);
     expect(secilen).toEqual([]);
   });
 
@@ -88,6 +129,7 @@ describe('Grid sandık görünümü kartları', () => {
     fixture.detectChanges();
     const dugme = kart('4').querySelector<HTMLButtonElement>('[data-kart-kapat]')!;
     expect(dugme.disabled).toBeTrue();
+    expect(kart('5').querySelector<HTMLButtonElement>('[data-kart-kapat]')!.disabled).toBeTrue();
     const kapat: GridSandikKapatIstegi[] = [];
     fixture.componentInstance.kapat.subscribe(i => kapat.push(i));
     fixture.componentInstance.kapatTiklandi(new Event('click'), fixture.componentInstance.gorunenler()[0]);

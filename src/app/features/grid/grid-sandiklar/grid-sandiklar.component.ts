@@ -1,12 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { TranslationService } from '../../../core/services/translation.service';
 import { GridSandikKapanisDurumuDto, GridUrunDto, SandikDto } from '../../../shared/models/index';
+import { KaliteRozetiComponent } from '../../../shared/components/kalite-rozeti/kalite-rozeti.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import {
   GridSandikKarti, GridSandikSuzgeci, gridSandikKartlari, sandikKartiSuzgeceUyar, sandikKartlariniSuz,
 } from '../ortak/grid-sandik-gorunumu';
 
-/** Kartın "Sandığı kapat" isteği; akış (onay, istek, 202, yenileme) sayfadadır. */
+/**
+ * Kartın "Kapat" isteği. Karar ve akış sayfadadır: sunucu kapatılabilir dediyse onay penceresi ve kapatma, demediyse
+ * nedeni uyarı olarak gösterilir (istek gitmez).
+ */
 export interface GridSandikKapatIstegi {
   sandikId: number;
   sandikNo: string;
@@ -25,6 +29,13 @@ interface SandikKartGorunumu {
   ariaEtiketi: string;
   /** Kayıtsız / numarasız kartın açıklaması (title); kayıtlı kartta null. */
   ipucu: string | null;
+  /** "Kapat": izin varken Grid satırı olan açık kayıtlı sandıkta görünür. */
+  kapatGorunur: boolean;
+  /** Kapanış kararı henüz yoksa (yükleniyor) ya da başka kapatma sürerken pasif. */
+  kapatPasif: boolean;
+  /** Bu sandık kapatılıyor ya da karar yükleniyor: döner simge. */
+  kapatSuruyor: boolean;
+  kapatIpucu: string;
 }
 
 interface SuzgecSecenegi {
@@ -35,13 +46,14 @@ interface SuzgecSecenegi {
 
 /**
  * Grid ürünlerinin sandık görünümü: projenin sandık kayıtları kart olarak, her kartta 3K durumu, Grid satır sayısı ve
- * Grid durum dağılımı (satır adedi). Karta tıklama listeyi o sandığa süzer; "Sandığı kapat" yalnız izin varken ve
- * sunucu kapatılabilir dediğinde görünür. Toplu kapatma yoktur.
+ * Grid durum dağılımı (satır adedi); görünüm 3K sandık kartının dilidir. Karta tıklama listeyi o sandığa süzer. "Kapat"
+ * izin varken Grid satırı olan her açık sandıkta görünür; kapatılamama nedeni kartta yazılmaz, tıklanınca uyarı olur.
+ * Toplu kapatma yoktur.
  */
 @Component({
   selector: 'app-grid-sandiklar',
   standalone: true,
-  imports: [TranslatePipe],
+  imports: [KaliteRozetiComponent, TranslatePipe],
   templateUrl: './grid-sandiklar.component.html',
   styleUrl: './grid-sandiklar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -100,9 +112,7 @@ export class GridSandiklarComponent {
 
   kapatTiklandi(event: Event, g: SandikKartGorunumu): void {
     event.stopPropagation();
-    if (!this.kapatabilir() || !g.kart.kapatilabilir || g.kart.sandikId === null || this.kapatilanSandikId() !== null) {
-      return;
-    }
+    if (!g.kapatGorunur || g.kapatPasif || g.kart.sandikId === null) return;
     this.kapat.emit({ sandikId: g.kart.sandikId, sandikNo: g.kart.sandikNo });
   }
 
@@ -112,8 +122,17 @@ export class GridSandiklarComponent {
 
   private gorunum(kart: GridSandikKarti): SandikKartGorunumu {
     const numara = kart.tur === 'numarasiz' ? this.t('NUMARASIZ') : kart.sandikNo;
-    const durumMetni = kart.durumAnahtari ? this.ts.translate(kart.durumAnahtari) : this.t('KAYITSIZ');
+    // 3K kartı gibi büyük harf; Türkçe i/ı doğru büyüsün diye dile göre.
+    const yerel = this.ts.currentLang() === 'en' ? 'en-US' : 'tr-TR';
+    const durumMetni = (kart.durumAnahtari ? this.ts.translate(kart.durumAnahtari) : this.t('KAYITSIZ'))
+      .toLocaleUpperCase(yerel);
     const acilabilir = kart.tur !== 'numarasiz' && kart.satirSayisi > 0;
+    const kapatGorunur = this.kapatabilir() && kart.kapatmaAdayi;
+    // Karar yoksa düğme pasif: liste henüz gelmediyse döner simgeyle, kapatma sonrası düşürüldüyse yenilemeye kadar.
+    const alinamadi = this.kapanisAlinamadi();
+    const kararYok = kart.kapanisKarari === null && !alinamadi;
+    const kararYukleniyor = this.kapanisDurumlari() === null && !alinamadi;
+    const kapatilan = this.kapatilanSandikId();
     return {
       kart,
       numara,
@@ -128,6 +147,10 @@ export class GridSandiklarComponent {
         : `${numara} · ${durumMetni}`,
       ipucu: kart.tur === 'kayitsiz' ? this.t('KAYITSIZ_IPUCU')
         : kart.tur === 'numarasiz' ? this.t('NUMARASIZ_IPUCU') : null,
+      kapatGorunur,
+      kapatPasif: kapatilan !== null || kararYok,
+      kapatSuruyor: (kapatilan !== null && kapatilan === kart.sandikId) || (kapatGorunur && kararYukleniyor),
+      kapatIpucu: this.t(kararYok ? 'KAPAT_YUKLENIYOR' : 'KAPAT_IPUCU'),
     };
   }
 }

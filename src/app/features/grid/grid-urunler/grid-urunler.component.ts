@@ -636,14 +636,27 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Sandık görünümündeki kartın "Sandığı kapat" düğmesi: izin ve sunucunun son kararı yeniden denetlenir, sonra
-   * listedeki şeritle aynı akış çalışır.
+   * Sandık görünümündeki kartın "Kapat" düğmesi. Sunucu "kapatılabilir" dediyse listedeki şeritle aynı onay ve
+   * kapatma akışı çalışır; demediyse istek gitmez, nedeni uyarı olarak gösterilir (kartta neden yazılmaz).
    */
   async sandikKartiniKapat(istek: GridSandikKapatIstegi): Promise<void> {
     if (!this.canSandikKapat()) return;
+    const baslik = this.kapanisMetni('SANDIK').replace('{no}', istek.sandikNo);
     const karar = this.kapanisDurumlari()?.find(d => d.sandikId === istek.sandikId);
-    if (!karar?.kapatilabilir) return;
-    await this.sandikKapat(istek.sandikId, this.kapanisMetni('SANDIK').replace('{no}', istek.sandikNo));
+    if (!karar) {
+      // Toplu karar alınamadıysa kapatma denenmez; yüklenirken düğme zaten pasiftir.
+      if (this.kapanisDurumlariAlinamadi()) {
+        this.toast.warning(`${baslik}: ${this.kapanisMetni('DURUM_ALINAMADI')}`);
+      }
+      return;
+    }
+    if (!karar.kapatilabilir) {
+      const kapatilamaz = this.ts.translate('GRID_GORUNUM.KAPATILAMAZ').replace('{no}', istek.sandikNo);
+      const neden = karar.neden?.trim();
+      this.toast.warning(neden ? `${kapatilamaz}: ${neden}` : kapatilamaz, 6000);
+      return;
+    }
+    await this.sandikKapat(istek.sandikId, baslik);
   }
 
   /**
