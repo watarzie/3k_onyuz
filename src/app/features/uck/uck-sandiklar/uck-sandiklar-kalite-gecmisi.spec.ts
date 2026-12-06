@@ -27,7 +27,7 @@ describe('3K sandık listesi: kalite onay geçmişi', () => {
 
   function kur(projeTipi = ProjeTipi.Normal, menuKod: string = YETKI.SANDIK.UCK_MODULU) {
     sandikApi = jasmine.createSpyObj<SandikService>('SandikService', [
-      'getSandiklar', 'kaliteOnayGecmisi', 'getMalzemeler', 'malzemeAdlari',
+      'getSandiklar', 'kaliteOnayGecmisi', 'kaliteKontrol',
     ]);
     sandikApi.getSandiklar.and.returnValue(of({
       isSuccess: true,
@@ -40,6 +40,15 @@ describe('3K sandık listesi: kalite onay geçmişi', () => {
     sandikApi.kaliteOnayGecmisi.and.callFake((id: number) => of({
       isSuccess: true,
       value: { sandikId: id, sandikNo: String(id), gecerliOnayVar: false, kayitlar: [] },
+    }));
+    sandikApi.kaliteKontrol.and.callFake((id: number) => of({
+      isSuccess: true,
+      value: {
+        sandikId: id, sandikNo: String(id), gecerliOnayVar: false, isaretliSayisi: 0, toplamMadde: 5,
+        maddeler: [1, 2, 3, 4, 5].map(no => ({
+          tanimId: no, sira: no, baslik: `Madde ${no}`, aciklama: '', isaretli: false, isaretleyenAdi: null, isaretTarihi: null,
+        })),
+      },
     }));
 
     TestBed.configureTestingModule({
@@ -98,7 +107,7 @@ describe('3K sandık listesi: kalite onay geçmişi', () => {
       const dugme = kart(el, no).querySelector<HTMLButtonElement>('.card-kalite-satir .card-kalite-kontrol');
       expect(dugme).withContext(`sandık ${no}`).not.toBeNull();
       expect(dugme!.getAttribute('aria-haspopup')).toBe('dialog');
-      expect(dugme!.title).toBe('Kalite kontrolü: onay, kullanılan malzemeler ve onay geçmişi');
+      expect(dugme!.title).toBe('Kalite kontrolü: kontrol maddeleri ve onay geçmişi');
       // Kalite W yokken onay vurgusu yok.
       expect(dugme!.classList).not.toContain('is-vurgulu');
     }
@@ -123,7 +132,9 @@ describe('3K sandık listesi: kalite onay geçmişi', () => {
     const { fixture, el } = render();
     kart(el, '2').querySelector<HTMLButtonElement>('.card-kalite-kontrol')!.click();
     fixture.detectChanges();
-    expect(el.querySelector('app-sandik-kalite-kontrol-penceresi .kk-onayla')).not.toBeNull();
+    const kutular = Array.from(el.querySelectorAll<HTMLInputElement>('app-sandik-kalite-kontrol-penceresi .kk-madde input'));
+    expect(kutular.length).toBe(5);
+    expect(kutular.some(k => k.disabled)).toBeFalse();
     expect(el.querySelector('app-sandik-kalite-kontrol-penceresi .kk-bolum--gecmis')).toBeNull();
     expect(sandikApi.kaliteOnayGecmisi).not.toHaveBeenCalled();
   });

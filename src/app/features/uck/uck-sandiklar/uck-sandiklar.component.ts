@@ -1,5 +1,7 @@
 import { Component, inject, signal, computed, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, catchError, of, switchMap } from 'rxjs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -17,7 +19,7 @@ import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/bread
 import { IslemlerMenusuComponent } from '../../../shared/components/islemler-menusu/islemler-menusu.component';
 import { StatCardComponent } from '../../../shared/components/stat-card/stat-card.component';
 import {
-  SandikDto, LookupResponse, ProjeDropdownDto, aktifSahaProjeleri, birNumaraliSandikMi, onayaAlindi, sandikEksikMetni,
+  ApiResult, SandikDto, LookupResponse, ProjeDropdownDto, aktifSahaProjeleri, birNumaraliSandikMi, onayaAlindi, sandikEksikMetni,
   sandikKaliteOnayMetni, sandikKaliteOnayiBekliyorMu, sandikTarihMetni, hataSorunMetinleri,
   SANDIK_KALITE_TOPLU_EN_FAZLA
 } from '../../../shared/models/index';
@@ -62,6 +64,8 @@ export class UcKSandiklarComponent implements OnInit {
   private readonly sahaUzerindenSevkEdilmisSandikMesaji = 'Bu sandık saha projesi üzerinden sevk edildi. Geri alma işlemi kaynak sandıktan değil, ilgili saha sevkiyatından yapılmalıdır.';
 
   private readonly projeTipi = projeTipiBaglami(rotaProjeTipi(this.route.snapshot));
+  /** Yerinde yenileme isteği; yeni istek eskisinin yanıtını iptal eder (bayat liste yazılmaz). */
+  private readonly yenilemeIstegi = new Subject<number>();
 
   private get activeMenuKod(): string {
     return this.route.snapshot.data?.['menuKod'] || YETKI.SANDIK.UCK_MODULU;
@@ -264,13 +268,12 @@ export class UcKSandiklarComponent implements OnInit {
     });
   }
 
-  /**
-   * Listeyi yerinde günceller — scroll pozisyonu korunur.
-   * Mevcut sandıkların verilerini API'den taze veriyle değiştirir
-   * ama dizi referansını ve sıralamayı korur.
-   */
-  refreshSandiklar() {
-    this.sandikService.getSandiklar(this.projeId()).subscribe((res) => {
+  constructor() {
+    this.yenilemeIstegi.pipe(
+      switchMap(projeId => this.sandikService.getSandiklar(projeId).pipe(
+        catchError(() => of<ApiResult<SandikDto[]>>({ isSuccess: false })))),
+      takeUntilDestroyed(),
+    ).subscribe((res) => {
       if (res.isSuccess && res.value) {
         const freshMap = new Map(res.value.map(s => [s.id, s]));
         // Mevcut listeyi yerinde güncelle
@@ -279,6 +282,15 @@ export class UcKSandiklarComponent implements OnInit {
         this.applyFilters();
       }
     });
+  }
+
+  /**
+   * Listeyi yerinde günceller — scroll pozisyonu korunur.
+   * Mevcut sandıkların verilerini API'den taze veriyle değiştirir
+   * ama dizi referansını ve sıralamayı korur. Art arda istekte yalnız sonuncunun yanıtı yazılır.
+   */
+  refreshSandiklar() {
+    this.yenilemeIstegi.next(this.projeId());
   }
 
   /** SandıkNo'dan numerik değer çıkar — "Sandik-3" → 3, "5" → 5 */
@@ -542,6 +554,17 @@ export class UcKSandiklarComponent implements OnInit {
     this.kaliteKontrolSandikId.set(sandik.id);
   }
 
+  /** "x/N" rozeti: onaysız, en az bir madde işaretli ve toplam biliniyor (yalnız proje listesinde dolar). */
+  kaliteMaddeRozetiVar(sandik: SandikDto): boolean {
+    return !sandik.kaliteOnayliMi && !!sandik.kaliteMaddeSayisi && !!sandik.kaliteMaddeToplam;
+  }
+
+  kaliteMaddeRozetMetni(sandik: SandikDto): string {
+    return this.ts.translate('KALITE_KONTROL.KART_ROZETI')
+      .replace('{n}', String(sandik.kaliteMaddeSayisi ?? 0))
+      .replace('{toplam}', String(sandik.kaliteMaddeToplam ?? 0));
+  }
+
   /** Kart rozetinin mühür animasyonu gösterildi: kimlik setten çıkar (bir kez oynar). */
   kaliteDamgasiBitti(sandikId: number) {
     this.damgaliSandikIds.update(ids => {
@@ -552,12 +575,26 @@ export class UcKSandiklarComponent implements OnInit {
     });
   }
 
-  /** Pencerede kalite durumu değişti ya da istek reddedildi: liste güncel durumla yenilenir. */
+  /**
+   * Pencerede kontrol maddesi değişti ya da istek reddedildi. Onay durumu aynı kaldıysa kartın "x/N" sayısı yanıttaki
+   * hâlle yerinde güncellenir (bütün liste çekilmez); onay verildi/kaldırıldıysa, ret geldiyse ya da madde listesi
+   * değiştiyse (güncel hâl yok; bütün kartların paydası değişir) liste yenilenir.
+   */
   kaliteKontrolGuncellendi(sonuc: KaliteKontrolSonucu) {
     if (sonuc.onaylandi) {
       this.damgaliSandikIds.update(ids => new Set(ids).add(sonuc.sandikId));
     }
-    this.refreshSandiklar();
+    const kart = this.sandiklar().find(s => s.id === sonuc.sandikId);
+    const kontrol = sonuc.kontrol;
+    if (!kart || !kontrol || kontrol.gecerliOnayVar !== (kart.kaliteOnayliMi === true)) {
+      this.refreshSandiklar();
+      return;
+    }
+    this.sandiklar.update(liste => liste.map(s =>
+      s.id === sonuc.sandikId
+        ? { ...s, kaliteMaddeSayisi: kontrol.isaretliSayisi, kaliteMaddeToplam: kontrol.toplamMadde }
+        : s));
+    this.applyFilters();
   }
 
   /** Proje sandık malzeme raporu; dosya adı sunucunun `Content-Disposition` başlığından, 429'da bekleme mesajı. */

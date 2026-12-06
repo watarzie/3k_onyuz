@@ -1,0 +1,300 @@
+// Sandık kartının ortak görünümü: 3K sandık listesi (features/uck/uck-sandiklar) ve Grid sandık
+// görünümü (features/grid/grid-sandiklar) aynı kartı gösterir. Bileşen stilleri kapsüllü olduğundan
+// kart burada mixin olarak tanımlanır; iki bileşen de `@use` edip aynı kuralları üretir, renkler
+// ayrışmaz.
+//
+// Durumlar (sınıflar iki ekranda aynı):
+//   - Boş / Hazırlanıyor: beyaz zemin, soluk kenar, şerit yok; durum noktası ve yazısı gri.
+//   - `.is-closed` (Kapandı): yeşil zemin ve kenar, sol yeşil şerit.
+//   - `.is-shipped` (Sevk edildi, sahadan sevk dahil): mavi zemin ve kenar, şerit yok.
+//   - `.is-field-transferred` (Sahaya aktarıldı): camgöbeği zemin ve kenar, sol camgöbeği şerit.
+// Hover yalnız tıklanabilir karta `sandik-karti-hover` ile verilir; kilit (3K'da sevkli/sahadaki
+// kart) bileşende kalır.
+//
+// Renkler 3K kartının yerleşik değerleridir (durum paleti; global token karşılığı yok).
+
+$_gri: #94A3B8;
+
+/// Kart ızgarası. `$hucre`: kartı saran hücre seçicisi (hover'da üste çıkar, rozet komşu karta
+/// binmez).
+@mixin sandik-grid($hucre) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  // Satır arası, köşeden taşan kalite rozetine yer bırakır (üstteki kartın alt düğmelerine binmez).
+  gap: 24px 12px;
+  padding-top: 12px;
+
+  > #{$hucre} {
+    position: relative;
+    min-width: 0;
+
+    &:hover { z-index: 20; }
+  }
+}
+
+/// Kart kabuğu ve durum görünümleri; `.sandik-card` içinde kullanılır.
+@mixin sandik-karti {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 1.5rem 16px 12px;
+  border: 1px solid #E2E8F0;
+  border-radius: 4px;
+  background: var(--whiteColor);
+  color: inherit;
+  text-decoration: none;
+  transition: all .2s ease;
+
+  // Sol kenar: durum şeridi; yalnız kapalı ve sahaya aktarılmış kartta renklidir.
+  &::after {
+    content: '';
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    left: -1px;
+    width: 4px;
+    border-radius: 4px 0 0 4px;
+  }
+
+  // Durum rengi 3K'da satır içi stilden gelir; durum sınıfı onu ezer (!important).
+  &.is-closed {
+    border-color: #BFE8CC;
+    background: linear-gradient(180deg, #FCFFFD 0%, #F4FBF7 100%);
+    box-shadow: inset 0 0 0 1px rgba(22, 163, 74, .04);
+
+    &::after { background: #22C55E; }
+
+    .sandik-no { color: #1F2937 !important; }
+    .sandik-ismi { color: #334155 !important; }
+    .status-text { color: #15803D !important; }
+
+    .sandik-ismi i,
+    .card-meta span,
+    .card-meta i {
+      color: #64748B;
+    }
+
+    .status-dot {
+      background: #16A34A !important;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, .11);
+    }
+  }
+
+  &.is-shipped {
+    border-color: #93C5FD;
+    background: linear-gradient(180deg, #EFF6FF 0%, #E0F2FE 100%);
+    box-shadow: inset 0 0 0 1px rgba(53, 132, 252, .08);
+
+    .sandik-no,
+    .sandik-ismi,
+    .status-text {
+      color: #1D4ED8 !important;
+    }
+
+    .sandik-ismi i,
+    .card-meta span,
+    .card-meta i {
+      color: #3B82F6;
+    }
+
+    .status-dot {
+      background: #3584FC !important;
+      box-shadow: 0 0 0 3px rgba(53, 132, 252, .12);
+    }
+  }
+
+  // Sahaya aktarılmış sandık 3K'da kapalıdır da; bu blok kapalı görünümünden sonra gelip onu ezer.
+  &.is-field-transferred {
+    border-color: #5EEAD4;
+    background: linear-gradient(180deg, #F0FDFA 0%, #E6FFFB 100%);
+    box-shadow: inset 0 0 0 1px rgba(15, 118, 110, .08);
+
+    &::after { background: #0F766E; }
+
+    .sandik-no,
+    .sandik-ismi,
+    .status-text {
+      color: #0F766E !important;
+    }
+
+    .sandik-ismi i,
+    .card-meta span,
+    .card-meta i {
+      color: #0F766E;
+    }
+
+    .status-dot {
+      background: #0F766E !important;
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, .12);
+    }
+  }
+}
+
+/// Tıklanabilir kartın hover'ı; tıklanabilir kart seçicisinin içinde kullanılır. Sevkli kartta
+/// 3K'nın düzeltmeye açık sevkli kartıyla aynıdır; sahaya aktarılmış kart kalkmaz.
+@mixin sandik-karti-hover {
+  &:hover {
+    border-color: var(--brandColorLine);
+    box-shadow: 0 3px 10px color-mix(in srgb, var(--primaryColor) 9%, transparent);
+    transform: translateY(-2px);
+  }
+
+  &.is-closed:hover {
+    border-color: #86D8A3;
+    box-shadow: 0 4px 14px rgba(22, 163, 74, .08);
+  }
+
+  &.is-shipped:hover {
+    border-color: #3B82F6;
+    box-shadow: 0 4px 16px rgba(53, 132, 252, .12);
+  }
+
+  &.is-field-transferred:hover {
+    border-color: #2DD4BF;
+    box-shadow: inset 0 0 0 1px rgba(15, 118, 110, .12);
+    transform: none;
+  }
+}
+
+/// Kartın içindeki ortak öğeler (numara, Kapat çipi, ad, durum, köşe rozeti, alt bilgi yazısı); kök
+/// düzeyde kullanılır.
+@mixin sandik-karti-ogeleri {
+  .card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+
+    > .d-flex { min-width: 0; }
+  }
+
+  .sandik-no {
+    color: var(--blackColor);
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -.5px;
+    line-height: 1;
+  }
+
+  // Kart içi "Kapat" / "Geri Al" çipi.
+  .card-state-btn {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 22px;
+    padding: 0 7px;
+    border: 1px solid #C9ECD3;
+    border-radius: 4px;
+    background: #F3FBF5;
+    color: #1E8A3A;
+    font-size: 11px;
+    font-weight: 700;
+    transition: background .15s ease, border-color .15s ease;
+
+    i { font-size: 12px; }
+
+    &:hover:not(:disabled) {
+      border-color: #9FDCB1;
+      background: #E3F6E8;
+    }
+  }
+
+  .sandik-ismi {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    min-width: 0;
+    color: #374151;
+    font-size: .82rem;
+    font-weight: 700;
+
+    i {
+      flex-shrink: 0;
+      color: #6B7280;
+      font-size: .75rem;
+    }
+  }
+
+  .sandik-ismi-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .card-status {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .status-dot {
+    flex-shrink: 0;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+
+  .status-text {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    text-transform: uppercase;
+  }
+
+  // Kalite onayı rozeti: sağ üst köşede, kart kenarından taşan, hafif eğik madalyon.
+  .card-kalite-rozeti {
+    position: absolute;
+    top: -27px;
+    right: -11px;
+    z-index: 3;
+    display: block;
+    line-height: 0;
+    transform: rotate(-10deg);
+    transform-origin: 50% 45%;
+    filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--brandInk) 22%, transparent));
+    cursor: help;
+  }
+
+  // Rozetli kartta numara satırı rozetin altına girmez.
+  .sandik-card.has-kalite-rozeti .card-top > .d-flex {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding-right: 30px;
+  }
+
+  .card-meta span {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: #64748B;
+    font-size: 10.5px;
+
+    i {
+      color: $_gri;
+      font-size: 12px;
+    }
+  }
+}
+
+/// Dar ekran (≤576px) ölçüleri; kök düzeyde kullanılır.
+@mixin sandik-karti-dar-ekran {
+  @media (max-width: 576px) {
+    .sandik-grid {
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 22px 8px;
+    }
+
+    .card-kalite-rozeti {
+      top: -25px;
+      right: -7px;
+    }
+
+    .sandik-card { padding: 1.5rem 12px 10px; }
+    .sandik-no { font-size: 20px; }
+  }
+}

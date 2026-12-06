@@ -1,0 +1,131 @@
+<div class="kmt" [attr.aria-busy]="calisiyor()">
+  <p class="kmt-aciklama">
+    <i class="ri-information-line" aria-hidden="true"></i>{{ 'KALITE_MADDELERI.ACIKLAMA' | translate }}
+  </p>
+  <span class="kmt-duyuru visually-hidden" aria-live="polite" aria-atomic="true">{{ duyuru() }}</span>
+
+  @if (yukleme() === 'hata' && !tanimlar().length) {
+    <div class="kmt-durum kmt-durum--hata" role="alert">
+      <i class="ri-error-warning-line" aria-hidden="true"></i>
+      <span>{{ 'KALITE_MADDELERI.YUKLENEMEDI' | translate }}</span>
+      <button type="button" class="tz-btn tz-btn--sm kmt-tekrar" (click)="yukle()">
+        <i class="ri-refresh-line" aria-hidden="true"></i>{{ 'KALITE_MADDELERI.TEKRAR_DENE' | translate }}
+      </button>
+    </div>
+  } @else if (yukleme() === 'yukleniyor' && !tanimlar().length) {
+    <div class="kmt-durum" role="status">
+      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+      <span>{{ 'KALITE_MADDELERI.YUKLENIYOR' | translate }}</span>
+    </div>
+  } @else {
+    <ol class="kmt-liste" [attr.aria-label]="'KALITE_MADDELERI.LISTE_ETIKETI' | translate">
+      @for (s of satirlar(); track s.id) {
+        <li class="kmt-satir" [attr.data-tanim]="s.id" [class.is-bekliyor]="s.bekliyor">
+          @if (duzenlenenId() === s.id) {
+            <ng-container [ngTemplateOutlet]="formSablonu" />
+          } @else {
+            <span class="kmt-sira" aria-hidden="true">{{ s.sira }}</span>
+            <div class="kmt-metin">
+              <!-- Numara soldaki kutuda görünür; ekran okuyucu başlığın önünde okur. -->
+              <strong class="kmt-baslik">
+                <span class="visually-hidden">{{ s.sira }}. </span>{{ s.baslik }}
+              </strong>
+              @if (s.aciklama) {
+                <span class="kmt-madde-aciklama">{{ s.aciklama }}</span>
+              }
+            </div>
+            <div class="kmt-islemler">
+              @if (s.bekliyor) {
+                <span class="spinner-border spinner-border-sm kmt-yukleniyor" aria-hidden="true"></span>
+              }
+              <button type="button" class="tz-btn tz-btn--icon kmt-yukari" (click)="tasi(s, -1)"
+                [disabled]="satirIslemleriKapali() || s.ilk"
+                [attr.aria-label]="('KALITE_MADDELERI.YUKARI' | translate) + ': ' + s.ad"
+                [title]="'KALITE_MADDELERI.YUKARI' | translate">
+                <i class="ri-arrow-up-line" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="tz-btn tz-btn--icon kmt-asagi" (click)="tasi(s, 1)"
+                [disabled]="satirIslemleriKapali() || s.son"
+                [attr.aria-label]="('KALITE_MADDELERI.ASAGI' | translate) + ': ' + s.ad"
+                [title]="'KALITE_MADDELERI.ASAGI' | translate">
+                <i class="ri-arrow-down-line" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="tz-btn tz-btn--icon kmt-duzenle" (click)="duzenlemeyiAc(s)"
+                [disabled]="satirIslemleriKapali()"
+                [attr.aria-label]="('KALITE_MADDELERI.DUZENLE' | translate) + ': ' + s.ad"
+                [title]="'KALITE_MADDELERI.DUZENLE' | translate">
+                <i class="ri-pencil-line tz-ico-primary" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="tz-btn tz-btn--icon tz-btn--danger-hover kmt-kaldir"
+                (click)="kaldir(s)" [disabled]="satirIslemleriKapali() || tekMadde()"
+                [attr.aria-label]="('KALITE_MADDELERI.KALDIR' | translate) + ': ' + s.ad"
+                [title]="(tekMadde() ? 'KALITE_MADDELERI.SON_MADDE'
+                  : 'KALITE_MADDELERI.KALDIR') | translate">
+                <i class="ri-delete-bin-line tz-ico-danger" aria-hidden="true"></i>
+              </button>
+            </div>
+          }
+        </li>
+      }
+    </ol>
+
+    @if (eklemeAcik()) {
+      <div class="kmt-satir kmt-satir--yeni">
+        <ng-container [ngTemplateOutlet]="formSablonu" />
+      </div>
+    } @else {
+      <div class="kmt-alt">
+        <button type="button" class="tz-btn tz-btn--sm kmt-ekle" (click)="eklemeyiAc()"
+          [disabled]="satirIslemleriKapali() || sinirDolu()"
+          [attr.aria-describedby]="sinirDolu() ? 'kmt-sinir' : null">
+          @if (islem()?.tur === 'ekle') {
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          } @else {
+            <i class="ri-add-line tz-ico-primary" aria-hidden="true"></i>
+          }
+          {{ 'KALITE_MADDELERI.EKLE' | translate }}
+        </button>
+        @if (sinirDolu()) {
+          <span id="kmt-sinir" class="kmt-sinir">{{ sinirNotu() }}</span>
+        }
+      </div>
+    }
+  }
+</div>
+
+<!-- Tek form (düzenleme ya da yeni madde): başlık zorunlu, açıklama isteğe bağlı; sınırlar sunucuyla aynı. -->
+<ng-template #formSablonu>
+  <!-- Esc formdan vazgeçer; pencereye ulaşmaz (pencere kapanmaz). -->
+  <form class="kmt-form tz-form" (submit)="formuGonder($event)"
+    (keydown.escape)="$event.stopPropagation(); formuKapat()"
+    [attr.aria-label]="(eklemeAcik() ? 'KALITE_MADDELERI.YENI_MADDE'
+      : 'KALITE_MADDELERI.DUZENLE') | translate">
+    <label class="tz-field">
+      <span>{{ 'KALITE_MADDELERI.BASLIK_ALAN' | translate }} <b>*</b></span>
+      <input id="kmt-baslik" type="text" class="form-control" [value]="taslakBaslik()"
+        (input)="baslikYazildi($event)" [maxLength]="BASLIK_EN_FAZLA" [disabled]="mesgul()" required
+        autocomplete="off" />
+    </label>
+    <label class="tz-field">
+      <span>{{ 'KALITE_MADDELERI.ACIKLAMA_ALAN' | translate }}</span>
+      <textarea class="form-control" rows="2" [value]="taslakAciklama()" (input)="aciklamaYazildi($event)"
+        [maxLength]="ACIKLAMA_EN_FAZLA" [disabled]="mesgul()"></textarea>
+      <small>{{ 'KALITE_MADDELERI.ACIKLAMA_IPUCU' | translate }}</small>
+    </label>
+    <div class="kmt-form__dugmeler">
+      <button type="button" class="tz-btn tz-btn--sm kmt-vazgec" (click)="formuKapat()"
+        [disabled]="mesgul()">
+        {{ 'KALITE_MADDELERI.VAZGEC' | translate }}
+      </button>
+      <button type="submit" class="tz-btn tz-btn--sm kmt-kaydet" [disabled]="!kaydedilebilir()">
+        @if (calisiyor()) {
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        } @else {
+          <i class="ri-save-3-line tz-ico-primary" aria-hidden="true"></i>
+        }
+        {{ (eklemeAcik() ? 'KALITE_MADDELERI.EKLE_KAYDET' : 'KALITE_MADDELERI.KAYDET')
+          | translate }}
+      </button>
+    </div>
+  </form>
+</ng-template>

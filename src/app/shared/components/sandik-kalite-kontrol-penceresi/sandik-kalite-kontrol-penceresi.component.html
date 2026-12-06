@@ -38,7 +38,7 @@
   </div>
 
   <div class="tz-modal__body">
-    <!-- Karar: onaylıysa rozet, değilse boş rozet yeri; yanında veriden hesaplanan hazırlık göstergeleri. -->
+    <!-- Karar: onaylıysa (beş madde) rozet, değilse boş rozet yeri; yanında veriden hesaplanan hazırlık göstergeleri. -->
     <section class="kk-karar" [class.is-onayli]="onayli()" aria-labelledby="kalite-kontrol-karar">
       <div class="kk-karar__rozet">
         @if (onayli()) {
@@ -51,7 +51,7 @@
       </div>
 
       <div class="kk-karar__govde">
-        <!-- tabindex=-1: işlemden sonra odağı taşıyan düğme kalkarsa odak buraya gelir (sonuç burada yazar). -->
+        <!-- tabindex=-1: işlemden sonra odağı taşıyan kutu kapalı kalırsa odak buraya gelir (sonuç burada yazar). -->
         <h6 #kararBasligiOgesi id="kalite-kontrol-karar" class="kk-karar__baslik" tabindex="-1" aria-live="polite">
           @if (onayli()) {
             <i class="ri-shield-check-fill" aria-hidden="true"></i>
@@ -75,7 +75,19 @@
             }
           </p>
         } @else if (nedenMetni(); as neden) {
-          <p class="kk-neden">{{ neden }}</p>
+          <p id="kalite-kontrol-neden" class="kk-neden">{{ neden }}</p>
+        } @else if (onayiTamamlanabilir()) {
+          <!-- Bütün aktif maddeler işaretli ama onay yok (madde listesi değişti): onay elle tamamlanır. -->
+          <p id="kalite-kontrol-tamamla-bilgi" class="kk-bilgi">{{ 'KALITE_KONTROL.ONAYI_TAMAMLA_BILGI' | translate }}</p>
+          <button type="button" class="tz-btn tz-btn--primary kk-tamamla" (click)="onayiTamamla()" [disabled]="mesgul()"
+            aria-describedby="kalite-kontrol-tamamla-bilgi">
+            @if (tamamlaniyor()) {
+              <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            } @else {
+              <i class="ri-shield-check-line" aria-hidden="true"></i>
+            }
+            {{ 'KALITE_KONTROL.ONAYI_TAMAMLA' | translate }}
+          </button>
         } @else {
           <p class="kk-bilgi">{{ 'KALITE_KONTROL.BILGI' | translate }}</p>
         }
@@ -90,15 +102,94 @@
       </div>
     </section>
 
-    @if (malzemeGorunur()) {
-      <section class="kk-bolum kk-bolum--malzeme" aria-labelledby="kalite-kontrol-malzeme">
-        <h6 id="kalite-kontrol-malzeme" class="tz-section kk-bolum__baslik">
-          <i class="ri-tools-line" aria-hidden="true"></i>{{ 'KALITE_KONTROL.MALZEME_BASLIK' | translate }}
-        </h6>
-        <!-- Pencerenin birincil işlemi kalite onayıdır: malzeme Kaydet düz düğme; onay/kaldırma sürerken kilitli. -->
-        <app-sandik-malzemeleri [sandikId]="sandik().id" [birincilKaydet]="false" [kilit]="islem() !== null" />
-      </section>
-    }
+    <!-- Kontrol maddeleri: bütün aktif maddeler işaretlenince sandık kalite onaylı olur. Kutu sunucunun hâlini
+         gösterir; istek sürerken kutular kilitli. Kapalı kutu yalnız boşuna istek atılmasın diyedir (karar
+         sunucunun). Düzenleme modunda kutuların yerine madde tanımı düzenleyicisi gelir. -->
+    <section class="kk-bolum kk-bolum--maddeler" aria-labelledby="kalite-kontrol-maddeler">
+      <h6 class="tz-section kk-bolum__baslik kk-maddeler__baslik">
+        <span id="kalite-kontrol-maddeler">
+          <i class="ri-list-check-3" aria-hidden="true"></i>{{ 'KALITE_KONTROL.MADDELER_BASLIK' | translate }}
+        </span>
+        @if (kontrol() && !duzenleme()) {
+          <span class="kk-maddeler__sayac" [class.is-tamam]="onayli()">
+            <span aria-hidden="true">{{ sayacMetni() }}</span>
+            <span class="visually-hidden">{{ sayacEtiketi() }}</span>
+          </span>
+        }
+        @if (maddeYonetebilir() && kontrol()) {
+          <button type="button" class="tz-btn tz-btn--sm kk-duzenle" [class.is-acik]="duzenleme()"
+            [attr.aria-pressed]="duzenleme()" [disabled]="mesgul()"
+            (click)="duzenleme() ? duzenlemeyiBitir() : duzenlemeyiAc()">
+            @if (duzenleme()) {
+              <i class="ri-check-line tz-ico-success" aria-hidden="true"></i>{{ 'KALITE_KONTROL.DUZENLEME_BITIR' | translate }}
+            } @else {
+              <i class="ri-edit-2-line tz-ico-primary" aria-hidden="true"></i>{{ 'KALITE_KONTROL.DUZENLE' | translate }}
+            }
+          </button>
+        }
+      </h6>
+      <!-- Yalnız onayı değiştirmeyen işaretlemede yazılır; onay değişimini karar başlığı duyurur. -->
+      <span class="kk-maddeler__duyuru visually-hidden" aria-live="polite" aria-atomic="true">{{ sayacDuyurusu() }}</span>
+      @if (duzenleme()) {
+        <app-kalite-madde-tanimlari (degisti)="tanimlarGuncellendi()" />
+      } @else if (kontrol()) {
+        @if (listeNotu(); as not) {
+          <p id="kalite-kontrol-maddeler-not" class="kk-maddeler__not">
+            <i class="ri-information-line" aria-hidden="true"></i>{{ not }}
+          </p>
+        }
+        <ul class="kk-maddeler" aria-labelledby="kalite-kontrol-maddeler">
+          @for (m of maddeler(); track m.tanimId) {
+            <li class="kk-madde" [class.is-isaretli]="m.isaretli" [class.is-kilitli]="m.kapali"
+              [class.is-bekliyor]="m.bekliyor" [attr.data-madde]="m.tanimId">
+              <span class="kk-madde__kutu">
+                <input type="checkbox" [id]="m.kimlik" [checked]="m.isaretli" [disabled]="m.kapali"
+                  [attr.aria-labelledby]="m.kimlik + '-baslik'" [attr.aria-describedby]="m.tanimlayanlar || null"
+                  (change)="maddeDegisti(m, $event)" />
+                @if (m.bekliyor) {
+                  <span class="kk-madde__yukleniyor spinner-border spinner-border-sm" aria-hidden="true"></span>
+                } @else {
+                  <i class="kk-madde__tik ri-check-line" aria-hidden="true"></i>
+                }
+              </span>
+              <label class="kk-madde__metin" [for]="m.kimlik">
+                <strong class="kk-madde__baslik" [id]="m.kimlik + '-baslik'">{{ m.sira }}. {{ m.baslik }}</strong>
+                @if (m.aciklama) {
+                  <span class="kk-madde__aciklama" [id]="m.kimlik + '-aciklama'">{{ m.aciklama }}</span>
+                }
+              </label>
+              @if (m.isaretBilgisi || m.kilit === 'son-madde') {
+                <div class="kk-madde__bilgi" [id]="m.kimlik + '-bilgi'">
+                  @if (m.isaretBilgisi; as bilgi) {
+                    <span class="kk-madde__isaret">
+                      <i class="ri-user-follow-line" aria-hidden="true"></i>{{ bilgi }}
+                    </span>
+                  }
+                  @if (m.kilit === 'son-madde') {
+                    <span class="kk-madde__ipucu">
+                      <i class="ri-lock-2-line" aria-hidden="true"></i>{{ 'KALITE_KONTROL.SON_MADDE_IPUCU' | translate }}
+                    </span>
+                  }
+                </div>
+              }
+            </li>
+          }
+        </ul>
+      } @else if (yukleme() === 'hata') {
+        <div class="kk-maddeler__durum kk-maddeler__durum--hata" role="alert">
+          <i class="ri-error-warning-line" aria-hidden="true"></i>
+          <span>{{ 'KALITE_KONTROL.MADDELER_YUKLENEMEDI' | translate }}</span>
+          <button type="button" class="tz-btn tz-btn--sm kk-tekrar" (click)="maddeleriYukle()">
+            <i class="ri-refresh-line" aria-hidden="true"></i>{{ 'KALITE_KONTROL.TEKRAR_DENE' | translate }}
+          </button>
+        </div>
+      } @else {
+        <div class="kk-maddeler__durum" role="status">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          <span>{{ 'KALITE_KONTROL.MADDELER_YUKLENIYOR' | translate }}</span>
+        </div>
+      }
+    </section>
 
     @if (gecmisGorunur()) {
       <section class="kk-bolum kk-bolum--gecmis">
@@ -122,30 +213,5 @@
     <button type="button" class="tz-btn kk-kapat" (click)="kapatIste()" [disabled]="mesgul()">
       {{ 'KALITE_KONTROL.KAPAT' | translate }}
     </button>
-    @if (kaldirDugmesiGorunur()) {
-      <button type="button" class="tz-btn kk-kaldir" (click)="onayiKaldir()" [disabled]="mesgul()">
-        @if (islem() === 'kaldir') {
-          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-        } @else {
-          <i class="ri-shield-cross-line" aria-hidden="true"></i>
-        }
-        {{ 'KALITE_KONTROL.KALDIR' | translate }}
-      </button>
-    }
-    @if (onayDugmesiGorunur()) {
-      <button type="button" class="tz-btn tz-btn--primary kk-onayla" (click)="onayla()"
-        [disabled]="mesgul() || talepGonderildi()">
-        @if (islem() === 'onay') {
-          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-          {{ 'KALITE_KONTROL.ONAYLANIYOR' | translate }}
-        } @else if (talepGonderildi()) {
-          <i class="ri-time-line" aria-hidden="true"></i>
-          {{ 'KALITE_KONTROL.ONAYA_GONDERILDI' | translate }}
-        } @else {
-          <i class="ri-shield-check-line" aria-hidden="true"></i>
-          {{ 'KALITE_KONTROL.ONAYLA' | translate }}
-        }
-      </button>
-    }
   </div>
 </div>

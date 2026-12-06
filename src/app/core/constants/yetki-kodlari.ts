@@ -68,6 +68,11 @@ export const YETKI = {
      */
     KALITE_ONAYI: 'sandik-kalite-onayi',
     /**
+     * Kalite kontrol maddeleri listesi (C-20, sunucuda `YetkiKodlari.Sandik.KaliteMaddeleri`): W madde ekler,
+     * düzenler, sıralar ve kaldırır; R tanımları okur. Bütün proje tipleri için ortak liste; rotasız kök düğüm.
+     */
+    KALITE_MADDELERI: 'sandik-kalite-maddeleri',
+    /**
      * Grid'den sandık kapatma (W): içindeki bütün ürünler Grid Kapandı olan sandığı Grid modülünden 3K'nın normal
      * Kapandı durumuna alır. Sunucu sandığın proje tipinin Grid R iznini de ister; rotasız kök düğüm.
      */

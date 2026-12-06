@@ -8,7 +8,8 @@ import {
   UrunGuncelleDto, UrunTasiDto, SandikOzellikGuncelleDto, SandikIcerikBilgisiGuncelleDto,
   CekiSatiriAnaVeriGuncelleDto, CekiSatirlariSilDto, CekiSatirlariSilResultDto,
   EksikUrunForSandikDto, SandikDuzeltmeDurumuDto, SandikDurumOlayi, SandikKaliteOnaySonucDto,
-  SandikMalzemeListesiDto, SandikMalzemeleriKaydetDto, SandikKaliteOnayGecmisiDto
+  SandikMalzemeListesiDto, SandikMalzemeleriKaydetDto, SandikKaliteOnayGecmisiDto,
+  SandikKaliteKontrolDto, SandikKaliteMaddesiIsaretleDto, KaliteMaddeTanimiDto, KaliteMaddeTanimiKaydetDto
 } from '../../shared/models/index';
 
 /**
@@ -123,7 +124,10 @@ export class SandikService {
 
   // ===== Kalite Onayı (sandik-kalite-onayi W) =====
 
-  /** Kapalı sandığı kalite onaylı işaretler; zaten onaylıysa sunucu atlar (zatenOnayliSayisi). */
+  /**
+   * Kapalı sandığa kalite onayı verir; eksik aktif kontrol maddelerini de işaretler. Geçerli onayı varsa sunucu atlar
+   * (zatenOnayliSayisi).
+   */
   kaliteOnayla(sandikId: number): Observable<ApiResult<SandikKaliteOnaySonucDto>> {
     return this.api.post<SandikKaliteOnaySonucDto>(API.SANDIK.KALITE_ONAYLA, { sandikId });
   }
@@ -136,17 +140,58 @@ export class SandikService {
     return this.api.post<SandikKaliteOnaySonucDto>(API.SANDIK.TOPLU_KALITE_ONAYLA, { projeId, sandikIds });
   }
 
-  /** Kalite onayını kaldırır; gerekçe zorunludur. */
-  kaliteOnayiKaldir(sandikId: number, gerekce: string): Observable<ApiResult<unknown>> {
-    return this.api.post<unknown>(API.SANDIK.KALITE_ONAYI_KALDIR, { sandikId, gerekce });
-  }
-
   /**
    * Sandığın kalite onay geçmişi (salt okunur): kim onayladı, ne zaman; kim, ne zaman, hangi türle ve hangi gerekçeyle
    * kaldırdı. Sunucu yalnız sandığın proje tipinin 3K/sandık görme iznini ister (kalite W gerekmez).
    */
   kaliteOnayGecmisi(sandikId: number): Observable<ApiResult<SandikKaliteOnayGecmisiDto>> {
     return this.api.get<SandikKaliteOnayGecmisiDto>(API.SANDIK.KALITE_ONAY_GECMISI(sandikId));
+  }
+
+  /** Sandığın kalite kontrol maddeleri ve onay hâli (salt okunur; 3K/sandık görme izni yeter). */
+  kaliteKontrol(sandikId: number): Observable<ApiResult<SandikKaliteKontrolDto>> {
+    return this.api.get<SandikKaliteKontrolDto>(API.SANDIK.KALITE_KONTROL(sandikId));
+  }
+
+  /**
+   * Tek kontrol maddesini işaretler ya da kaldırır (sandik-kalite-onayi W); yanıt güncel hâldir. Son aktif maddeyi
+   * tamamlayan işaret kapalı olmayan sandıkta, yeni işaret sevkli sandıkta 400 alır; onaylı sandıkta kaldırma gerekçe
+   * ister.
+   */
+  kaliteMaddesiIsaretle(dto: SandikKaliteMaddesiIsaretleDto): Observable<ApiResult<SandikKaliteKontrolDto>> {
+    return this.api.post<SandikKaliteKontrolDto>(API.SANDIK.KALITE_MADDESI, dto);
+  }
+
+  // ===== Kalite Kontrol Maddesi Tanımları (sandik-kalite-maddeleri; ortak liste) =====
+  // Komutlar W ister ve güncel aktif listeyi döner; tanım değişikliği hiçbir sandığı değiştirmez. Eşzamanlı
+  // değişiklik 409.
+
+  /** Aktif madde tanımları, sıra sırasıyla (sandik-kalite-maddeleri R ya da kalite onayı R). */
+  kaliteMaddeTanimlari(): Observable<ApiResult<KaliteMaddeTanimiDto[]>> {
+    return this.api.get<KaliteMaddeTanimiDto[]>(API.SANDIK.KALITE_MADDE_TANIMLARI);
+  }
+
+  /** Listenin sonuna madde ekler (en fazla 20 aktif madde). */
+  kaliteMaddeTanimiEkle(dto: KaliteMaddeTanimiKaydetDto): Observable<ApiResult<KaliteMaddeTanimiDto[]>> {
+    return this.api.post<KaliteMaddeTanimiDto[]>(API.SANDIK.KALITE_MADDE_TANIMLARI, dto);
+  }
+
+  /** Maddenin başlığını ve açıklamasını değiştirir; geçmiş işaretler eski başlığı korur. */
+  kaliteMaddeTanimiGuncelle(
+    id: number,
+    dto: KaliteMaddeTanimiKaydetDto
+  ): Observable<ApiResult<KaliteMaddeTanimiDto[]>> {
+    return this.api.put<KaliteMaddeTanimiDto[]>(API.SANDIK.KALITE_MADDE_TANIMI(id), dto);
+  }
+
+  /** Maddeyi listeden kaldırır (pasifleştirir; geçmiş işaretler kalır). Son aktif madde kaldırılamaz. */
+  kaliteMaddeTanimiKaldir(id: number): Observable<ApiResult<KaliteMaddeTanimiDto[]>> {
+    return this.api.delete<KaliteMaddeTanimiDto[]>(API.SANDIK.KALITE_MADDE_TANIMI(id));
+  }
+
+  /** Aktif listenin yeni sırası: bütün aktif tanım kimlikleri tam bir kez, istenen sırayla. */
+  kaliteMaddeTanimlariSirala(tanimIdleri: number[]): Observable<ApiResult<KaliteMaddeTanimiDto[]>> {
+    return this.api.put<KaliteMaddeTanimiDto[]>(API.SANDIK.KALITE_MADDE_TANIMLARI_SIRA, { tanimIdleri });
   }
 
   // ===== Malzeme Kullanımı (sandik-malzeme-kullanimi; C-19) =====

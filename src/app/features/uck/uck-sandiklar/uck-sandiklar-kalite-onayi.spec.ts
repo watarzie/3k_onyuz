@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { UcKSandiklarComponent } from './uck-sandiklar.component';
 import { SandikService } from '../../../core/services/sandik.service';
 import { ProjeService } from '../../../core/services/proje.service';
@@ -13,9 +13,24 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { ProjeTipi, SandikDurum } from '../../../core/constants/enums';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
 import {
-  ApiResult, SandikDto, SandikKaliteOnaySonucDto, SANDIK_KALITE_TOPLU_EN_FAZLA,
+  ApiResult, SandikDto, SandikKaliteKontrolDto, SandikKaliteOnaySonucDto, SANDIK_KALITE_TOPLU_EN_FAZLA,
   hataSorunMetinleri, sandikKaliteOnayMetni, sandikKaliteOnayiBekliyorMu,
 } from '../../../shared/models';
+
+/** Sunucunun kalite kontrol hâli: verilen tanım kimlikleri (sıra = kimlik) işaretli; beşi işaretliyse onay geçerli. */
+function kontrol(sandikId: number, isaretliler: number[]): SandikKaliteKontrolDto {
+  return {
+    sandikId, sandikNo: String(sandikId), gecerliOnayVar: isaretliler.length === 5, isaretliSayisi: isaretliler.length,
+    toplamMadde: 5,
+    maddeler: [1, 2, 3, 4, 5].map(no => ({
+      tanimId: no, sira: no, baslik: `Madde ${no}`, aciklama: `Madde ${no} açıklaması.`, isaretli: isaretliler.includes(no),
+      isaretleyenAdi: isaretliler.includes(no) ? 'Ayşe Kalite' : null,
+      isaretTarihi: isaretliler.includes(no) ? '2026-12-05T10:00:00' : null,
+    })),
+  };
+}
+/** İlk n madde. */
+const ilk = (n: number) => [1, 2, 3, 4, 5].slice(0, n);
 
 describe('3K sandık listesi: kalite onayı', () => {
   let sandikApi: jasmine.SpyObj<SandikService>;
@@ -34,32 +49,31 @@ describe('3K sandık listesi: kalite onayı', () => {
   const sandik = (id: number, durumId: number, ek: Partial<SandikDto> = {}): SandikDto => ({
     id, sandikNo: String(id), durumId, durumMetni: durumMetinleri[durumId], depoLokasyonId: 1,
     depoLokasyonMetni: '3K', urunSayisi: 1, isManuelSandik: false, silinebilirMi: false, depodaSayilacakMi: true,
-    kaliteOnayliMi: false, ...ek,
+    kaliteOnayliMi: false, kaliteMaddeToplam: 5, ...ek,
   });
 
   function kur(projeTipi = ProjeTipi.Normal, menuKod: string = YETKI.SANDIK.UCK_MODULU) {
     sandikApi = jasmine.createSpyObj<SandikService>('SandikService', [
-      'getSandiklar', 'kaliteOnayla', 'topluKaliteOnayla', 'kaliteOnayiKaldir',
-      'kaliteOnayGecmisi', 'getMalzemeler', 'malzemeAdlari',
+      'getSandiklar', 'topluKaliteOnayla', 'kaliteKontrol', 'kaliteMaddesiIsaretle', 'kaliteOnayGecmisi',
     ]);
-    // Kalite Kontrol penceresinin gömülü bölümleri (geçmiş, malzeme).
+    // Kalite Kontrol penceresi: maddeler sandığın kart verisinden (onaylıysa beşi), geçmiş boş.
+    sandikApi.kaliteKontrol.and.callFake((id: number) => {
+      const s = sandiklar.find(x => x.id === id)!;
+      return of({ isSuccess: true, value: kontrol(id, ilk(s.kaliteOnayliMi ? 5 : s.kaliteMaddeSayisi ?? 0)) });
+    });
+    sandikApi.kaliteMaddesiIsaretle.and.callFake(dto => {
+      const s = sandiklar.find(x => x.id === dto.sandikId)!;
+      const once = ilk(s.kaliteOnayliMi ? 5 : s.kaliteMaddeSayisi ?? 0);
+      const sonra = dto.isaretli ? [...new Set([...once, dto.maddeTanimId])] : once.filter(n => n !== dto.maddeTanimId);
+      return of({ isSuccess: true, value: kontrol(dto.sandikId, sonra) });
+    });
     sandikApi.kaliteOnayGecmisi.and.callFake((id: number) => of({
       isSuccess: true, value: { sandikId: id, sandikNo: String(id), gecerliOnayVar: false, kayitlar: [] },
     }));
-    sandikApi.getMalzemeler.and.callFake((id: number) => of({
-      isSuccess: true,
-      value: {
-        sandikId: id, projeId: 10, sandikNo: String(id), duzenlenebilir: false, duzenlenemezNedeni: null,
-        kaliteOnayli: false, surum: 'S1', satirlar: [],
-      },
-    }));
-    sandikApi.malzemeAdlari.and.returnValue(of({ isSuccess: true, value: [] }));
     sandikApi.getSandiklar.and.callFake(() => of({ isSuccess: true, value: sandiklar.map(s => ({ ...s })) }));
-    sandikApi.kaliteOnayla.and.returnValue(of({ isSuccess: true, value: { onaylananSayisi: 1, zatenOnayliSayisi: 0 } }));
     sandikApi.topluKaliteOnayla.and.returnValue(
       of({ isSuccess: true, value: { onaylananSayisi: 2, zatenOnayliSayisi: 1 } })
     );
-    sandikApi.kaliteOnayiKaldir.and.returnValue(of({ isSuccess: true, value: null }));
     confirm = jasmine.createSpyObj<ConfirmService>('ConfirmService', ['ask', 'askWithReason']);
     confirm.ask.and.resolveTo(true);
     confirm.askWithReason.and.resolveTo('Yanlış sandık onaylandı');
@@ -212,13 +226,14 @@ describe('3K sandık listesi: kalite onayı', () => {
       expect(metin(el.querySelector('.us-kalite-sayim .stat-value'))).toBe('2');
     });
 
-    it('kilitli kapalı onaysız kartta (sahaya aktarılmış) giriş vurgusuz; pencerede onay düğmesi yok', () => {
-      sandiklar.push(sandik(5, SandikDurum.Hazir, { sahayaAktarildiMi: true }));
+    it('kilitli kapalı onaysız kartta (sahaya aktarılmış) giriş vurgusuz; pencerede yeni madde işaretlenemez', () => {
+      sandiklar.push(sandik(5, SandikDurum.Hazir, { sahayaAktarildiMi: true, kaliteMaddeSayisi: 1 }));
       const { fixture, el } = render();
 
       expect(kart(el, '5').querySelector('.card-kalite-kontrol')!.classList).not.toContain('is-vurgulu');
       const pencere = pencereyiAc(fixture, el, '5');
-      expect(pencere.querySelector('.kk-onayla')).toBeNull();
+      const kapalilar = Array.from(pencere.querySelectorAll<HTMLInputElement>('.kk-madde input')).map(k => k.disabled);
+      expect(kapalilar).toEqual([false, true, true, true, true]);
     });
 
     it('kilitli kapalı onaysız sandık "Onay bekleyen" sayısına ve süzgecine girmez', () => {
@@ -233,8 +248,50 @@ describe('3K sandık listesi: kalite onayı', () => {
       expect(bilesen.kaliteBekleyenCount()).toBe(onaylanabilirler.length);
     });
 
-    it('giriş sandık sayfasına gitmeden pencereyi açar; onay pencerede, liste yenilenir, rozet kapanınca mühürle gelir',
+    it('onaysız kartta işaretli madde varsa "x/5" rozeti (kalkan + sayı, ipucu); onaylıda ve 0 maddede yok', () => {
+      sandiklar[0] = { ...sandiklar[0], kaliteMaddeSayisi: 2 };
+      sandiklar[1] = { ...sandiklar[1], kaliteMaddeSayisi: 4 };
+      sandiklar[2] = { ...sandiklar[2], kaliteMaddeSayisi: 5 };
+      sandiklar[3] = { ...sandiklar[3], kaliteMaddeSayisi: 0 };
+      const { el } = render();
+
+      const rozet = kart(el, '1').querySelector<HTMLElement>('.card-kalite-satir .card-kalite-madde')!;
+      expect(rozet).not.toBeNull();
+      expect(rozet.title).toBe('Kalite kontrol: 2/5 madde');
+      expect(rozet.querySelector('i.ri-shield-line')).not.toBeNull();
+      expect(metin(rozet.querySelector('[aria-hidden="true"]:not(i)'))).toBe('2/5');
+      expect(metin(rozet.querySelector('.visually-hidden'))).toBe('Kalite kontrol: 2/5 madde');
+      expect(kart(el, '2').querySelector<HTMLElement>('.card-kalite-madde')!.title).toBe('Kalite kontrol: 4/5 madde');
+      // Onaylı kartta köşe rozeti kalır, "x/5" yok; madde işaretlenmemiş kartta hiç rozet yok.
+      expect(kart(el, '3').querySelector('.card-kalite-madde')).toBeNull();
+      expect(kart(el, '3').querySelector('.card-kalite-rozeti app-kalite-rozeti')).not.toBeNull();
+      expect(kart(el, '4').querySelector('.card-kalite-madde')).toBeNull();
+      expect(kart(el, '1').querySelector('.card-kalite-rozeti')).toBeNull();
+    });
+
+    it('rozet paydası aktif madde sayısıdır (x/N); toplam bilinmiyorsa (0) rozet yok', () => {
+      sandiklar[0] = { ...sandiklar[0], kaliteMaddeSayisi: 3, kaliteMaddeToplam: 7 };
+      sandiklar[1] = { ...sandiklar[1], kaliteMaddeSayisi: 2, kaliteMaddeToplam: 0 };
+      const { el } = render();
+      const rozet = kart(el, '1').querySelector<HTMLElement>('.card-kalite-madde')!;
+      expect(metin(rozet.querySelector('[aria-hidden="true"]:not(i)'))).toBe('3/7');
+      expect(rozet.title).toBe('Kalite kontrol: 3/7 madde');
+      expect(kart(el, '2').querySelector('.card-kalite-madde')).toBeNull();
+    });
+
+    it('pencerede madde listesi değişince (kontrol yok) liste yenilenir ve paydalar güncellenir', () => {
+      const { fixture, c, el } = render();
+      sandiklar[0] = { ...sandiklar[0], kaliteMaddeSayisi: 2, kaliteMaddeToplam: 6 };
+      sandikApi.getSandiklar.calls.reset();
+      c.kaliteKontrolGuncellendi({ sandikId: 2, onaylandi: false, kontrol: null });
+      fixture.detectChanges();
+      expect(sandikApi.getSandiklar).toHaveBeenCalledTimes(1);
+      expect(kart(el, '1').querySelector<HTMLElement>('.card-kalite-madde')!.title).toBe('Kalite kontrol: 2/6 madde');
+    });
+
+    it('giriş sandık sayfasına gitmeden pencereyi açar; beşinci madde onay verir, liste yenilenir, rozet mühürle gelir',
       () => {
+        sandiklar[1] = { ...sandiklar[1], kaliteMaddeSayisi: 4 };
         const { fixture, el } = render();
         const router = TestBed.inject(Router);
         const git = spyOn(router, 'navigateByUrl').and.resolveTo(true);
@@ -245,20 +302,21 @@ describe('3K sandık listesi: kalite onayı', () => {
         expect(tik.defaultPrevented).toBeTrue();
         const pencere = el.querySelector<HTMLElement>('app-sandik-kalite-kontrol-penceresi')!;
         expect(metin(pencere.querySelector('#kalite-kontrol-aciklama'))).toBe('Sandık 2');
-        expect(confirm.ask).not.toHaveBeenCalled();
+        expect(sandikApi.kaliteKontrol).toHaveBeenCalledOnceWith(2);
+        expect(pencere.querySelector('.kk-onayla, .kk-kaldir, app-sandik-malzemeleri')).toBeNull();
 
-        sandiklar[1] = { ...sandiklar[1], kaliteOnayliMi: true, kaliteOnaylayanAdi: 'Ayşe Kalite',
-          kaliteOnayTarihi: '2026-12-05T10:00:00' };
         sandikApi.getSandiklar.calls.reset();
-        pencere.querySelector<HTMLButtonElement>('.kk-onayla')!.click();
+        // Sunucunun işaretten sonraki hâli: liste yenilenince kart onaylı gelir.
+        sandiklar[1] = { ...sandiklar[1], kaliteOnayliMi: true, kaliteMaddeSayisi: 5, kaliteOnaylayanAdi: 'Ayşe Kalite',
+          kaliteOnayTarihi: '2026-12-05T10:00:00' };
+        pencere.querySelector<HTMLInputElement>('#kk-madde-5')!.click();
         fixture.detectChanges();
 
         expect(confirm.ask).not.toHaveBeenCalled();
-        expect(sandikApi.kaliteOnayla).toHaveBeenCalledOnceWith(2);
+        expect(sandikApi.kaliteMaddesiIsaretle).toHaveBeenCalledOnceWith({ sandikId: 2, maddeTanimId: 5, isaretli: true });
         expect(toast.success).toHaveBeenCalledOnceWith('Sandık "2" kalite onaylandı.');
         expect(sandikApi.getSandiklar).toHaveBeenCalledTimes(1);
         expect(pencere.querySelector('.kk-karar app-kalite-rozeti')!.classList).toContain('kalite-rozeti--damga');
-        expect(metin(pencere.querySelector('.kk-onaylayan'))).toBe('Ayşe Kalite');
         // Pencere açıkken arkadaki kartın rozeti gizli; kapanınca mühürle gelir. Diğer onaylı kartlar mühürsüz.
         expect(kart(el, '2').querySelector('.card-kalite-rozeti')).toBeNull();
 
@@ -266,23 +324,64 @@ describe('3K sandık listesi: kalite onayı', () => {
         fixture.detectChanges();
         expect(el.querySelector('app-sandik-kalite-kontrol-penceresi')).toBeNull();
         expect(kart(el, '2').querySelector('app-kalite-rozeti')!.classList).toContain('kalite-rozeti--damga');
+        expect(kart(el, '2').querySelector('.card-kalite-madde')).toBeNull();
         expect(kart(el, '3').querySelector('app-kalite-rozeti')!.classList).not.toContain('kalite-rozeti--damga');
         expect(git).not.toHaveBeenCalled();
       });
 
+    it('ara madde işaretlenince liste yeniden çekilmez; rozet mühürsüz, kartta "x/5" yerinde güncellenir', () => {
+      const { fixture, el } = render();
+      const pencere = pencereyiAc(fixture, el, '2');
+      sandikApi.getSandiklar.calls.reset();
+
+      pencere.querySelector<HTMLInputElement>('#kk-madde-1')!.click();
+      fixture.detectChanges();
+
+      expect(sandikApi.getSandiklar).not.toHaveBeenCalled();
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.damgaliSandikIds().has(2)).toBeFalse();
+      expect(kart(el, '2').querySelector<HTMLElement>('.card-kalite-madde')!.title).toBe('Kalite kontrol: 1/5 madde');
+
+      // İşaret kaldırılınca da yerinde: 0 maddede rozet gider.
+      pencere.querySelector<HTMLInputElement>('#kk-madde-1')!.click();
+      fixture.detectChanges();
+      expect(sandikApi.getSandiklar).not.toHaveBeenCalled();
+      expect(kart(el, '2').querySelector('.card-kalite-madde')).toBeNull();
+    });
+
+    it('liste yenilemesinde bayat yanıt yazılmaz: yalnız son isteğin yanıtı karta gelir', () => {
+      const { fixture, c, el } = render();
+      const ilkYanit = new Subject<ApiResult<SandikDto[]>>();
+      const sonYanit = new Subject<ApiResult<SandikDto[]>>();
+      sandikApi.getSandiklar.and.returnValues(ilkYanit, sonYanit);
+
+      c.refreshSandiklar();
+      c.refreshSandiklar();
+      sonYanit.next({ isSuccess: true, value: [{ ...sandiklar[1], kaliteMaddeSayisi: 3 }] });
+      ilkYanit.next({ isSuccess: true, value: [{ ...sandiklar[1], kaliteMaddeSayisi: 1 }] });
+      fixture.detectChanges();
+
+      expect(kart(el, '2').querySelector<HTMLElement>('.card-kalite-madde')!.title).toBe('Kalite kontrol: 3/5 madde');
+    });
+
+    /** Kartın 4/5 hâlinden pencerede beşinci maddeyi işaretler ve pencereyi kapatır. */
+    function besinciMaddeyleOnaylaVeKapat(fixture: ReturnType<typeof render>['fixture'], el: HTMLElement) {
+      sandiklar[1] = { ...sandiklar[1], kaliteOnayliMi: false, kaliteMaddeSayisi: 4 };
+      const pencere = pencereyiAc(fixture, el, '2');
+      sandiklar[1] = { ...sandiklar[1], kaliteOnayliMi: true, kaliteMaddeSayisi: 5, kaliteOnaylayanAdi: 'Ayşe Kalite' };
+      pencere.querySelector<HTMLInputElement>('#kk-madde-5')!.click();
+      fixture.detectChanges();
+      el.querySelector<HTMLButtonElement>('app-sandik-kalite-kontrol-penceresi .kk-kapat')!.click();
+      fixture.detectChanges();
+    }
+
     it('kart rozetinin mühürü bir kez oynar: animasyon bitince ya da pencere yeniden açılınca tekrar oynamaz', () => {
+      sandiklar[1] = { ...sandiklar[1], kaliteMaddeSayisi: 4 };
       const { fixture, el, c } = render();
-      sandiklar[1] = { ...sandiklar[1], kaliteOnayliMi: true, kaliteOnaylayanAdi: 'Ayşe Kalite' };
-      const onaylaVeKapat = () => {
-        pencereyiAc(fixture, el, '2').querySelector<HTMLButtonElement>('.kk-onayla')!.click();
-        fixture.detectChanges();
-        el.querySelector<HTMLButtonElement>('app-sandik-kalite-kontrol-penceresi .kk-kapat')!.click();
-        fixture.detectChanges();
-      };
       const rozet = () => kart(el, '2').querySelector<HTMLElement>('app-kalite-rozeti')!;
 
       // Animasyon (son parça ::after dalgası) bitince damga kalkar; süzgeç ya da pencere yeniden çizse de oynamaz.
-      onaylaVeKapat();
+      besinciMaddeyleOnaylaVeKapat(fixture, el);
       expect(rozet().classList).toContain('kalite-rozeti--damga');
       rozet().dispatchEvent(new AnimationEvent('animationend', { animationName: 'x', pseudoElement: '::after' }));
       fixture.detectChanges();
@@ -302,12 +401,9 @@ describe('3K sandık listesi: kalite onayı', () => {
     });
 
     it('mühür animasyonu bitmeden (ör. azaltılmış hareket) pencere yeniden açılırsa damga kalkar', () => {
+      sandiklar[1] = { ...sandiklar[1], kaliteMaddeSayisi: 4 };
       const { fixture, el, c } = render();
-      sandiklar[1] = { ...sandiklar[1], kaliteOnayliMi: true, kaliteOnaylayanAdi: 'Ayşe Kalite' };
-      pencereyiAc(fixture, el, '2').querySelector<HTMLButtonElement>('.kk-onayla')!.click();
-      fixture.detectChanges();
-      el.querySelector<HTMLButtonElement>('app-sandik-kalite-kontrol-penceresi .kk-kapat')!.click();
-      fixture.detectChanges();
+      besinciMaddeyleOnaylaVeKapat(fixture, el);
       expect(c.damgaliSandikIds().has(2)).toBeTrue();
 
       pencereyiAc(fixture, el, '2');
@@ -318,61 +414,69 @@ describe('3K sandık listesi: kalite onayı', () => {
     });
 
     it('202: pencerede rozet yok, liste yenilenmez, kartta rozet çıkmaz', () => {
-      sandikApi.kaliteOnayla.and.returnValue(of({ isSuccess: true, statusCode: 202, value: undefined }));
+      sandiklar[1] = { ...sandiklar[1], kaliteMaddeSayisi: 4 };
+      sandikApi.kaliteMaddesiIsaretle.and.returnValue(of({ isSuccess: true, statusCode: 202, value: undefined }));
       const { fixture, el } = render();
       const pencere = pencereyiAc(fixture, el, '2');
       sandikApi.getSandiklar.calls.reset();
 
-      pencere.querySelector<HTMLButtonElement>('.kk-onayla')!.click();
+      pencere.querySelector<HTMLInputElement>('#kk-madde-5')!.click();
       fixture.detectChanges();
 
-      expect(toast.info).toHaveBeenCalledOnceWith('Sandık "2" kalite onayı talebi yetkili onayına gönderildi.');
+      expect(toast.info).toHaveBeenCalledOnceWith('Sandık "2" kontrol maddesi değişikliği yetkili onayına gönderildi.');
       expect(toast.success).not.toHaveBeenCalled();
       expect(sandikApi.getSandiklar).not.toHaveBeenCalled();
       expect(pencere.querySelector('app-kalite-rozeti')).toBeNull();
+      expect(pencere.querySelector<HTMLInputElement>('#kk-madde-5')!.checked).toBeFalse();
       pencere.querySelector<HTMLButtonElement>('.kk-kapat')!.click();
       fixture.detectChanges();
       expect(kart(el, '2').querySelector('.card-kalite-rozeti')).toBeNull();
     });
 
     it('ret: sunucu mesajı ve güncel durum (liste yenilenir)', () => {
-      sandikApi.kaliteOnayla.and.returnValue(of({ isSuccess: false, statusCode: 409, error: 'Kayıt değişti.' }));
+      sandikApi.kaliteMaddesiIsaretle.and.returnValue(of({ isSuccess: false, statusCode: 409, error: 'Kayıt değişti.' }));
       const { fixture, el } = render();
       const pencere = pencereyiAc(fixture, el, '2');
       sandikApi.getSandiklar.calls.reset();
 
-      pencere.querySelector<HTMLButtonElement>('.kk-onayla')!.click();
+      pencere.querySelector<HTMLInputElement>('#kk-madde-1')!.click();
       fixture.detectChanges();
 
       expect(toast.error).toHaveBeenCalledOnceWith('Kayıt değişti.');
       expect(sandikApi.getSandiklar).toHaveBeenCalledTimes(1);
     });
 
-    it('sevkli (kilitli) onaylı sandığın onayı pencereden gerekçeyle kaldırılır ve liste yenilenir', async () => {
-      const { fixture, el } = render();
-      const pencere = pencereyiAc(fixture, el, '4');
-      expect(pencere.querySelector('.kk-onayla')).toBeNull();
-      sandikApi.getSandiklar.calls.reset();
+    it('sevkli (kilitli) onaylı sandıkta madde işareti kaldırılınca gerekçe sorulur, onay kalkar, liste yenilenir',
+      async () => {
+        const { fixture, el } = render();
+        const pencere = pencereyiAc(fixture, el, '4');
+        sandikApi.getSandiklar.calls.reset();
 
-      pencere.querySelector<HTMLButtonElement>('.kk-kaldir')!.click();
-      await bekle();
+        pencere.querySelector<HTMLInputElement>('#kk-madde-3')!.click();
+        await bekle();
 
-      expect(confirm.askWithReason).toHaveBeenCalledTimes(1);
-      expect(sandikApi.kaliteOnayiKaldir).toHaveBeenCalledOnceWith(4, 'Yanlış sandık onaylandı');
-      expect(toast.success).toHaveBeenCalled();
-      expect(sandikApi.getSandiklar).toHaveBeenCalledTimes(1);
-    });
+        expect(confirm.askWithReason).toHaveBeenCalledTimes(1);
+        expect(sandikApi.kaliteMaddesiIsaretle).toHaveBeenCalledOnceWith({
+          sandikId: 4, maddeTanimId: 3, isaretli: false, gerekce: 'Yanlış sandık onaylandı',
+        });
+        expect(toast.success).toHaveBeenCalledOnceWith('Sandık "4" kalite onayı kaldırıldı.');
+        expect(sandikApi.getSandiklar).toHaveBeenCalledTimes(1);
+      });
 
-    it('izin yoksa giriş yalnız görüntüleme (vurgusuz), onay düğmeleri ve seçim yok, rozet yine görünür', () => {
+    it('izin yoksa giriş yalnız görüntüleme (vurgusuz), seçim yok, rozetler görünür; pencerede kutular salt okunur', () => {
       kaliteYazabilir = false;
+      sandiklar[0] = { ...sandiklar[0], kaliteMaddeSayisi: 3 };
       const { fixture, el } = render();
 
       expect(kart(el, '2').querySelector('.card-kalite-kontrol')!.classList).not.toContain('is-vurgulu');
       expect(el.querySelector('.us-toplu-kalite-onayla')).toBeNull();
       expect(el.querySelector('.sandik-card input[type=checkbox], .sandik-grid input[type=checkbox]')).toBeNull();
       expect(kart(el, '3').querySelector('.card-kalite-rozeti app-kalite-rozeti')).not.toBeNull();
+      expect(kart(el, '1').querySelector('.card-kalite-madde')).not.toBeNull();
       const pencere = pencereyiAc(fixture, el, '3');
-      expect(pencere.querySelector('.kk-onayla, .kk-kaldir')).toBeNull();
+      const kutular = Array.from(pencere.querySelectorAll<HTMLInputElement>('.kk-madde input'));
+      expect(kutular.length).toBe(5);
+      expect(kutular.every(k => k.disabled && k.checked)).toBeTrue();
     });
   });
 
@@ -528,12 +632,14 @@ describe('3K sandık listesi: kalite onayı', () => {
       ['yedek', ProjeTipi.Yedek, YETKI.YEDEK.UCK_MODULU],
     ] as const) {
       it(`${ad} bağlamında da aynı kalite izniyle giriş, rozet ve toplu onayı gösterir`, () => {
+        sandiklar[0] = { ...sandiklar[0], kaliteMaddeSayisi: 2 };
         kur(tip, menuKod);
         const { el } = render();
 
         expect(kart(el, '2').querySelector('.card-kalite-kontrol')!.classList).toContain('is-vurgulu');
         expect(kart(el, '3').querySelector('.card-kalite-rozeti app-kalite-rozeti')).not.toBeNull();
         expect(el.querySelector('.us-toplu-kalite-onayla')).not.toBeNull();
+        expect(kart(el, '1').querySelector('.card-kalite-madde')).not.toBeNull();
       });
     }
   });

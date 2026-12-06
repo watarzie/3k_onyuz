@@ -226,12 +226,28 @@ export const API = {
     SEVKIYAT_DUZELTME_TAMAMLA: `${BASE}/sandik/sevkiyat-duzeltme-tamamla`,
     SEVKIYAT_DUZELTME_TOPLU_TAMAMLA: `${BASE}/sandik/sevkiyat-duzeltme-toplu-tamamla`,
     SEVK_SONRASI_DUZELTME: (sandikId: number) => `${BASE}/sandik/${sandikId}/sevk-sonrasi-duzeltme`,
-    /** Kalite onayı (sandik-kalite-onayi W): yalnız kapalı sandık; toplu uç ya hep ya hiç. */
+    /**
+     * Kalite onayı (sandik-kalite-onayi W): yalnız kapalı sandık; eksik aktif kontrol maddelerini de işaretler. Toplu
+     * uç ya hep ya hiç.
+     */
     KALITE_ONAYLA: `${BASE}/sandik/kalite-onayla`,
     TOPLU_KALITE_ONAYLA: `${BASE}/sandik/toplu-kalite-onayla`,
-    KALITE_ONAYI_KALDIR: `${BASE}/sandik/kalite-onayi-kaldir`,
     /** Sandığın kalite onay geçmişi (salt okunur): sandığın proje tipinin 3K/sandık görme izni yeter. */
     KALITE_ONAY_GECMISI: (sandikId: number) => `${BASE}/sandik/${sandikId}/kalite-onay-gecmisi`,
+    /**
+     * Kalite kontrol maddeleri (C-20): GET sandığın aktif maddeleri (3K/sandık görme izni); POST tek maddeyi işaretler
+     * ya da kaldırır (sandik-kalite-onayi W), yanıt güncel hâldir. Bütün aktif maddeler işaretlenince sandık onaylı olur.
+     */
+    KALITE_KONTROL: (sandikId: number) => `${BASE}/sandik/${sandikId}/kalite-kontrol`,
+    KALITE_MADDESI: `${BASE}/sandik/kalite-maddesi`,
+    /**
+     * Kalite kontrol maddesi tanımları (ortak liste): GET aktifler sırayla (sandik-kalite-maddeleri R ya da kalite onayı
+     * R); POST ekler, PUT {id} düzenler, DELETE {id} pasifleştirir, PUT sira yeni sıra (hepsi sandik-kalite-maddeleri W).
+     * Her komutun yanıtı güncel aktif listedir.
+     */
+    KALITE_MADDE_TANIMLARI: `${BASE}/sandik/kalite-madde-tanimlari`,
+    KALITE_MADDE_TANIMI: (id: number) => `${BASE}/sandik/kalite-madde-tanimlari/${id}`,
+    KALITE_MADDE_TANIMLARI_SIRA: `${BASE}/sandik/kalite-madde-tanimlari/sira`,
     /**
      * Sandık malzeme kullanımı (sandik-malzeme-kullanimi R görme, W kaydetme): GET liste, PUT bütün listeyi kaydeder
      * (eski sürümde 409). Ad önerisi en fazla 20 ad döner ve W ister.

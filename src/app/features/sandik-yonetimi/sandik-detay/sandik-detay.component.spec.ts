@@ -27,7 +27,19 @@ describe('Sandık detayı kalıcı ürün bilgisi gösterimi', () => {
 
   beforeEach(() => {
     yazabilir = true;
-    sandikApi = jasmine.createSpyObj('SandikService', ['getSandikIcerik', 'getSandiklar', 'icerikBilgisiGuncelle', 'durumGecmisi', 'ozellikGuncelle']);
+    sandikApi = jasmine.createSpyObj('SandikService', [
+      'getSandikIcerik', 'getSandiklar', 'icerikBilgisiGuncelle', 'durumGecmisi', 'ozellikGuncelle', 'getMalzemeler',
+      'malzemeAdlari',
+    ]);
+    // Sandık Özellikleri penceresindeki "Kullanılan malzemeler" bölümü (bütün izinler açık).
+    sandikApi.getMalzemeler.and.returnValue(of({
+      isSuccess: true,
+      value: {
+        sandikId: 30, projeId: 10, sandikNo: '1', duzenlenebilir: true, duzenlenemezNedeni: null, kaliteOnayli: false,
+        surum: 'S1', satirlar: [],
+      },
+    }));
+    sandikApi.malzemeAdlari.and.returnValue(of({ isSuccess: true, value: [] }));
     sandikApi.getSandikIcerik.and.returnValue(of({ isSuccess: true, value: sandik() }));
     sandikApi.durumGecmisi.and.returnValue(of({ isSuccess: true, value: [] }));
     sandikApi.getSandiklar.and.returnValue(of({ isSuccess: true, value: [] }));

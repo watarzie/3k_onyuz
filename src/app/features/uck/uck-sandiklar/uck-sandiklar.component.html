@@ -285,9 +285,10 @@
             <i class="ri-error-warning-fill" aria-hidden="true"></i>{{ eksik }}
           </div>
           }
-          <!-- Kalite Kontrol: onay, kaldırma ve geçmiş tek pencerede (onay bekleyen sandıkta onaycıya vurgulu). Malzeme
+          <!-- Kalite Kontrol: kontrol maddeleri, onay ve geçmiş tek pencerede (onay bekleyen sandıkta onaycıya vurgulu).
+               Onaysız sandıkta işaretli madde varsa yanında "x/5" rozeti (onaylıda köşe rozeti gösterilir). Malzeme
                düğmesi malzeme giren personel için ayrıca kalır (kilitli/sevkli kartta da açılır). -->
-          @if (canSeeKaliteKontrol() || canSeeMalzeme()) {
+          @if (canSeeKaliteKontrol() || canSeeMalzeme() || kaliteMaddeRozetiVar(s)) {
           <div class="card-kalite-satir">
           @if (canSeeKaliteKontrol()) {
           <button type="button" class="card-kalite-kontrol" [class.is-vurgulu]="canKaliteOnayla() && isKaliteOnaylanabilir(s)"
@@ -296,6 +297,14 @@
             <span class="ckk-madalyon" aria-hidden="true"><i
                 [class]="s.kaliteOnayliMi ? 'ri-shield-check-fill' : 'ri-shield-check-line'"></i></span>{{ 'KALITE_KONTROL.DUGME' | translate }}
           </button>
+          }
+          @if (kaliteMaddeRozetiVar(s)) {
+          @let rozetMetni = kaliteMaddeRozetMetni(s);
+          <span class="card-kalite-madde" [title]="rozetMetni">
+            <i class="ri-shield-line" aria-hidden="true"></i>
+            <span aria-hidden="true">{{ s.kaliteMaddeSayisi }}/{{ s.kaliteMaddeToplam }}</span>
+            <span class="visually-hidden">{{ rozetMetni }}</span>
+          </span>
           }
           @if (canSeeMalzeme()) {
           <button type="button" class="card-malzeme-btn" (click)="malzemeleriAc($event, s)"
@@ -657,10 +666,10 @@
 <app-sandik-malzemeleri-penceresi [sandikId]="ms.id" [sandikNo]="getDisplayNo(ms.sandikNo)" (kapat)="malzemeSandigi.set(null)" />
 }
 
-<!-- ===== Sandık Kalite Kontrol (onay, kaldırma, malzeme, geçmiş) ===== -->
+<!-- ===== Sandık Kalite Kontrol (kontrol maddeleri, onay, geçmiş) ===== -->
 @if (kaliteKontrolSandigi(); as ks) {
 <app-sandik-kalite-kontrol-penceresi [sandik]="ks" [kilitli]="isSandikKilitli(ks)" [durumEtiketi]="getCardDurumLabel(ks)"
-  [malzemeGorunur]="canSeeMalzeme()" [gecmisGorunur]="canSeeKaliteGecmisi()"
+  [gecmisGorunur]="canSeeKaliteGecmisi()"
   (kapat)="kaliteKontrolSandikId.set(null)" (guncellendi)="kaliteKontrolGuncellendi($event)" />
 }
 
