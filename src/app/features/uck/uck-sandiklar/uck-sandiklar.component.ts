@@ -26,7 +26,6 @@ import {
   SANDIK_KALITE_TOPLU_EN_FAZLA
 } from '../../../shared/models/index';
 import { SandikGeriAcComponent } from '../../../shared/components/sandik-geri-ac/sandik-geri-ac.component';
-import { SandikMalzemeleriPenceresiComponent } from '../../../shared/components/sandik-malzemeleri-penceresi/sandik-malzemeleri-penceresi.component';
 import {
   KaliteKontrolSonucu, SandikKaliteKontrolPenceresiComponent,
 } from '../../../shared/components/sandik-kalite-kontrol-penceresi/sandik-kalite-kontrol-penceresi.component';
@@ -46,7 +45,7 @@ type KaliteSuzgeci = 'onayli' | 'bekleyen';
   standalone: true,
   imports: [
     RouterLink, NgClass, FormsModule, TranslatePipe, BreadcrumbComponent, StatCardComponent, IslemlerMenusuComponent,
-    SandikGeriAcComponent, SandikMalzemeleriPenceresiComponent, SandikKaliteKontrolPenceresiComponent,
+    SandikGeriAcComponent, SandikKaliteKontrolPenceresiComponent,
     KaliteRozetiComponent,
   ],
   templateUrl: './uck-sandiklar.component.html',
@@ -97,8 +96,8 @@ export class UcKSandiklarComponent implements OnInit {
   /** Barkod etiketi kenar menüde yok; bu proje seçili olarak "Diğer" menüsünden açılır. */
   canSeeBarkodEtiket = computed(() => this.permissionService.hasAccess(YETKI.SANDIK.BARKOD_ETIKET));
   /**
-   * Sandık malzemeleri (sandik-malzeme-kullanimi R): kalite onaycısı onaydan önce sandıkta kullanılan malzemeyi görür;
-   * proje malzeme raporu da aynı izni ister. Sunucu ayrıca sandığın proje tipinin 3K/sandık okumasını ister; bu ekranın
+   * Sandık malzeme raporu (sandik-malzeme-kullanimi R; "Diğer" menüsünde PDF/Excel). Malzeme kartta değil, Sandık
+   * Özellikleri penceresinden girilir. Sunucu ayrıca sandığın proje tipinin 3K/sandık okumasını ister; bu ekranın
    * rota izni (tipin 3K modülü) o kümededir.
    */
   canSeeMalzeme = computed(() =>
@@ -122,8 +121,6 @@ export class UcKSandiklarComponent implements OnInit {
    * (ya da pencere yeniden açılınca) kimlik çıkarılır; rozet süzgeç/pencere yüzünden yeniden çizilince tekrar oynamaz.
    */
   damgaliSandikIds = signal<ReadonlySet<number>>(new Set());
-  /** Malzeme penceresi açık olan sandık. */
-  malzemeSandigi = signal<SandikDto | null>(null);
   malzemeRaporuIndiriliyor = signal<'pdf' | 'excel' | null>(null);
   /** Sebep penceresi açık olan (geri alınacak) kapalı sandık. */
   geriAcilacakSandik = signal<SandikDto | null>(null);
@@ -537,14 +534,6 @@ export class UcKSandiklarComponent implements OnInit {
         this.toast.error('Sandık durum raporu indirilirken hata oluştu.');
       }
     });
-  }
-
-  /** Kart bir bağlantıdır; düğme sandık detayına gitmeden pencereyi açar (kilitli/sevkli sandıkta da görüntülenir). */
-  malzemeleriAc(event: Event, sandik: SandikDto) {
-    event.preventDefault();
-    event.stopPropagation();
-    if (!this.canSeeMalzeme()) return;
-    this.malzemeSandigi.set(sandik);
   }
 
   /**

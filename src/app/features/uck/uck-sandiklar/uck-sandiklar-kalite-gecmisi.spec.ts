@@ -117,7 +117,7 @@ describe('3K sandık listesi: kalite onay geçmişi', () => {
     expect(kart(el, '4').querySelector('.card-kalite-rozeti app-kalite-rozeti')).not.toBeNull();
   });
 
-  it('kalite W ve malzeme izniyle satırda Kalite Kontrol ve Malzeme düğmeleri (bu sırayla)', () => {
+  it('kalite W ve malzeme izniyle satırda yalnız Kalite Kontrol düğmesi (malzeme Sandık Özellikleri penceresinden girilir)', () => {
     izinler = {
       [YETKI.SANDIK.UCK_MODULU]: 'R', [YETKI.SANDIK.KALITE_ONAYI]: 'W', [YETKI.SANDIK.MALZEME_KULLANIMI]: 'R',
     };
@@ -125,7 +125,7 @@ describe('3K sandık listesi: kalite onay geçmişi', () => {
     const { el } = render();
     expect(kart(el, '2').querySelector('.card-kalite-kontrol')!.classList).toContain('is-vurgulu');
     const sira = Array.from(kart(el, '4').querySelector('.card-kalite-satir')!.children).map(c => c.classList[0]);
-    expect(sira).toEqual(['card-kalite-kontrol', 'card-malzeme-btn']);
+    expect(sira).toEqual(['card-kalite-kontrol']);
   });
 
   it('ekranın tip izni yoksa geçmiş bölümü yok (sunucu 3K/Sandıklar R ister); onaycı yine girer', () => {

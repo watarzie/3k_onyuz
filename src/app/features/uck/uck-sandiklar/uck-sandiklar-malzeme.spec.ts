@@ -96,14 +96,12 @@ describe('3K sandık listesi: sandık malzemeleri ve malzeme raporu', () => {
     izinler = { [YETKI.SANDIK.UCK_MODULU]: 'R', [YETKI.SANDIK.MALZEME_KULLANIMI]: 'R' };
   });
 
-  it('malzeme R izniyle her kartta (sevkli/kilitli dahil) "Malzeme" düğmesi ve rapor düğmeleri', () => {
+  it('malzeme R izniyle rapor düğmeleri var; kartlarda "Malzeme" düğmesi ve penceresi yok (Sandık Özellikleri penceresinden girilir)', () => {
     kur();
     const { el } = render();
-    expect(kart(el, '2').querySelector('.card-malzeme-btn')).not.toBeNull();
-    expect(kart(el, '4').querySelector('.card-malzeme-btn')).not.toBeNull();
-    // Kalite rozeti kartın köşesinde; malzeme düğmesi Kalite Kontrol girişiyle aynı satırda.
+    expect(el.querySelector('.card-malzeme-btn')).toBeNull();
+    expect(el.querySelector('app-sandik-malzemeleri-penceresi')).toBeNull();
     expect(kart(el, '4').querySelector('.card-kalite-rozeti app-kalite-rozeti')).not.toBeNull();
-    expect(kart(el, '4').querySelector('.card-kalite-satir .card-kalite-kontrol + .card-malzeme-btn')).not.toBeNull();
     expect(el.querySelector('.us-diger-malzeme-pdf')).not.toBeNull();
     expect(el.querySelector('.us-diger-malzeme-excel')).not.toBeNull();
   });
@@ -124,30 +122,11 @@ describe('3K sandık listesi: sandık malzemeleri ve malzeme raporu', () => {
     expect(el.querySelector('.card-malzeme-btn')).toBeNull();
   });
 
-  it('düğme sandık detayına gitmeden malzeme penceresini açar; kapatınca kapanır', () => {
-    kur();
-    const { fixture, el } = render();
-    const tikla = new MouseEvent('click', { cancelable: true, bubbles: true });
-    kart(el, '4').querySelector<HTMLButtonElement>('.card-malzeme-btn')!.dispatchEvent(tikla);
-    fixture.detectChanges();
-
-    expect(tikla.defaultPrevented).toBeTrue();
-    expect(toast.info).not.toHaveBeenCalled();
-    expect(sandikApi.getMalzemeler).toHaveBeenCalledOnceWith(4);
-    expect(el.querySelector('app-sandik-malzemeleri-penceresi #sandik-malzemeleri-aciklama')!.textContent).toContain('Sandık 4');
-
-    el.querySelector<HTMLButtonElement>('.smp-kapat')!.click();
-    return bekle().then(() => {
-      fixture.detectChanges();
-      expect(el.querySelector('app-sandik-malzemeleri-penceresi')).toBeNull();
-    });
-  });
-
-  it('saha bağlamında da tipin 3K modülü + malzeme izniyle görünür', () => {
+  it('saha bağlamında da tipin 3K modülü + malzeme izniyle rapor görünür; kartta düğme yok', () => {
     izinler = { [YETKI.SAHA.UCK_MODULU]: 'R', [YETKI.SANDIK.MALZEME_KULLANIMI]: 'R' };
     kur(ProjeTipi.Saha, YETKI.SAHA.UCK_MODULU);
     const { el } = render();
-    expect(kart(el, '2').querySelector('.card-malzeme-btn')).not.toBeNull();
+    expect(kart(el, '2').querySelector('.card-malzeme-btn')).toBeNull();
     expect(el.querySelector('.us-diger-malzeme-excel')).not.toBeNull();
   });
 

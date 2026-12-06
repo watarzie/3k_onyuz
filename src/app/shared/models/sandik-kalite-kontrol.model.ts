@@ -188,17 +188,19 @@ export function sandikKaliteMaddeSatirlari(
   kontrol: Pick<SandikKaliteKontrolDto, 'uygunSayisi' | 'toplamMadde' | 'maddeler'>,
   baglam: SandikKaliteMaddeBaglami,
 ): SandikKaliteMaddeSatiri[] {
-  const sonMaddeBekliyor = kontrol.uygunSayisi >= kontrol.toplamMadde - 1;
+  // Alan gelmezse (ör. eski sunucu sürümü) sayı 0, sonuç "kontrol edilmedi" sayılır; tanımsız değer silgiyi açmasın.
+  const sonMaddeBekliyor = (kontrol.uygunSayisi ?? 0) >= kontrol.toplamMadde - 1;
   return [...kontrol.maddeler]
     .sort((a, b) => a.sira - b.sira)
     .map((m) => {
       const bekleyen = baglam.bekleyen?.maddeTanimId === m.tanimId ? baglam.bekleyen : null;
+      const mevcut = m.sonuc ?? null;
       let uygunKilidi: SandikKaliteMaddeKilidi | null = null;
       if (baglam.yeniIsaretKapali) uygunKilidi = 'sevkli';
-      else if (m.sonuc !== SandikKaliteMaddeSonucu.Uygun && !baglam.sandikKapandi && sonMaddeBekliyor) {
+      else if (mevcut !== SandikKaliteMaddeSonucu.Uygun && !baglam.sandikKapandi && sonMaddeBekliyor) {
         uygunKilidi = 'son-madde';
       }
-      const sonuc = bekleyen ? bekleyen.sonuc : m.sonuc;
+      const sonuc = bekleyen ? bekleyen.sonuc : mevcut;
       const aciklamaKaynagi = bekleyen ? bekleyen.uygunsuzlukAciklamasi : m.uygunsuzlukAciklamasi;
       return {
         tanimId: m.tanimId,
@@ -208,7 +210,7 @@ export function sandikKaliteMaddeSatirlari(
         sonuc,
         uygunsuzlukAciklamasi: sonuc === SandikKaliteMaddeSonucu.UygunDegil ? dolu(aciklamaKaynagi) : null,
         bekliyor: !!bekleyen,
-        isaretBilgisi: m.sonuc !== null && !bekleyen ? sandikKaliteIsaretBilgisi(m) : null,
+        isaretBilgisi: mevcut !== null && !bekleyen ? sandikKaliteIsaretBilgisi(m) : null,
         uygunKilidi,
         uygunDegilKilidi: baglam.yeniIsaretKapali ? 'sevkli' : null,
       };

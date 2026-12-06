@@ -1,4 +1,6 @@
-import { sandikKaliteMaddeOzeti } from './sandik-kalite-kontrol.model';
+import {
+  SandikKaliteKontrolDto, sandikKaliteMaddeOzeti, sandikKaliteMaddeSatirlari,
+} from './sandik-kalite-kontrol.model';
 
 describe('sandikKaliteMaddeOzeti', () => {
   const sablon = { uygun: 'Uygun {n}/{toplam}', uygunsuz: '{n} madde uygun değil' };
@@ -22,5 +24,22 @@ describe('sandikKaliteMaddeOzeti', () => {
       '. ',
     );
     expect(ozet.metin).toBe('Kalite kontrol: 2/6 madde uygun. 2 madde uygun değil');
+  });
+});
+
+describe('sandikKaliteMaddeSatirlari: eksik alanlar', () => {
+  it('sonuç ve sayı alanı gelmezse madde "kontrol edilmedi" sayılır (silgi açılmaz, Uygun seçilebilir)', () => {
+    // Eski sunucu sürümü sonuc/uygunSayisi alanlarını göndermez; tanımsız değer null gibi ele alınır.
+    const kontrol = {
+      toplamMadde: 2,
+      maddeler: [
+        { tanimId: 1, sira: 1, baslik: 'A', aciklama: null, uygunsuzlukAciklamasi: null, isaretleyenAdi: null, isaretTarihi: null },
+        { tanimId: 2, sira: 2, baslik: 'B', aciklama: null, uygunsuzlukAciklamasi: null, isaretleyenAdi: null, isaretTarihi: null },
+      ],
+    } as unknown as Pick<SandikKaliteKontrolDto, 'uygunSayisi' | 'toplamMadde' | 'maddeler'>;
+    const satirlar = sandikKaliteMaddeSatirlari(kontrol, { sandikKapandi: false, yeniIsaretKapali: false, bekleyen: null });
+    expect(satirlar.map((s) => s.sonuc)).toEqual([null, null]);
+    expect(satirlar.map((s) => s.isaretBilgisi)).toEqual([null, null]);
+    expect(satirlar.map((s) => s.uygunKilidi)).toEqual([null, null]);
   });
 });

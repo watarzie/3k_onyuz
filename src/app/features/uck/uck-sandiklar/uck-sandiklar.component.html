@@ -287,9 +287,9 @@
           }
           <!-- Kalite Kontrol: kontrol maddeleri, onay ve geçmiş tek pencerede (onay bekleyen sandıkta onaycıya vurgulu).
                Onaysız sandıkta Uygun madde varsa yanında "x/N" rozeti, Uygun değil madde varsa "Düzeltme bekliyor"
-               rozeti (onaylıda köşe rozeti gösterilir). Malzeme
-               düğmesi malzeme giren personel için ayrıca kalır (kilitli/sevkli kartta da açılır). -->
-          @if (canSeeKaliteKontrol() || canSeeMalzeme() || kaliteMaddeRozetiVar(s) || kaliteDuzeltmeBekliyor(s)) {
+               rozeti (onaylıda köşe rozeti gösterilir). Malzeme kartta yok: Sandık Özellikleri penceresinden
+               girilir. -->
+          @if (canSeeKaliteKontrol() || kaliteMaddeRozetiVar(s) || kaliteDuzeltmeBekliyor(s)) {
           <div class="card-kalite-satir">
           @if (canSeeKaliteKontrol()) {
           <button type="button" class="card-kalite-kontrol" [class.is-vurgulu]="canKaliteOnayla() && isKaliteOnaylanabilir(s)"
@@ -313,12 +313,6 @@
             <span aria-hidden="true">{{ 'KALITE_KONTROL.KART_DUZELTME' | translate }}</span>
             <span class="visually-hidden">{{ kaliteDuzeltmeIpucu(s) }}</span>
           </span>
-          }
-          @if (canSeeMalzeme()) {
-          <button type="button" class="card-malzeme-btn" (click)="malzemeleriAc($event, s)"
-            [title]="'SANDIK_MALZEME.DUGME_IPUCU' | translate" aria-haspopup="dialog">
-            <i class="ri-tools-line" aria-hidden="true"></i>{{ 'SANDIK_MALZEME.DUGME' | translate }}
-          </button>
           }
           </div>
           }
@@ -667,11 +661,6 @@
     </button>
   </div>
 </div>
-}
-
-<!-- ===== Sandık Malzemeleri ===== -->
-@if (malzemeSandigi(); as ms) {
-<app-sandik-malzemeleri-penceresi [sandikId]="ms.id" [sandikNo]="getDisplayNo(ms.sandikNo)" (kapat)="malzemeSandigi.set(null)" />
 }
 
 <!-- ===== Sandık Kalite Kontrol (kontrol maddeleri, onay, geçmiş) ===== -->
