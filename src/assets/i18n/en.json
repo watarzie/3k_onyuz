@@ -2298,8 +2298,9 @@
   },
   "BILDIRIM_SESI": {
     "BASLIK": "Notification sound",
-    "ACIKLAMA": "Plays a short chime for new notifications and approval requests",
+    "ACIKLAMA": "Plays a short melody for new notifications and approval requests",
     "DINLE": "Listen",
-    "DINLE_ETIKETI": "Play the notification sound"
+    "DINLE_ETIKETI": "Play the notification sound",
+    "CALINAMADI": "The sound could not be played. The browser may be blocking sound for this site; allow sound in the site settings in the address bar and try again."
   }
 }

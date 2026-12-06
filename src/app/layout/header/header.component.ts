@@ -50,6 +50,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
   isNotificationOpen = signal(false);
   bekleyenIslemSayisi = signal(0);
   markingAllRead = signal(false);
+  /** "Dinle" çanı çalamadıysa (tarayıcı sesi engelledi ya da ses bağlamı yok) kısa uyarı gösterilir. */
+  bildirimSesiCalinamadi = signal(false);
 
   notificationBadgeCount = computed(() =>
     this.bildirimService.toplamOkunmamis() + (this.canSeeApprovalQueue ? this.bekleyenIslemSayisi() : 0)
@@ -163,7 +165,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
   }
 
   bildirimSesiniDinle(): void {
-    this.bildirimSesi.onizle();
+    this.bildirimSesiCalinamadi.set(false);
+    void this.bildirimSesi.onizle().then(caldi => this.bildirimSesiCalinamadi.set(!caldi));
   }
 
   toggle(): void {

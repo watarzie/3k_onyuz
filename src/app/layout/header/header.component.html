@@ -93,6 +93,11 @@
                 <i class="ri-play-circle-line" aria-hidden="true"></i>{{ 'BILDIRIM_SESI.DINLE' | translate }}
               </button>
             </div>
+            @if (bildirimSesiCalinamadi()) {
+            <p class="notification-sound__uyari" role="status" data-bildirim-sesi-uyari>
+              <i class="ri-volume-mute-line" aria-hidden="true"></i>{{ 'BILDIRIM_SESI.CALINAMADI' | translate }}
+            </p>
+            }
 
             <a routerLink="/bildirimler" class="notification-center-link" (click)="openNotificationCenter()">
               <span>Tüm bildirimleri görüntüle</span>

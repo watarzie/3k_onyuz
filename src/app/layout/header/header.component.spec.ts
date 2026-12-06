@@ -1,6 +1,6 @@
 import { DatePipe, NgClass } from '@angular/common';
 import { CUSTOM_ELEMENTS_SCHEMA, signal, WritableSignal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks } from '@angular/core/testing';
 import { provideRouter, RouterLink } from '@angular/router';
 import { Observable, of, Subject } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
@@ -40,7 +40,7 @@ describe('HeaderComponent bildirim sesi', () => {
       etkin: signal(true),
       cal: jasmine.createSpy('cal'),
       degistir: jasmine.createSpy('degistir'),
-      onizle: jasmine.createSpy('onizle'),
+      onizle: jasmine.createSpy('onizle').and.resolveTo(true),
     };
 
     TestBed.configureTestingModule({
@@ -184,4 +184,25 @@ describe('HeaderComponent bildirim sesi', () => {
     expect(ses.degistir).toHaveBeenCalledTimes(1);
     expect(ses.onizle).toHaveBeenCalledTimes(1);
   });
+
+  it('dinle çalamazsa kısa uyarı gösterir; sonraki başarılı denemede uyarı kalkar', fakeAsync(() => {
+    fixture.componentInstance.toggleNotification();
+    fixture.detectChanges();
+    const kok = fixture.nativeElement as HTMLElement;
+    const dinle = kok.querySelector<HTMLButtonElement>('[data-bildirim-sesi-dinle]')!;
+
+    ses.onizle.and.resolveTo(false);
+    dinle.click();
+    flushMicrotasks();
+    fixture.detectChanges();
+    const uyari = kok.querySelector('[data-bildirim-sesi-uyari]');
+    expect(uyari).not.toBeNull();
+    expect(uyari!.getAttribute('role')).toBe('status');
+
+    ses.onizle.and.resolveTo(true);
+    dinle.click();
+    flushMicrotasks();
+    fixture.detectChanges();
+    expect(kok.querySelector('[data-bildirim-sesi-uyari]')).toBeNull();
+  }));
 });

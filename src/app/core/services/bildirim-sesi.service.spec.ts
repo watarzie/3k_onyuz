@@ -1,6 +1,8 @@
 import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import {
   BILDIRIM_SESI_ARALIGI_MS,
+  BILDIRIM_SESI_NOTALARI,
+  BILDIRIM_SESI_ONIZLEME_BEKLEMESI_MS,
   BILDIRIM_SESI_ORTAMI,
   BILDIRIM_SESI_TALEP_BEKLEMESI_MS,
   BildirimSesiService,
@@ -67,8 +69,8 @@ class SahteKanal implements SesKanali {
   }
 }
 
-/** Bir çan = iki nota × üç harmonik. */
-const CAN_OSILATORU = 6;
+/** Bir melodi = her nota × üç harmonik. */
+const CAN_OSILATORU = BILDIRIM_SESI_NOTALARI.length * 3;
 
 describe('BildirimSesiService', () => {
   let baglam: SahteSesBaglami;
@@ -170,11 +172,82 @@ describe('BildirimSesiService', () => {
     expect(baglam.osilatorSayisi).toBe(CAN_OSILATORU);
   }));
 
-  it('dinle tercih kapalıyken de çalar', () => {
+  it('dinle tercih kapalıyken de çalar ve çaldığını bildirir', fakeAsync(() => {
     localStorage.setItem(TERCIH_ANAHTARI, 'kapali');
     const servis = olustur();
-    servis.onizle();
+    let sonuc: boolean | undefined;
+    servis.onizle().then(caldi => (sonuc = caldi));
+    flushMicrotasks();
     expect(baglam.osilatorSayisi).toBe(CAN_OSILATORU);
+    expect(sonuc).toBeTrue();
+  }));
+
+  /** Askıdaki bağlam `ms` sonra açılır (ör. Windows'ta yavaş uyanan ses aygıtı). */
+  function gecAcilsin(ms: number): void {
+    baglam.state = 'suspended';
+    baglam.resumeSonucu = () =>
+      new Promise<void>(coz =>
+        setTimeout(() => {
+          baglam.state = 'running';
+          coz();
+        }, ms)
+      );
+  }
+
+  it('dinle, ses aygıtı geç uyansa da (2 sn sonra) çalar', fakeAsync(() => {
+    gecAcilsin(2000);
+    const servis = olustur();
+    let sonuc: boolean | undefined;
+    servis.onizle().then(caldi => (sonuc = caldi));
+    tick(2000);
+    flushMicrotasks();
+    expect(baglam.osilatorSayisi).toBe(CAN_OSILATORU);
+    expect(sonuc).toBeTrue();
+  }));
+
+  it('olay çanı geç açılan bağlamda bayattır, çalmaz', fakeAsync(() => {
+    gecAcilsin(2000);
+    const servis = olustur();
+    etkilesimYap();
+    servis.cal();
+    tick(2000);
+    flushMicrotasks();
+    expect(baglam.osilatorSayisi).toBe(0);
+  }));
+
+  it('tarayıcı sesi engellerse dinle süre sonunda çalınamadı der; sonradan açılan bağlam çalmaz', fakeAsync(() => {
+    gecAcilsin(BILDIRIM_SESI_ONIZLEME_BEKLEMESI_MS + 5000);
+    const servis = olustur();
+    let sonuc: boolean | undefined;
+    servis.onizle().then(caldi => (sonuc = caldi));
+    tick(BILDIRIM_SESI_ONIZLEME_BEKLEMESI_MS);
+    flushMicrotasks();
+    expect(sonuc).toBeFalse();
+    expect(baglam.osilatorSayisi).toBe(0);
+
+    tick(5000);
+    flushMicrotasks();
+    expect(baglam.osilatorSayisi).toBe(0);
+  }));
+
+  it('ses bağlamı oluşturulamıyorsa dinle çalınamadı der', fakeAsync(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: BILDIRIM_SESI_ORTAMI, useValue: { sesBaglamiOlustur: () => null, kanalOlustur: () => null } },
+      ],
+    });
+    const servis = TestBed.inject(BildirimSesiService);
+    let sonuc: boolean | undefined;
+    servis.onizle().then(caldi => (sonuc = caldi));
+    flushMicrotasks();
+    expect(sonuc).toBeFalse();
+  }));
+
+  it('melodi 2–3 sn sürer ve aralıktan kısadır', () => {
+    const bitis = Math.max(...BILDIRIM_SESI_NOTALARI.map(n => n.gecikme + n.sure));
+    expect(bitis).toBeGreaterThanOrEqual(2);
+    expect(bitis).toBeLessThanOrEqual(3);
+    expect(bitis * 1000).toBeLessThan(BILDIRIM_SESI_ARALIGI_MS);
   });
 
   it('servis yok edilince ses bağlamını kapatır', () => {

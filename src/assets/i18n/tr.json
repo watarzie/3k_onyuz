@@ -2298,8 +2298,9 @@
   },
   "BILDIRIM_SESI": {
     "BASLIK": "Bildirim sesi",
-    "ACIKLAMA": "Yeni bildirim ve onay talebinde kısa bir çan çalar",
+    "ACIKLAMA": "Yeni bildirim ve onay talebinde kısa bir melodi çalar",
     "DINLE": "Dinle",
-    "DINLE_ETIKETI": "Bildirim sesini dinle"
+    "DINLE_ETIKETI": "Bildirim sesini dinle",
+    "CALINAMADI": "Ses çalınamadı. Tarayıcı bu site için sesi engellemiş olabilir; adres çubuğundaki site ayarlarından sesi açıp tekrar deneyin."
   }
 }

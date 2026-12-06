@@ -336,6 +336,20 @@
   }
 }
 
+// "Dinle" çalamadığında: ses satırının altında kısa, sakin bir uyarı.
+.notification-sound__uyari {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 0 14px 10px 41px;
+  color: #92400E;
+  font-size: 11px;
+  line-height: 1.4;
+
+  i { flex: 0 0 auto; margin-top: 1px; font-size: 13px; }
+}
+
 .notification-center-link {
   display: flex;
   align-items: center;

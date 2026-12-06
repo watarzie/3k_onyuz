@@ -41,15 +41,30 @@ export const BILDIRIM_SESI_TALEP_BEKLEMESI_MS = 150;
 
 const TERCIH_ANAHTARI = '3k_bildirim_sesi';
 const KANAL_ADI = '3k-bildirim-sesi';
-/** Askıdaki bağlam bu süreden geç açılırsa çan bayatlamıştır; çalınmaz. */
+/** Askıdaki bağlam bu süreden geç açılırsa olay çanı bayatlamıştır; çalınmaz ("Dinle"ye uygulanmaz). */
 const GEC_ACILMA_SINIRI_MS = 1000;
-const ANA_SES_DUZEYI = 0.15;
+/**
+ * "Dinle"de askıdaki bağlamın açılması için beklenen en uzun süre. Ses aygıtı (ör. Windows'ta kulaklık) ilk açılışta
+ * yavaş uyanabilir; tarayıcı sesi engellediyse açılma sözü hiç yerine gelmez, bu süre sonunda "çalınamadı" denir.
+ */
+export const BILDIRIM_SESI_ONIZLEME_BEKLEMESI_MS = 3000;
+/** Notalar üst üste çınladığı için ana düzey, notaların toplamı kırpılmayacak kadar tutulur. */
+const ANA_SES_DUZEYI = 0.24;
 
-/** Çan: iki nota (A5 → E6); her notada temel ton ve hafif üst harmonikler. */
-const NOTALAR: readonly { frekans: number; gecikme: number; sure: number }[] = [
-  { frekans: 880, gecikme: 0, sure: 0.32 },
-  { frekans: 1320, gecikme: 0.11, sure: 0.34 },
+/**
+ * Melodi (~2,5 sn): La majör arpej (A5 → C#6 → E6 → A6) ve yankı gibi dönen E6 → A6. Her nota çan gibi uzun söner;
+ * kısa tek çan kalabalık ortamda kaçabildiği için kullanıcı isteğiyle uzatıldı. Her notada temel ton ve hafif üst
+ * harmonikler vardır.
+ */
+export const BILDIRIM_SESI_NOTALARI: readonly { frekans: number; gecikme: number; sure: number; duzey: number }[] = [
+  { frekans: 880, gecikme: 0, sure: 0.7, duzey: 0.85 },
+  { frekans: 1108.73, gecikme: 0.16, sure: 0.7, duzey: 0.8 },
+  { frekans: 1318.51, gecikme: 0.32, sure: 0.8, duzey: 0.8 },
+  { frekans: 1760, gecikme: 0.5, sure: 1.3, duzey: 0.75 },
+  { frekans: 1318.51, gecikme: 1.1, sure: 1.0, duzey: 0.55 },
+  { frekans: 1760, gecikme: 1.32, sure: 1.2, duzey: 0.6 },
 ];
+const NOTALAR = BILDIRIM_SESI_NOTALARI;
 const HARMONIKLER: readonly { carpan: number; duzey: number }[] = [
   { carpan: 1, duzey: 1 },
   { carpan: 2, duzey: 0.16 },
@@ -129,7 +144,7 @@ export class BildirimSesiService {
 
     if (!this.kanal) {
       this.sonCalmaZamani = Date.now();
-      this.calmayiDene();
+      void this.calmayiDene();
       return;
     }
 
@@ -139,14 +154,17 @@ export class BildirimSesiService {
     this.bekleyenTalep = setTimeout(() => {
       this.bekleyenTalep = null;
       this.sonCalmaZamani = Date.now();
-      this.calmayiDene();
+      void this.calmayiDene();
     }, BILDIRIM_SESI_TALEP_BEKLEMESI_MS);
   }
 
-  /** Ayardaki "Dinle": kullanıcı tıklamasıyla çağrılır; tercih ve aralıktan bağımsız çalar. */
-  onizle(): void {
+  /**
+   * Ayardaki "Dinle": kullanıcı tıklamasıyla çağrılır; tercih ve aralıktan bağımsız çalar. Sonuç çanın çalınıp
+   * çalınamadığıdır (tarayıcı sesi engellediyse ya da ses bağlamı yoksa `false`); ekran kullanıcıya bunu söyler.
+   */
+  onizle(): Promise<boolean> {
     this.baglamiHazirla();
-    this.calmayiDene(true);
+    return this.calmayiDene(true);
   }
 
   degistir(): void {
@@ -169,34 +187,49 @@ export class BildirimSesiService {
     }
   }
 
-  /** `onizlemeMi` yalnız "Dinle" içindir; olay çanı tercih kapanmışsa son anda da durur. */
-  private calmayiDene(onizlemeMi = false): void {
+  /**
+   * `onizlemeMi` yalnız "Dinle" içindir: geç açılan bağlamda da çalar (en çok `BILDIRIM_SESI_ONIZLEME_BEKLEMESI_MS`
+   * beklenir). Olay çanı tercih kapanmışsa son anda da durur. Sonuç çanın çalınıp çalınmadığıdır.
+   */
+  private calmayiDene(onizlemeMi = false): Promise<boolean> {
     const baglam = this.baglam;
     const izinli = () => onizlemeMi || this.etkin();
-    if (!baglam || !izinli()) return;
-    if (baglam.state === 'running') {
-      this.notalariCal(baglam);
-      return;
-    }
+    if (!baglam || !izinli()) return Promise.resolve(false);
+    if (baglam.state === 'running') return Promise.resolve(this.notalariCal(baglam));
 
     const istendi = Date.now();
     let acilis: Promise<void>;
     try {
       acilis = baglam.resume();
     } catch {
-      return;
+      return Promise.resolve(false);
     }
-    acilis
+    // Olay çanı geç açılırsa bayattır; "Dinle" en çok önizleme beklemesi kadar bekler. Engellenen bağlamın açılma sözü
+    // hiç yerine gelmeyebilir: süre dolunca "çalınamadı" denir ve sonradan açılan bağlam çalmaz (uyarıyla çelişmesin).
+    const sinirMs = onizlemeMi ? BILDIRIM_SESI_ONIZLEME_BEKLEMESI_MS : GEC_ACILMA_SINIRI_MS;
+    let sureDoldu = false;
+    const cal = acilis
       .then(() => {
-        const zamaninda = Date.now() - istendi <= GEC_ACILMA_SINIRI_MS;
-        if (baglam.state === 'running' && zamaninda && izinli()) {
-          this.notalariCal(baglam);
-        }
+        const zamaninda = !sureDoldu && Date.now() - istendi <= sinirMs;
+        return baglam.state === 'running' && zamaninda && izinli() && this.notalariCal(baglam);
       })
-      .catch(() => undefined);
+      .catch(() => false);
+    if (!onizlemeMi) return cal;
+
+    let zamanlayici: ReturnType<typeof setTimeout> | null = null;
+    const zamanAsimi = new Promise<boolean>(coz => {
+      zamanlayici = setTimeout(() => {
+        sureDoldu = true;
+        coz(false);
+      }, sinirMs);
+    });
+    return Promise.race([cal, zamanAsimi]).finally(() => {
+      if (zamanlayici) clearTimeout(zamanlayici);
+    });
   }
 
-  private notalariCal(baglam: SesBaglami): void {
+  /** Çanı çalar; çizge kurulamazsa `false`. */
+  private notalariCal(baglam: SesBaglami): boolean {
     try {
       const baslangic = baglam.currentTime + 0.01;
       const ana = baglam.createGain();
@@ -209,7 +242,7 @@ export class BildirimSesiService {
         const t = baslangic + nota.gecikme;
         const zarf = baglam.createGain();
         zarf.gain.setValueAtTime(0.0001, t);
-        zarf.gain.exponentialRampToValueAtTime(1, t + 0.012);
+        zarf.gain.exponentialRampToValueAtTime(nota.duzey, t + 0.012);
         zarf.gain.exponentialRampToValueAtTime(0.0001, t + nota.sure);
         zarf.connect(ana);
 
@@ -231,8 +264,10 @@ export class BildirimSesiService {
       }
       // Son ton bitince bütün çan çizgesi hedeften ayrılır ve toplanır.
       if (sonOsilator) sonOsilator.onended = () => ana.disconnect();
+      return true;
     } catch {
       // Ses çalınamaması iş akışını etkilemez.
+      return false;
     }
   }
 
