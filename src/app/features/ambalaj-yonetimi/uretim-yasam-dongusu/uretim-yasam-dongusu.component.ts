@@ -18,6 +18,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AmbalajYasamDongusuService } from '../../../core/services/ambalaj-yasam-dongusu.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { ConfirmService, duzMetin } from '../../../core/services/confirm.service';
 import { AmbalajBagimsizSandikDto, AmbalajKayitGecmisi, AmbalajUretimPlanDto, ApiResult, onayaAlindi } from '../../../shared/models';
 import { TranslationService } from '../../../core/services/translation.service';
 import {
@@ -26,7 +27,8 @@ import {
   AmbalajGerceklesme,
   AmbalajGerceklesenRapor,
 } from '../../../shared/models/ambalaj-yasam-dongusu.model';
-import { AMBALAJ_YETKI } from '../../../core/constants/yetki-kodlari';
+import { AMBALAJ_SEKME_KUMELERI, AMBALAJ_YETKI } from '../../../core/constants/yetki-kodlari';
+import { ambalajHerhangiOkunur, ambalajKritikIslemYapilabilir } from '../ortak/ambalaj-izinleri';
 import { dosyayiKaydet } from '../../../core/services/dosya-kaydet';
 import { IslemlerMenusuComponent } from '../../../shared/components/islemler-menusu/islemler-menusu.component';
 
@@ -88,6 +90,7 @@ export class UretimYasamDongusuComponent {
   readonly permissions = inject(PermissionService);
   readonly izin = AMBALAJ_YETKI;
   private toast = inject(ToastService);
+  private confirm = inject(ConfirmService);
   private i18n = inject(TranslationService);
   private raporIstekleri = new Subject<void>();
   private formIstekleri = new Subject<{ projeId?: number; kayitId?: number }>();
@@ -104,12 +107,19 @@ export class UretimYasamDongusuComponent {
       ? rows.reduce((n, k) => n + (k.hacimM3 ?? 0), 0)
       : null;
   });
-  secimYetkili = computed(
-    () =>
-      this.permissions.canWrite(AMBALAJ_YETKI.FormOlustur) ||
-      this.permissions.canWrite(AMBALAJ_YETKI.FormYenidenOlustur) ||
-      this.permissions.canWrite(AMBALAJ_YETKI.PlanOlustur),
+  /** Üretim sekmesi R: form sürümleri ve form dosyaları (PDF/Excel). */
+  uretimOkunur = computed(() => this.permissions.hasAccess(AMBALAJ_YETKI.SekmeUretim));
+  /** Üretim sekmesi W: plan seçimi, form oluşturma/yeniden oluşturma, ileri durum ve gerçekleşme düzeltme. */
+  uretimYazilabilir = computed(() => this.permissions.canWrite(AMBALAJ_YETKI.SekmeUretim));
+  /** Durumu geri alma ve tamamlananı yeniden açma: Üretim W ve kritik işlem W. */
+  uretimKritikYazilabilir = computed(() =>
+    ambalajKritikIslemYapilabilir(this.permissions, AMBALAJ_YETKI.SekmeUretim),
   );
+  /** Gerçekleşen üretim ve m³ raporu ile dosyası. */
+  raporOkunur = computed(() =>
+    ambalajHerhangiOkunur(this.permissions, AMBALAJ_SEKME_KUMELERI.GerceklesenRapor),
+  );
+  secimYetkili = this.uretimYazilabilir;
   private secimKapsami: string | null = null;
   private formKapsami: string | null = null;
   private oncekiSatirlar: {
@@ -197,7 +207,7 @@ export class UretimYasamDongusuComponent {
       this.oncekiSatirlar = rows;
       this.secimKapsami = kapsam;
       // Özel sandıkta üretim formu yoktur; form geçmişi yalnız plan için okunur.
-      const formKapsami = p && !b && this.permissions.hasAccess(AMBALAJ_YETKI.FormGoruntule) ? kapsam : null;
+      const formKapsami = p && !b && this.uretimOkunur() ? kapsam : null;
       if (formKapsami !== this.formKapsami) {
         this.formlar.set([]);
         this.formKapsami = formKapsami;
@@ -229,7 +239,7 @@ export class UretimYasamDongusuComponent {
     const secili = this.satirlar().filter((k) => k.id > 0 && this.secim().includes(this.secimKimligi(k)));
     const formlu = this.formluKayitlar();
     return secili.some((k) =>
-      this.permissions.hasAccess(AMBALAJ_YETKI.FormGoruntule) ? formlu.has(k.id) : (k.uretimDurumu ?? 1) > 1,
+      this.uretimOkunur() ? formlu.has(k.id) : (k.uretimDurumu ?? 1) > 1,
     );
   });
   /**
@@ -242,16 +252,18 @@ export class UretimYasamDongusuComponent {
     if ((b.uretimDurumu ?? 1) === 3) return 'tamamlandi';
     return b.uretimeAlindi ? 'aktarildi' : 'aktarilmadi';
   });
+  /** Özel sandığı finansa aktarma: Özel Sandıklar W. Kaynak modülden gelen kayıtta sunucu ayrıca Üretim W ister. */
   ozelAktarYetkili(): boolean {
-    return this.permissions.canWrite(AMBALAJ_YETKI.DurumDuzenle);
+    return this.permissions.canWrite(AMBALAJ_YETKI.SekmeOzelSandik);
   }
+  /** Finanstan geri alma kritik işlemdir: Özel Sandıklar W ve kritik işlem W. */
   ozelGeriAlYetkili(): boolean {
-    return this.permissions.canWrite(AMBALAJ_YETKI.DurumDuzenle) && this.permissions.canWrite(AMBALAJ_YETKI.DurumuGeriAl);
+    return ambalajKritikIslemYapilabilir(this.permissions, AMBALAJ_YETKI.SekmeOzelSandik);
   }
   /** A5: gerçekleşen üretim raporundan aylık üretilen çam (ahşap kapalı + kafes) net ve sarf m³. */
   camGrafigi = computed(() => {
     const r = this.rapor();
-    if (!r || !r.m3Gorunur) return null;
+    if (!r) return null;
     const aylar = new Map<string, { net: number; sarf: number }>();
     for (const k of r.kayitlar) {
       if (!k.m3HesaplanabilirMi || k.netM3 == null || ![1, 2].includes(k.sandikCinsi)) continue;
@@ -266,8 +278,7 @@ export class UretimYasamDongusuComponent {
     const series: ApexAxisChartSeries = [
       { name: this.t('NET'), data: anahtarlar.map((ay) => Math.round(aylar.get(ay)!.net * 1000) / 1000) },
     ];
-    if (r.sarfGorunur && this.permissions.hasAccess(AMBALAJ_YETKI.SarfGoruntule))
-      series.push({ name: this.t('WASTE'), data: anahtarlar.map((ay) => Math.round(aylar.get(ay)!.sarf * 1000) / 1000) });
+    series.push({ name: this.t('WASTE'), data: anahtarlar.map((ay) => Math.round(aylar.get(ay)!.sarf * 1000) / 1000) });
     return { series, xaxis: { categories: anahtarlar } as ApexXAxis };
   });
   readonly grafik: ApexChart = { type: 'bar', height: 260, stacked: true, toolbar: { show: false }, animations: { enabled: false } };
@@ -303,19 +314,13 @@ export class UretimYasamDongusuComponent {
     this.gerekce = value;
     this.gerekceDegisti.emit(value);
   }
-  /** Oluşturma yetkisi: seçimde formlu kayıt varsa yeniden oluşturma, yoksa ilk form izni. */
+  /** Oluşturma ve yeniden oluşturma yetkisi: Üretim sekmesi W. */
   formYetkili(): boolean {
-    return this.permissions.canWrite(
-      this.yenidenOlusturulacak() ? AMBALAJ_YETKI.FormYenidenOlustur : AMBALAJ_YETKI.FormOlustur,
-    );
+    return this.uretimYazilabilir();
   }
-  /** Formun indirilebileceği biçimler; sunucudaki indirme ucu form görüntüleme ve biçim iznini birlikte ister. */
+  /** Formun indirilebileceği biçimler; form sürümü dosyası (PDF ve Excel) Üretim sekmesi R ister. */
   indirmeBicimleri(): FormBicimi[] {
-    if (!this.permissions.hasAccess(AMBALAJ_YETKI.FormGoruntule)) return [];
-    const bicimler: FormBicimi[] = [];
-    if (this.permissions.hasAccess(AMBALAJ_YETKI.FormIndir)) bicimler.push('pdf');
-    if (this.permissions.hasAccess(AMBALAJ_YETKI.ExcelIndir)) bicimler.push('xlsx');
-    return bicimler;
+    return this.uretimOkunur() ? ['pdf', 'xlsx'] : [];
   }
   /**
    * Formu o anki güncel veriyle oluşturur ve seçilen biçimde hemen indirir (A2/D10); biçim verilmezse yalnız
@@ -356,7 +361,7 @@ export class UretimYasamDongusuComponent {
             this.islemde.set(false);
             return;
           }
-          if (this.permissions.hasAccess(AMBALAJ_YETKI.FormGoruntule))
+          if (this.uretimOkunur())
             this.formIstekleri.next(bagimsiz ? { kayitId: bagimsiz.id } : { projeId: plan!.projeId });
           this.degisti.emit();
           if (bicim && r.value) this.olusanFormuIndir(r.value.id, bicim);
@@ -400,16 +405,46 @@ export class UretimYasamDongusuComponent {
       this.toast.warning(this.t('REASON_REQUIRED'));
       return;
     }
+    this.durumGonder(id, durum, this.gerekce, 'STATUS_SAVED');
+  }
+  /**
+   * A7 kayıt bazında "Üretimi geri al" (Üretimde → Planlandı, durum 1): Üretim W + kritik işlem W ve zorunlu gerekçe.
+   * Entegre planda gerekçe alanı olmadığından gerekçe onay penceresinde istenir. Finans kalemi pasifleşir, kaynak
+   * kilidi açılır; tamamlanmış kayıt ve PO/fatura geçmişi sunucuda 409'dur.
+   */
+  async uretimiGeriAl(kalem: { id: number; sandikNo: string; uretimDurumu?: number | null }) {
+    if (this.islemde() || kalem.id <= 0 || kalem.uretimDurumu !== 2 || !this.uretimKritikYazilabilir())
+      return;
+    const gerekce = await this.confirm.askWithReason({
+      title: this.t('REVERT_PRODUCTION'),
+      message: this.t('REVERT_PRODUCTION_ROW_MESSAGE').replace(
+        '{no}',
+        `<strong>${duzMetin(kalem.sandikNo)}</strong>`,
+      ),
+      confirmText: this.t('REVERT_PRODUCTION'),
+      cancelText: this.t('CANCEL'),
+      type: 'warning',
+      reason: { label: this.t('REASON_MANDATORY'), hint: this.t('REVERT_PRODUCTION_REASON_HINT') },
+    });
+    if (gerekce === null) return;
+    if (!gerekce) {
+      this.toast.warning(this.t('REASON_REQUIRED'));
+      return;
+    }
+    this.durumGonder(kalem.id, 1, gerekce, 'REVERT_PRODUCTION_ROW_DONE');
+  }
+  private durumGonder(id: number, durum: number, aciklama: string, basariAnahtari: string) {
+    if (this.islemde()) return;
     this.islemde.set(true);
     this.api
-      .durum(id, durum, this.gerekce)
+      .durum(id, durum, aciklama)
       .pipe(
         finalize(() => this.islemde.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((r) => {
         if (this.uygulandi(r)) {
-          this.toast.success(this.t('STATUS_SAVED'));
+          this.toast.success(this.t(basariAnahtari));
           this.gerekceyiDegistir('');
           this.degisti.emit();
         }

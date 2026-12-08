@@ -3,12 +3,13 @@ import {
   afterNextRender, computed, inject, input, output, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, catchError, of, switchMap } from 'rxjs';
+import { Observable, Subject, catchError, of, switchMap } from 'rxjs';
 import {
   SandikDurum, SandikKaliteDurumu, SandikKaliteMaddeSonucu,
 } from '../../../core/constants/enums';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
 import { ConfirmService, duzMetin } from '../../../core/services/confirm.service';
+import { GridService } from '../../../core/services/grid.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { SandikService } from '../../../core/services/sandik.service';
 import { ToastService } from '../../../core/services/toast.service';
@@ -20,11 +21,12 @@ import {
   sandikKaliteOnayiBekliyorMu, sandikTarihMetni,
 } from '../../models/sandik-durum.model';
 import {
-  SANDIK_KALITE_UYGUNSUZLUK_EN_FAZLA, SandikKaliteBekleyenIstek, SandikKaliteKontrolDto,
+  SANDIK_KALITE_3K_BAGLAMI, SANDIK_KALITE_UYGUNSUZLUK_EN_FAZLA, SandikKaliteBaglami,
+  SandikKaliteBekleyenIstek, SandikKaliteKontrolDto, SandikKaliteMaddesiIsaretleDto,
   SandikKaliteMaddeSatiri, SandikKaliteTonu, sandikKaliteMaddeleriTamamMi, sandikKaliteMaddeOzeti,
-  sandikKaliteMaddeSatirlari, sandikKaliteMaddeSonucGorunumu,
+  sandikKaliteMaddeSatirlari, sandikKaliteMaddeSonucGorunumu, sandikKaliteYazabilirMi,
 } from '../../models/sandik-kalite-kontrol.model';
-import { SandikDto } from '../../models/sandik.model';
+import { SandikDto, SandikKaliteOnaySonucDto } from '../../models/sandik.model';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import {
   KaliteMaddeTanimlariComponent,
@@ -115,6 +117,13 @@ const IKON_TAMAM = 'ri-checkbox-circle-fill';
  * - 202: yetkili onayına gönderildi; seçenekler değişmez, liste yenilenmez. Ret (400, 404, 409):
  *   mesaj ve güncel durum. Ağ hatası: yalnız mesaj.
  * - Geçmiş bölümünün görünürlüğü ekranın rota iznine bağlı olduğu için girdidir.
+ * - Bağlam (`baglam`, {@link SandikKaliteBaglami}): 3K sandık listesi `api/sandik` uçlarını ve
+ *   sandik-kalite-onayi W'yi kullanır (varsayılan). Grid sandık görünümü (C-23) aynı pencereyi
+ *   `api/grid/{projeId}/sandiklar/{sandikId}` uçlarıyla açar; yazma sandığı Grid'in
+ *   kapatmasını (`gridKapattiMi`), tipin Grid R'sini ve grid-sandik-kalite-onayi W'yi ister.
+ *   Grid'in kapatmadığı sandıkta pencere salt okunurdur ve nedeni yazar (onay 3K sandık
+ *   listesinden verilir). Madde listesini düzenleme 3K sandık yönetiminin işidir; Grid
+ *   bağlamında gösterilmez.
  * - Gerekçe sorusu açıkken ve istek sürerken pencere kapatılamaz (Esc, ×, Kapat, arka plan) ve
  *   seçenekler kilitlidir.
  *
@@ -141,6 +150,8 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
   /** Karttaki durum etiketi (ör. "KAPANDI", "SAHAYA AKTARILDI"). */
   readonly durumEtiketi = input('');
   readonly gecmisGorunur = input(false);
+  /** Çağrılan uçlar ve yazma izni: 3K (varsayılan) ya da Grid (proje + tipin Grid menü kodu). */
+  readonly baglam = input<SandikKaliteBaglami>(SANDIK_KALITE_3K_BAGLAMI);
   readonly kapat = output<void>();
   readonly guncellendi = output<KaliteKontrolSonucu>();
 
@@ -151,6 +162,7 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
+  private readonly gridService = inject(GridService);
   readonly permissions = inject(PermissionService);
   readonly izin = YETKI.SANDIK;
   /** Şablonda sonuç karşılaştırması (enum adı ekranda gösterilmez). */
@@ -168,9 +180,15 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
   /** Düzenleme modunda madde listesi sunucuda değişti; moddan çıkınca ya da kapanınca yenilenir. */
   private tanimlarDegisti = false;
 
-  readonly kaliteYazabilir = computed(() => this.permissions.canWrite(this.izin.KALITE_ONAYI));
-  /** Madde listesini yönetme (sunucunun tanım komutlarındaki izinle aynı). */
-  readonly maddeYonetebilir = computed(() => this.permissions.canWrite(this.izin.KALITE_MADDELERI));
+  /** Sonuç verme ve onaylama: komutun sunucudaki izni ({@link sandikKaliteYazabilirMi}). */
+  readonly kaliteYazabilir = computed(() =>
+    sandikKaliteYazabilirMi(this.baglam(), this.sandik(), this.permissions));
+  /** Grid bağlamında sandığı Grid kapatmadı: komutlar 409 verir, pencere salt okunur. */
+  readonly gridKapatmadi = computed(() =>
+    this.baglam().tur === 'grid' && this.sandik().gridKapattiMi !== true);
+  /** Madde listesini yönetme (sunucunun tanım komutlarındaki izinle aynı); yalnız 3K bağlamında. */
+  readonly maddeYonetebilir = computed(() =>
+    this.baglam().tur === '3k' && this.permissions.canWrite(this.izin.KALITE_MADDELERI));
   /** "Maddeleri düzenle" modu: sonuç seçenekleri yerine tanım düzenleyicisi. */
   readonly duzenleme = signal(false);
   /** Sunucudan gelen madde listesi ve onay hâli; yüklenene kadar null. */
@@ -184,8 +202,8 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
   readonly soruluyor = signal(false);
   /** Onay bu pencerede verildi: büyük rozet mühür animasyonuyla gelir. */
   readonly damga = signal(false);
-  /** Salt görüntüleyen (kalite W yok) için geçmiş açık gelir; onaycıda daraltılmıştır. */
-  readonly gecmisAcik = signal(!this.kaliteYazabilir());
+  /** Salt görüntüleyen (kalite W yok) için geçmiş açık gelir; onaycıda daraltılmış (ngOnInit). */
+  readonly gecmisAcik = signal(false);
 
   readonly calisiyor = computed(() => this.islem() !== null || this.tamamlaniyor());
   /**
@@ -262,8 +280,11 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
    * da kalkarsa karar başlığı (aria-live) duyurur; sayaç ayrıca okunmaz (çift duyuru olmasın).
    */
   readonly sayacDuyurusu = signal('');
-  /** Seçeneklerin neden kapalı olduğu: yetki yok ya da sevkli/kilitli sandık. */
-  private readonly kutuKilidiNedeni = computed<'yetki' | 'kilitli' | null>(() => {
+  /** Seçeneklerin neden kapalı olduğu: Grid kapatmadı, yetki yok ya da sevkli/kilitli sandık. */
+  private readonly kutuKilidiNedeni = computed<
+    'grid-kapatmadi' | 'yetki' | 'kilitli' | null
+  >(() => {
+    if (this.gridKapatmadi()) return 'grid-kapatmadi';
     if (!this.kaliteYazabilir()) return 'yetki';
     const maddeVar = (this.kontrol()?.maddeler.length ?? 0) > 0;
     return this.yeniIsaretKapali() && maddeVar ? 'kilitli' : null;
@@ -275,6 +296,7 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
   readonly listeNotu = computed(() => {
     const neden = this.kutuKilidiNedeni();
     if (!neden || this.nedenKararAlaninda()) return null;
+    if (neden === 'grid-kapatmadi') return this.t('NEDEN_GRID_KAPATMADI');
     return this.t(neden === 'yetki' ? 'NOT_SALT_OKUNUR' : 'NOT_KILITLI');
   });
   /** Kapalı seçeneklerin nedenini yazan öğenin kimliği (aria-describedby); neden yoksa null. */
@@ -344,8 +366,11 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
     (this.onayli() ? sandikTarihMetni(this.sandik().kaliteOnayTarihi) : null));
   readonly rozetEtiketi = computed(() => sandikKaliteOnayMetni(this.sandik()));
   /** Onay verilemiyorsa nedeni; onaylı ya da onaylanabilir ve yetkiliyse null. */
-  private readonly nedenTuru = computed<'kilitli' | 'kapali-degil' | 'duzeltme' | 'yetki' | null>(() => {
+  private readonly nedenTuru = computed<
+    'grid-kapatmadi' | 'kilitli' | 'kapali-degil' | 'duzeltme' | 'yetki' | null
+  >(() => {
     if (this.onayli()) return null;
+    if (this.gridKapatmadi()) return 'grid-kapatmadi';
     if (this.kilitli()) return 'kilitli';
     if (!this.onaylanabilir()) return 'kapali-degil';
     if (this.duzeltmeBekliyor()) return 'duzeltme';
@@ -354,6 +379,7 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
   readonly nedenMetni = computed(() => {
     const tur = this.nedenTuru();
     if (!tur) return null;
+    if (tur === 'grid-kapatmadi') return this.t('NEDEN_GRID_KAPATMADI');
     if (tur === 'kilitli') return this.t('NEDEN_KILITLI');
     if (tur === 'duzeltme') {
       const n = this.kontrol()?.uygunsuzSayisi ?? this.sandik().kaliteUygunsuzSayisi ?? 0;
@@ -379,7 +405,7 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
       switchMap((sandikId) => {
         this.yukleme.set('yukleniyor');
         // Ağ hatası akışı bitirmesin: "Tekrar dene" yeniden istek atabilsin.
-        return this.sandikService.kaliteKontrol(sandikId).pipe(
+        return this.kontrolIstegi(sandikId).pipe(
           catchError(() => of<ApiResult<SandikKaliteKontrolDto>>({ isSuccess: false })));
       }),
       takeUntilDestroyed(),
@@ -397,6 +423,8 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // Girdiler (sandık, bağlam) burada hazır: yazma izni bağlama ve sandığa göre hesaplanır.
+    this.gecmisAcik.set(!this.kaliteYazabilir());
     this.maddeleriYukle();
   }
 
@@ -462,7 +490,7 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
     const sandik = this.sandik();
     this.islem.set({ maddeTanimId: madde.tanimId, sonuc, uygunsuzlukAciklamasi: uygunsuzluk });
     const onceOnayli = this.onayli();
-    this.sandikService.kaliteMaddesiIsaretle({
+    this.isaretIstegi({
       sandikId: sandik.id,
       maddeTanimId: madde.tanimId,
       sonuc,
@@ -527,7 +555,7 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
     if (this.mesgul() || !this.onayiTamamlanabilir()) return;
     const sandik = this.sandik();
     this.tamamlaniyor.set(true);
-    this.sandikService.kaliteOnayla(sandik.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.onaylaIstegi(sandik.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         this.tamamlaniyor.set(false);
         // Başarıda düğme kalkar: odak sonucu yazan karar başlığına; aksi hâlde kaybolduysa oraya.
@@ -750,6 +778,32 @@ export class SandikKaliteKontrolPenceresiComponent implements OnInit {
     return sandikKaliteMaddeOzeti(
       { uygunSayisi: n, uygunsuzSayisi: uygunsuz, toplamMadde: toplam },
       { uygun: this.t('KART_ROZETI'), uygunsuz: this.t('MADDELER_UYGUNSUZ') }, '. ').metin;
+  }
+
+  // ===== Bağlamın uçları: 3K `api/sandik`, Grid `api/grid/{projeId}/sandiklar/{id}` (C-23) =====
+  // Grid uçları yalnız Grid bağlamında çağrılır.
+
+  private kontrolIstegi(sandikId: number): Observable<ApiResult<SandikKaliteKontrolDto>> {
+    const baglam = this.baglam();
+    return baglam.tur === 'grid'
+      ? this.gridService.sandikKaliteKontrol(baglam.projeId, sandikId)
+      : this.sandikService.kaliteKontrol(sandikId);
+  }
+
+  private isaretIstegi(
+    dto: SandikKaliteMaddesiIsaretleDto,
+  ): Observable<ApiResult<SandikKaliteKontrolDto>> {
+    const baglam = this.baglam();
+    if (baglam.tur === '3k') return this.sandikService.kaliteMaddesiIsaretle(dto);
+    const { sandikId, ...govde } = dto;
+    return this.gridService.sandikKaliteMaddesiIsaretle(baglam.projeId, sandikId, govde);
+  }
+
+  private onaylaIstegi(sandikId: number): Observable<ApiResult<SandikKaliteOnaySonucDto>> {
+    const baglam = this.baglam();
+    return baglam.tur === 'grid'
+      ? this.gridService.sandikKaliteOnayla(baglam.projeId, sandikId)
+      : this.sandikService.kaliteOnayla(sandikId);
   }
 
   /** Liste güncel durumla yenilenir; pencerede geçmiş yeniden yüklenir. */

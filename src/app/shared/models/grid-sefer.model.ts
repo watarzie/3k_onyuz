@@ -167,7 +167,7 @@ export interface GridIrsaliyeKalemi {
 
 /**
  * POST api/grid-seferleri/irsaliye gövdesi (Grid Sahası; grid-seferleri W ve her satırın proje tipinin Grid W'si). Sefer
- * bu istekle açılır ve doğrudan Yolda'dır. En az bir kalem ya da kayıt; en çok 500 kalem + 500 kayıt; aynı satır iki kez
+ * bu istekle açılır ve doğrudan Yolda'dır. En az bir kalem ya da kayıt; en çok 200 kalem + 200 kayıt; aynı satır iki kez
  * yok. Hepsi ya da hiçbiri: bir satırda engel varsa 400/409 ile `issues` (bkz. GridIrsaliyeEngeli). Aynı `islemAnahtari`
  * ve aynı gövde aynı seferi döndürür (ikinci sefer açılmaz); farklı gövde 409.
  */
@@ -177,8 +177,22 @@ export interface GridIrsaliyeOlusturIstegi {
   soforId: number;
   aciklama?: string | null;
   kalemler: GridIrsaliyeKalemi[];
-  /** Bağlanacak irsaliyesiz (sefersiz, etkin) sevk kayıtları; miktarları değişmez, tamamı irsaliyeye girer. */
+  /** Tamamı bağlanacak irsaliyesiz (sefersiz, etkin) sevk kayıtları; miktarları değişmez. */
   kayitIdler: number[];
+  /**
+   * Bir kısmı bağlanacak irsaliyesiz sevk kayıtları (GN-43): gönderilmeyen kısmın sevki geri alınır ve Grid'de bekler.
+   * Aynı kayıt `kayitIdler` ile birlikte olamaz (400); boşsa gönderilmez (eski gövde aynen geçerlidir).
+   */
+  kayitlar?: GridIrsaliyeKayitSecimi[];
+}
+
+/**
+ * İrsaliyeye bağlanacak irsaliyesiz sevk kaydı ve bu irsaliyede gidecek miktar (> 0, ≤ kaydın miktarı, en çok 4
+ * ondalık). Kaydı aşan miktar ve 3K'nın işlem yaptığı satırda kısmi seçim kayıt bazında 409 engelidir.
+ */
+export interface GridIrsaliyeKayitSecimi {
+  kayitId: number;
+  miktar: number;
 }
 
 /**
@@ -189,6 +203,8 @@ export interface GridIrsaliyeyeEkleIstegi {
   islemAnahtari: string;
   kalemler: GridIrsaliyeKalemi[];
   kayitIdler: number[];
+  /** Bir kısmı bağlanacak kayıtlar; kurallar irsaliye oluşturmayla aynıdır (bkz. GridIrsaliyeOlusturIstegi). */
+  kayitlar?: GridIrsaliyeKayitSecimi[];
   version: number;
 }
 

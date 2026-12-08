@@ -1,6 +1,6 @@
 import { SandikDurum, SandikKaliteDurumu } from '../../core/constants/enums';
 import {
-  sandikEksikMetni, sandikEksikSayilari, sandikKaliteOnayiBekliyorMu, sandikTarihMetni,
+  sandikEksikMetni, sandikEksikSayilari, sandikKaliteOnayiBekliyorMu, sandikOlcuMetni, sandikTarihMetni,
 } from './sandik-durum.model';
 
 describe('Sandık kapanma tarihi ve eksik uyarısı metinleri', () => {
@@ -45,5 +45,18 @@ describe('sandikKaliteOnayiBekliyorMu', () => {
     expect(sandikKaliteOnayiBekliyorMu({ durumId: SandikDurum.Hazir, kaliteOnayliMi: true })).toBeFalse();
     expect(sandikKaliteOnayiBekliyorMu({ durumId: SandikDurum.Hazirlaniyor, kaliteOnayliMi: false })).toBeFalse();
     expect(sandikKaliteOnayiBekliyorMu({ durumId: SandikDurum.Sevkedildi, kaliteOnayliMi: false })).toBeFalse();
+  });
+});
+
+describe('Sandık ölçü metni', () => {
+  it('boy × en × yükseklik mm yazar; binlik ayırıcı kullanmaz, ondalık virgüldür', () => {
+    expect(sandikOlcuMetni({ boy: 1400, en: 1200, yukseklik: 900 })).toBe('1400 × 1200 × 900 mm');
+    expect(sandikOlcuMetni({ boy: 1200.5, en: 800, yukseklik: 650.25 })).toBe('1200,5 × 800 × 650,25 mm');
+  });
+
+  it('eksik boyut tire; hiç ölçü yoksa null', () => {
+    expect(sandikOlcuMetni({ boy: 1400, en: null, yukseklik: 0 })).toBe('1400 × — × — mm');
+    expect(sandikOlcuMetni({})).toBeNull();
+    expect(sandikOlcuMetni({ boy: 0, en: undefined, yukseklik: null })).toBeNull();
   });
 });

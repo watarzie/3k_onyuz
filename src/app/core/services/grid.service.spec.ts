@@ -94,3 +94,54 @@ describe('GridService — Grid Sahası uçları', () => {
     expect(sonuc?.error).toContain('Yetkiniz yok.');
   });
 });
+
+describe('GridService — sandık kalite uçları (C-23)', () => {
+  let service: GridService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    service = TestBed.inject(GridService);
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => http.verify());
+
+  it('okumalar proje ve sandık rotasıyla GET', () => {
+    service.sandikKaliteKontrol(7, 12).subscribe();
+    service.sandikKaliteOnayGecmisi(7, 12).subscribe();
+    const kontrol = http.expectOne(API.GRID.SANDIK_KALITE_KONTROL(7, 12));
+    const gecmis = http.expectOne(API.GRID.SANDIK_KALITE_ONAY_GECMISI(7, 12));
+    expect([kontrol.request.method, kontrol.request.url.endsWith('/grid/7/sandiklar/12/kalite-kontrol')])
+      .toEqual(['GET', true]);
+    expect([gecmis.request.method, gecmis.request.url.endsWith('/grid/7/sandiklar/12/kalite-onay-gecmisi')])
+      .toEqual(['GET', true]);
+    kontrol.flush({});
+    gecmis.flush({});
+  });
+
+  it('komutlar POST; sandık kimliği gövdede değil rotada', () => {
+    service.sandikKaliteMaddesiIsaretle(7, 12, { maddeTanimId: 3, sonuc: 2, uygunsuzlukAciklamasi: 'Mühür eksik' })
+      .subscribe();
+    service.sandikKaliteOnayla(7, 12).subscribe();
+
+    const madde = http.expectOne(API.GRID.SANDIK_KALITE_MADDESI(7, 12));
+    expect(madde.request.method).toBe('POST');
+    expect(madde.request.url.endsWith('/grid/7/sandiklar/12/kalite-maddesi')).toBeTrue();
+    expect(madde.request.body).toEqual({ maddeTanimId: 3, sonuc: 2, uygunsuzlukAciklamasi: 'Mühür eksik' });
+    const onay = http.expectOne(API.GRID.SANDIK_KALITE_ONAYLA(7, 12));
+    expect([onay.request.method, onay.request.body]).toEqual(['POST', {}]);
+    madde.flush({});
+    onay.flush({ onaylananSayisi: 1, zatenOnayliSayisi: 0 });
+  });
+
+  it('409: sunucu mesajı ve takip kodu ApiResult hatasıdır', () => {
+    let sonuc: { isSuccess: boolean; error?: string } | undefined;
+    service.sandikKaliteOnayla(7, 12).subscribe(r => (sonuc = r));
+    http.expectOne(API.GRID.SANDIK_KALITE_ONAYLA(7, 12)).flush(
+      { message: 'Bu sandığı Grid kapatmadı; kalite onayı 3K sandık listesinden verilir.' },
+      { status: 409, statusText: 'Conflict', headers: { 'X-Correlation-ID': 'abc123' } });
+    expect(sonuc?.isSuccess).toBeFalse();
+    expect(sonuc?.error).toContain('Bu sandığı Grid kapatmadı');
+    expect(sonuc?.error).toContain('abc123');
+  });
+});

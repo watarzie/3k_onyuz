@@ -38,7 +38,7 @@ import { AmbalajService } from '../../../core/services/ambalaj.service';
 import { FinansService } from '../../../core/services/finans.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { PermissionService } from '../../../core/services/permission.service';
-import { AMBALAJ_YETKI, FINANS_YETKI } from '../../../core/constants/yetki-kodlari';
+import { AMBALAJ_SEKME_KUMELERI, AMBALAJ_YETKI, FINANS_YETKI } from '../../../core/constants/yetki-kodlari';
 import { FinansPanelComponent } from '../finans-panel/finans-panel.component';
 import { FinansKayitAramaAcilisi, FinansKayitAramaComponent, FinansKayitAramaGorunumu } from '../finans-kayit-arama/finans-kayit-arama.component';
 import { FinansDagitimComponent } from '../finans-dagitim/finans-dagitim.component';
@@ -560,7 +560,9 @@ export class FinansYonetimiComponent implements OnInit {
     this.listeAkislariniKur();
     forkJoin({
       kategoriler: this.giderKategorileriOkunabilir() ? this.service.giderKategorileri() : of({ isSuccess: true, value: [] }),
-      icSandikSablonlari: this.permissions.hasAccess(AMBALAJ_YETKI.Listele) && this.permissions.hasAccess(AMBALAJ_YETKI.PlanGoruntule)
+      // İç sandık tipi listesi sunucuda İç Sandık, Üretim veya Özel Sandıklar sekmesinin R izniyle okunur.
+      icSandikSablonlari: this.permissions.hasAccess(AMBALAJ_YETKI.Listele)
+        && AMBALAJ_SEKME_KUMELERI.IcSandikTipleri.some(kod => this.permissions.hasAccess(kod))
         ? this.ambalajService.getIcSandikSablonlari() : of({ isSuccess: true, value: [] }),
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
       if (result.kategoriler.isSuccess) this.giderKategorileri.set((result.kategoriler.value ?? []).filter(kategori => kategori.aktif));

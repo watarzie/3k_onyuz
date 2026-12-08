@@ -40,3 +40,6 @@ table {
 .btn-stok { background: transparent; color: var(--bodyColor); border: 1px solid var(--borderColor); }
 .btn-degistir { background: transparent; color: var(--bodyColor); border: 1px solid var(--borderColor); }
 
+// Ölçü sütunu: "Boy × En × Yükseklik mm"; satır kırılmaz, rakamlar hizalı.
+.sl-olcu { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--blackColor); }
+.sl-olcu-baslik { white-space: nowrap; cursor: help; }

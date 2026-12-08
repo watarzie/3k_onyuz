@@ -1,11 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, computed, inject, input, signal,
+} from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Subject, map, merge, switchMap, tap } from 'rxjs';
+import { GridService } from '../../../core/services/grid.service';
 import { SandikService } from '../../../core/services/sandik.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import {
   SandikKaliteGecmisiSatiri, SandikKaliteOnayGecmisiDto, sandikKaliteGecmisiSatirlari,
 } from '../../models/sandik-kalite-gecmisi.model';
+import {
+  SANDIK_KALITE_3K_BAGLAMI, SandikKaliteBaglami,
+} from '../../models/sandik-kalite-kontrol.model';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 
 /** Şablonun hazır satırı: durum ve kaldırma türü seçili dilde metin. */
@@ -20,7 +26,8 @@ interface KaliteGecmisiGorunumSatiri extends SandikKaliteGecmisiSatiri {
  * (yalnız `sandikId` ister): 3K sandık listesinde pencere içinde, ileride kalite kontrol penceresinde gömülü kullanılır.
  *
  * İzin: sunucu yalnız sandığın proje tipinin 3K/sandık görme iznini ister (kalite W gerekmez); bileşeni açan ekran
- * bu izinle açar. Kullanıcı ve gerekçe metinleri düz metin olarak basılır.
+ * bu izinle açar. Grid bağlamında (`baglam`, C-23) Grid ucu okunur; o da yalnız tipin Grid R'sini
+ * ister. Kullanıcı ve gerekçe metinleri düz metin olarak basılır.
  */
 @Component({
   selector: 'app-sandik-kalite-gecmisi',
@@ -32,8 +39,11 @@ interface KaliteGecmisiGorunumSatiri extends SandikKaliteGecmisiSatiri {
 })
 export class SandikKaliteGecmisiComponent {
   readonly sandikId = input.required<number>();
+  /** Okunan uç: 3K (`api/sandik`) ya da Grid (`api/grid/{projeId}/sandiklar/{sandikId}`). */
+  readonly baglam = input<SandikKaliteBaglami>(SANDIK_KALITE_3K_BAGLAMI);
 
   private readonly sandikService = inject(SandikService);
+  private readonly gridService = inject(GridService);
   private readonly ts = inject(TranslationService);
 
   readonly gecmis = signal<SandikKaliteOnayGecmisiDto | null>(null);
@@ -62,7 +72,7 @@ export class SandikKaliteGecmisiComponent {
           this.hata.set(null);
           if (this.gecmis()?.sandikId !== id) this.gecmis.set(null);
         }),
-        switchMap((id) => this.sandikService.kaliteOnayGecmisi(id)),
+        switchMap((id) => this.gecmisIstegi(id)),
         takeUntilDestroyed(),
       )
       .subscribe((res) => {
@@ -78,5 +88,13 @@ export class SandikKaliteGecmisiComponent {
 
   yenile(): void {
     this.yenile$.next();
+  }
+
+  /** Grid ucu yalnız Grid bağlamında çağrılır; 3K bağlamında 3K ucu okunur. */
+  private gecmisIstegi(sandikId: number) {
+    const baglam = this.baglam();
+    return baglam.tur === 'grid'
+      ? this.gridService.sandikKaliteOnayGecmisi(baglam.projeId, sandikId)
+      : this.sandikService.kaliteOnayGecmisi(sandikId);
   }
 }

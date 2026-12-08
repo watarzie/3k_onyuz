@@ -43,7 +43,7 @@ function icSandik(ek: Partial<AmbalajBagimsizSandikDto>): AmbalajBagimsizSandikD
 }
 
 describe('plan-ic-sandiklari yardımcıları', () => {
-  const tamBaglam = { normalSekme: true, kayitEkleYazma: true, olcuGorunur: true };
+  const tamBaglam = { normalSekme: true, ozelSandikYazma: true };
 
   it('iç sandıkları ustKaynakSandikId ile gruplar; üst sandığı olmayanı atlar', () => {
     const gruplar = ustSandigaGoreIcSandiklar([
@@ -58,14 +58,13 @@ describe('plan-ic-sandiklari yardımcıları', () => {
     expect(ustSandigaGoreIcSandiklar(null).size).toBe(0);
   });
 
-  it('ekleme koşulu: Normal sekme, kayıt ekleme yazma, ölçü görme ve "Yapılmaz" olmayan kaynak satır', () => {
+  it('ekleme koşulu: Normal sekme, Özel Sandıklar yazma ve "Yapılmaz" olmayan kaynak satır', () => {
     expect(icSandikEklenebilirMi(kalem, tamBaglam)).toBeTrue();
     expect(icSandikEklenebilirMi({ ...kalem, ambalajaDahilMi: null }, tamBaglam)).toBeTrue();
     expect(icSandikEklenebilirMi({ ...kalem, ambalajaDahilMi: false }, tamBaglam)).toBeFalse();
     expect(icSandikEklenebilirMi({ ...kalem, kaynakSandikId: undefined }, tamBaglam)).toBeFalse();
     expect(icSandikEklenebilirMi(kalem, { ...tamBaglam, normalSekme: false })).toBeFalse();
-    expect(icSandikEklenebilirMi(kalem, { ...tamBaglam, kayitEkleYazma: false })).toBeFalse();
-    expect(icSandikEklenebilirMi(kalem, { ...tamBaglam, olcuGorunur: false })).toBeFalse();
+    expect(icSandikEklenebilirMi(kalem, { ...tamBaglam, ozelSandikYazma: false })).toBeFalse();
   });
 
   it('istek gövdesi Özel Sandıklar iç sandık formunun tiple gönderdiği gövdedir', () => {

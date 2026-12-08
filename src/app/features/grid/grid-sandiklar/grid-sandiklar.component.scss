@@ -134,12 +134,13 @@ h5 {
 }
 
 .sandik-card {
-  // Durum noktası ve yazısı: Boş / Hazırlanıyor / kayıtsız gri; diğerlerini ortak durum sınıfı boyar.
-  --durum: #94A3B8;
-
+  // Durum rengi (Boş / kayıtsız gri, Hazırlanıyor turuncu, kapalı / sevk / saha) ortak kart
+  // stilindedir; 3K kartıyla aynı sınıflar (`is-preparing`, `is-closed`, `is-shipped`,
+  // `is-field-transferred`).
   @include kart.sandik-karti;
 
-  // Tıklama listeyi o sandığa süzer; numarasız ve Grid satırı olmayan kart açılmaz (hover yok).
+  // Tıklama listeyi o sandığa süzer; 3K kartının hover'ı. Numarasız ve Grid satırı olmayan kart
+  // açılmaz (hover yok).
   &.is-acilabilir {
     cursor: pointer;
 
@@ -169,7 +170,11 @@ h5 {
 
 @include kart.sandik-karti-ogeleri;
 
-// Grid'e özgü: uzun numara kısalır; Kapat kararı yokken (yükleniyor) pasif.
+// Kalite satırı (Kalite Kontrol girişi ve rozetleri): 3K kartıyla aynı ortak stil.
+@include kart.sandik-karti-kalite;
+
+// Grid'e özgü: uzun numara kısalır; Kapat kararı yokken (yükleniyor) pasif. İzin yokken pasif hâl
+// (`is-yetkisiz`, soluk ve tıklanamaz) ortak kart stilindedir.
 .sandik-no {
   min-width: 0;
   overflow: hidden;
@@ -193,8 +198,6 @@ h5 {
 }
 
 .card-status { margin-top: .5rem; }
-.status-dot { background: var(--durum); }
-.status-text { color: var(--durum); }
 
 // Meta: kartın altına hizalı (satır içi kart yükseklikleri eşittir); Grid satırı, sevk ve durum
 // dağılımı alt alta.

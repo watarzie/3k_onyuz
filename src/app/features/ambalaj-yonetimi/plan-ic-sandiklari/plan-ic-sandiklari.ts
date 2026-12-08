@@ -26,10 +26,8 @@ export function ustSandigaGoreIcSandiklar(
 export interface IcSandikEklemeBaglami {
   /** Normal Projeler sekmesi (Üretimi Tamamlanan değil). */
   normalSekme: boolean;
-  /** Çağrılan ucun (yeni özel sandık) sunucuda istediği izin: kayıt ekleme yazma. */
-  kayitEkleYazma: boolean;
-  /** Şablon ölçüsü gönderilir; ölçüyü göremeyen kullanıcının ölçüsüz kaydını sunucu reddeder. */
-  olcuGorunur: boolean;
+  /** Çağrılan ucun (yeni özel sandık) sunucuda istediği izin: Özel Sandıklar sekmesi yazma. */
+  ozelSandikYazma: boolean;
 }
 
 /** Düğme yalnız ambalaja dahil (karar "Yapılmaz" olmayan) kaynak sandık satırında gösterilir. */
@@ -39,8 +37,7 @@ export function icSandikEklenebilirMi(
 ): boolean {
   return (
     baglam.normalSekme &&
-    baglam.kayitEkleYazma &&
-    baglam.olcuGorunur &&
+    baglam.ozelSandikYazma &&
     !!kalem.kaynakSandikId &&
     kalem.ambalajaDahilMi !== false
   );
@@ -93,7 +90,7 @@ export function planIcSandikIstegi(
   };
 }
 
-/** Seçim listesinde tipin etiketi: ad · sandık tipi · ölçü (ölçü maskeliyse yazılmaz). */
+/** Seçim listesinde tipin etiketi: ad · sandık tipi · ölçü (ölçüsü eksik eski tipte yazılmaz). */
 export function icSandikSablonEtiketi(sablon: AmbalajIcSandikSablonDto): string {
   const olcu =
     sablon.boy != null && sablon.en != null && sablon.yukseklik != null

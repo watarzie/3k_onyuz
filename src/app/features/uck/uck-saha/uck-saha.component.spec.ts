@@ -22,7 +22,8 @@ describe('3K Sahası görünümü', () => {
     cekiSatiriId: id, projeId, projeNo: `PA-${projeId}`, projeTipiId: tip, musteri: 'Müşteri', sandikNo: `S-${id}`, siraNo: id,
     barkodNo: `B-${id}`, olcuResmiPozNo: null, aciklama: `Ürün ${id}`, birim: 'Adet', istenenAdet: 10, gelenMiktar: 6,
     stokKarsilanan: 2, projeKarsilanan: 0, tedarikciKarsilanan: 0, projeGonderilen: 1, ucKMevcutMiktar: 7,
-    sandigaKonanMiktar: 4, sandikDisiMiktar: 3, kalanMiktar: 3, gridDurumuId: 8, gridDurumuMetni: 'Tam Geldi',
+    sandigaKonanMiktar: 4, sandikDisiMiktar: 3, kapaliSandiktakiMiktar: 0, kalanMiktar: 3, gridDurumuId: 8,
+    gridDurumuMetni: 'Tam Geldi',
     ucKDurumuId: UcKDurum.EksikGeldi, ucKDurumuMetni: 'Eksik Geldi', ucKKarsilamaTipiId: null, ucKKarsilamaTipiMetni: null,
     sonKarsilamaTarihi: '2026-11-19T09:00:00', sonKarsilamaPersoneli: 'Ayşe 3K', sahayaAktarildiMi: false, ucKAciklama: null,
     ...ek,
@@ -74,9 +75,12 @@ describe('3K Sahası görünümü', () => {
 
   function setup(opts: {
     hata?: string; karsilamaHatasi?: string; karsilamaDegeri?: UcKKarsilamaGecmisiDto; izinler?: (kod: string) => boolean;
+    urunDegeri?: UcKSahaUrunleriDto;
   } = {}) {
     api = jasmine.createSpyObj<UcKService>('UcKService', ['getSahaUrunleri', 'getKarsilamaKayitlari']);
-    api.getSahaUrunleri.and.returnValue(of(opts.hata ? { isSuccess: false, error: opts.hata } : { isSuccess: true, value: urunler }));
+    api.getSahaUrunleri.and.returnValue(of(opts.hata
+      ? { isSuccess: false, error: opts.hata }
+      : { isSuccess: true, value: opts.urunDegeri ?? urunler }));
     api.getKarsilamaKayitlari.and.returnValue(of(opts.karsilamaHatasi
       ? { isSuccess: false, error: opts.karsilamaHatasi }
       : { isSuccess: true, value: opts.karsilamaDegeri ?? karsilama }));
@@ -114,6 +118,8 @@ describe('3K Sahası görünümü', () => {
     // 3K'daki miktarın sıfır olmayan kaynakları (gelen, stok, gönderilen eksi) altta görünür.
     expect(satirlar[0].querySelector('.us-kaynaklar')?.textContent).toContain('Stok');
     expect(satirlar[0].querySelector('.us-kaynaklar')?.textContent).toContain('−1');
+    expect(satirlar[0].querySelector('.us-kaynaklar')?.textContent).withContext('Kapandı sandıkta 0: satır yok')
+      .not.toContain('Kapandı sandıklarda');
     expect(satirlar[0].querySelector('.us-disarida strong')?.textContent?.trim()).toBe('3');
     expect(satirlar[1].querySelector('.us-disarida strong')).toBeNull();
     expect(satirlar[0].querySelector('.us-rozet--saha')?.textContent).toContain('Sahaya aktarıldı');
@@ -487,6 +493,15 @@ describe('3K Sahası görünümü', () => {
     expect(el.querySelector('.us-state--hata')?.textContent).toContain('366 gün olabilir. · Takip: k-9');
     expect(el.querySelector('.us-karsilama')).toBeNull();
   });
+  it('Kapandı sandıklardaki miktar satırın kaynak dökümünde "Kapandı sandıklarda −N" olarak görünür', () => {
+    const kapaliSatir = satir(1, 10, ProjeTipi.Normal, {
+      gelenMiktar: 8, stokKarsilanan: 2, projeGonderilen: 1, kapaliSandiktakiMiktar: 4, ucKMevcutMiktar: 5,
+    });
+    const { el } = setup({ urunDegeri: { ...urunler, liste: { ...urunler.liste, items: [kapaliSatir], totalCount: 1 } } });
+    const hucre = el.querySelector('.us-urunler tbody tr.us-satir .us-mevcut')!;
+    expect(hucre.querySelector('strong')?.textContent?.trim()).toBe('5');
+    expect(hucre.querySelector('.us-kaynaklar')?.textContent).toContain('Kapandı sandıklarda −4');
+  });
 });
 
 describe('3K Sahası görünüm yardımcıları', () => {
@@ -511,6 +526,17 @@ describe('3K Sahası görünüm yardımcıları', () => {
       { anahtar: 'UCK_SAHA.SRC_PROJECT', deger: 1.5, eksi: false },
       { anahtar: 'UCK_SAHA.SRC_SENT', deger: 3, eksi: true },
     ]);
+  });
+
+  it('Kapandı sandıklardaki miktar dökümde eksi satır olur; döküm gösterilen sahadaki miktara eşittir', () => {
+    const satir = {
+      gelenMiktar: 8, stokKarsilanan: 2, projeKarsilanan: 0, tedarikciKarsilanan: 0, projeGonderilen: 1,
+      kapaliSandiktakiMiktar: 4, ucKMevcutMiktar: 5,
+    } as UcKSahaUrunDto;
+    const kaynaklar = ucKMiktarKaynaklari(satir);
+    expect(kaynaklar[kaynaklar.length - 1]).toEqual({ anahtar: 'UCK_SAHA.SRC_CLOSED_CRATES', deger: 4, eksi: true });
+    const toplam = kaynaklar.reduce((t, k) => t + (k.eksi ? -k.deger : k.deger), 0);
+    expect(toplam).withContext('8 + 2 − 1 − 4').toBe(satir.ucKMevcutMiktar);
   });
 
   it('3K ürün rotası sandık numarasıyla ürün listesine, numarasız projenin sandıklarına gider', () => {

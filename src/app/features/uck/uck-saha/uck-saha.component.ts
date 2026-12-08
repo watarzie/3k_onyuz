@@ -38,11 +38,11 @@ import {
 export type UcKSahaSekmesi = 'urunler' | 'karsilama';
 export type UcKSahaTonu = 'success' | 'warning' | 'info' | 'primary' | 'danger' | 'secondary';
 
-/** 3K'daki miktarın sıfır olmayan kaynakları (sunucunun alanları; yalnız gösterim). */
+/** 3K Sahası'ndaki miktarın sıfır olmayan kaynakları (sunucunun alanları; yalnız gösterim). */
 export interface UcKMiktarKaynagi {
   readonly anahtar: string;
   readonly deger: number;
-  /** Projeye gönderilen miktar 3K'daki miktardan düşer. */
+  /** Projeye gönderilen ve Kapandı sandıklara konan miktar düşer. */
   readonly eksi: boolean;
 }
 
@@ -119,7 +119,11 @@ export function ucKDurumTonu(ucKDurumuId: number | null | undefined): UcKSahaTon
   }
 }
 
-/** 3K'daki miktarın sıfır olmayan bileşenleri; sıra sunucu formülündeki sıradır. */
+/**
+ * 3K Sahası'ndaki miktarın sıfır olmayan bileşenleri; sıra sunucu formülündeki sıradır: 3K'daki kümülatif miktar
+ * (gelen + stok + proje + tedarikçi − gönderilen) − Kapandı sandıklara konan. Böylece döküm gösterilen sayıya eşittir
+ * (sunucu sonucu en az 0'a çeker).
+ */
 export function ucKMiktarKaynaklari(satir: UcKSahaUrunDto): UcKMiktarKaynagi[] {
   const adaylar: UcKMiktarKaynagi[] = [
     { anahtar: 'UCK_SAHA.SRC_RECEIVED', deger: satir.gelenMiktar, eksi: false },
@@ -127,6 +131,7 @@ export function ucKMiktarKaynaklari(satir: UcKSahaUrunDto): UcKMiktarKaynagi[] {
     { anahtar: 'UCK_SAHA.SRC_PROJECT', deger: satir.projeKarsilanan, eksi: false },
     { anahtar: 'UCK_SAHA.SRC_SUPPLIER', deger: satir.tedarikciKarsilanan, eksi: false },
     { anahtar: 'UCK_SAHA.SRC_SENT', deger: satir.projeGonderilen, eksi: true },
+    { anahtar: 'UCK_SAHA.SRC_CLOSED_CRATES', deger: satir.kapaliSandiktakiMiktar, eksi: true },
   ];
   return adaylar.filter(k => !!k.deger);
 }

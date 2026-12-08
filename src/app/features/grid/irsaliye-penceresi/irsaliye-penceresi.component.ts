@@ -49,6 +49,7 @@ import {
   birimToplamiMetni,
   irsaliyeEngelleri,
   irsaliyeGovdesi,
+  irsaliyeKayitAlanlari,
   irsaliyeOzeti,
 } from '../ortak/irsaliye-sepeti';
 
@@ -259,7 +260,7 @@ export class IrsaliyePenceresiComponent implements OnInit, AfterViewInit {
         soforId: sofor.id,
         aciklama: this.aciklama().trim() || null,
         kalemler: govde.kalemler,
-        kayitIdler: govde.kayitIdler,
+        ...irsaliyeKayitAlanlari(govde),
       }));
       return;
     }
@@ -282,7 +283,7 @@ export class IrsaliyePenceresiComponent implements OnInit, AfterViewInit {
       this.api.irsaliyeyeEkle(sefer.id, {
         islemAnahtari: this.anahtarSaglayici()('ek', govde),
         kalemler: govde.kalemler,
-        kayitIdler: govde.kayitIdler,
+        ...irsaliyeKayitAlanlari(govde),
         version: sefer.version,
       }),
     );

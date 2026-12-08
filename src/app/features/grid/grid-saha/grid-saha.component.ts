@@ -51,6 +51,7 @@ import {
   irsaliyeGovdesiHatasi,
   satirSecimi,
   sepetIrsaliyesizEkle,
+  sepetKayitMiktariYaz,
   sepetMiktariYaz,
   sepetSayisi,
   sepeteKayitEkle,
@@ -195,7 +196,8 @@ export class GridSahaComponent implements OnInit {
 
   /** Pencereye verilen anahtar sağlayıcısı (bkz. tekrarAnahtariDurumu). */
   readonly anahtarSaglayici: IrsaliyeAnahtarSaglayici = (kip, govde) => {
-    const anahtar = tekrarAnahtari(this.tekrarAnahtariDurumu(), { kip, kalemler: govde.kalemler, kayitIdler: govde.kayitIdler },
+    const anahtar = tekrarAnahtari(this.tekrarAnahtariDurumu(),
+      { kip, kalemler: govde.kalemler, kayitIdler: govde.kayitIdler, kayitlar: govde.kayitlar },
       () => crypto.randomUUID());
     this.tekrarAnahtariDurumu.set(anahtar);
     return anahtar.anahtar;
@@ -520,6 +522,11 @@ export class GridSahaComponent implements OnInit {
 
   miktarDegisti(olay: { cekiSatiriId: number; metin: string }): void {
     this.sepet.update(s => sepetMiktariYaz(s, olay.cekiSatiriId, olay.metin));
+  }
+
+  /** İrsaliyesiz kayıttan gönderilecek miktar (ürün satırıyla gelen ya da listeden eklenen kayıt). */
+  kayitMiktarDegisti(olay: { kayitId: number; metin: string }): void {
+    this.sepet.update(s => sepetKayitMiktariYaz(s, olay.kayitId, olay.metin));
   }
 
   irsaliyesizDegisti(olay: { cekiSatiriId: number; acik: boolean }): void {

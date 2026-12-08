@@ -46,6 +46,12 @@ export interface SandikDto {
    * (rozet gösterilmez). Onaylı sandık sonradan eklenen madde yüzünden N'den az işaretle de onaylı kalır.
    */
   kaliteMaddeToplam?: number;
+  /**
+   * Sandığı şimdiki kapanışında Grid mi kapattı (C-23; sunucuda `bool GridKapattiMi`): Grid
+   * kartındaki kalite işlemleri yalnız bunda açılır. 3K açıp yeniden kapatınca düşer, sevkte
+   * korunur. Yalnız proje sandık listesinde dolar; başka yanıtta false (gelmeyen alan false sayılır).
+   */
+  gridKapattiMi?: boolean;
   en?: number;
   boy?: number;
   yukseklik?: number;

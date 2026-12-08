@@ -473,7 +473,8 @@
 
 @if (cekmeceAcik() && seferYazabilir()) {
   <app-irsaliye-sepeti [sepet]="sepet()" [engeller]="engeller()" (kapandi)="cekmeceAcik.set(false)"
-    (miktarDegisti)="miktarDegisti($event)" (irsaliyesizDegisti)="irsaliyesizDegisti($event)"
+    (miktarDegisti)="miktarDegisti($event)" (kayitMiktarDegisti)="kayitMiktarDegisti($event)"
+    (irsaliyesizDegisti)="irsaliyesizDegisti($event)"
     (satirCikar)="satirCikar($event)" (kayitCikar)="kayitCikar($event)" (temizle)="sepetiTemizle()"
     (yeniIrsaliyesizEkle)="yeniIrsaliyesizEkle($event)"
     (irsaliyeOlustur)="pencereAc('yeni')" (mevcutaEkle)="pencereAc('ek')" />

@@ -23,7 +23,7 @@ import { StatCardComponent } from '../../../shared/components/stat-card/stat-car
 import {
   ApiResult, SandikDto, LookupResponse, ProjeDropdownDto, aktifSahaProjeleri, birNumaraliSandikMi, onayaAlindi, sandikEksikMetni,
   sandikKaliteOnayMetni, sandikKaliteOnayiBekliyorMu, sandikTarihMetni, hataSorunMetinleri,
-  SANDIK_KALITE_TOPLU_EN_FAZLA
+  SANDIK_KALITE_TOPLU_EN_FAZLA, sandikKaliteDuzeltmeBekliyorMu, sandikKaliteMaddeRozetiVar, sandikKilitliMi,
 } from '../../../shared/models/index';
 import { SandikGeriAcComponent } from '../../../shared/components/sandik-geri-ac/sandik-geri-ac.component';
 import {
@@ -126,6 +126,8 @@ export class UcKSandiklarComponent implements OnInit {
   geriAcilacakSandik = signal<SandikDto | null>(null);
   readonly sandikTarihMetni = sandikTarihMetni;
   readonly sandikEksikMetni = sandikEksikMetni;
+  /** Kartın durum sınıfı için (Hazırlanıyor turuncu; renk ortak kart stilinde, Grid'le aynı). */
+  readonly sandikDurum = SandikDurum;
   readonly sandikKaliteOnayMetni = sandikKaliteOnayMetni;
 
   projeId = signal(0);
@@ -450,13 +452,6 @@ export class UcKSandiklarComponent implements OnInit {
     return map[durum] ?? durum;
   }
 
-  getDurumColor(durum: string): string {
-    const map: Record<string, string> = {
-      Bos: '#94A3B8', Hazirlaniyor: '#FD5812', 'Kapandı': '#25B003', Sevkedildi: '#3584FC',
-    };
-    return map[durum] ?? '#94A3B8';
-  }
-
   getDurumIcon(durum: string): string {
     const map: Record<string, string> = {
       Bos: 'ri-inbox-line', Hazirlaniyor: 'ri-loader-4-line', 'Kapandı': 'ri-lock-line', Sevkedildi: 'ri-truck-line',
@@ -492,10 +487,9 @@ export class UcKSandiklarComponent implements OnInit {
     return sandik.sahaUzerindenSevkEdildiMi === true;
   }
 
+  /** Ortak kural ({@link sandikKilitliMi}); Grid kartının kalite penceresi de bunu kullanır. */
   isSandikKilitli(sandik: SandikDto): boolean {
-    return this.isSandikSahaUzerindenSevkEdildi(sandik) ||
-      this.isSandikSahayaAktarildi(sandik) ||
-      (this.isSandikSevkEdildi(sandik) && !this.isSandikDuzeltmeyeAcik(sandik));
+    return sandikKilitliMi(sandik);
   }
 
   getSandikKilitMesaji(sandik: SandikDto): string {
@@ -511,11 +505,6 @@ export class UcKSandiklarComponent implements OnInit {
   getCardDurumLabel(sandik: SandikDto): string {
     if (this.isSandikSahaUzerindenSevkEdildi(sandik)) return 'SEVK EDİLDİ (SAHA)';
     return this.isSandikSahayaAktarildi(sandik) ? 'SAHAYA AKTARILDI' : this.getDurumLabel(sandik.durumMetni);
-  }
-
-  getCardDurumColor(sandik: SandikDto): string {
-    if (this.isSandikSahaUzerindenSevkEdildi(sandik)) return this.getDurumColor('Sevk Edildi');
-    return this.isSandikSahayaAktarildi(sandik) ? '#0F766E' : this.getDurumColor(sandik.durumMetni);
   }
 
   indirSandikDurumRaporu() {
@@ -548,9 +537,9 @@ export class UcKSandiklarComponent implements OnInit {
     this.kaliteKontrolSandikId.set(sandik.id);
   }
 
-  /** "x/N" rozeti: onaysız, en az bir madde Uygun ve toplam biliniyor (yalnız proje listesinde dolar). */
+  /** "x/N" rozeti (ortak kural; Grid kartıyla aynı). */
   kaliteMaddeRozetiVar(sandik: SandikDto): boolean {
-    return !sandik.kaliteOnayliMi && !!sandik.kaliteMaddeSayisi && !!sandik.kaliteMaddeToplam;
+    return sandikKaliteMaddeRozetiVar(sandik);
   }
 
   kaliteMaddeRozetMetni(sandik: SandikDto): string {
@@ -559,9 +548,9 @@ export class UcKSandiklarComponent implements OnInit {
       .replace('{toplam}', String(sandik.kaliteMaddeToplam ?? 0));
   }
 
-  /** "Düzeltme bekliyor" rozeti: sunucunun kalite durumu (Kapandı sandıkta Uygun değil madde var). */
+  /** "Düzeltme bekliyor" rozeti (ortak kural; Grid kartıyla aynı). */
   kaliteDuzeltmeBekliyor(sandik: SandikDto): boolean {
-    return !sandik.kaliteOnayliMi && sandik.kaliteDurumu === SandikKaliteDurumu.DuzeltmeBekliyor;
+    return sandikKaliteDuzeltmeBekliyorMu(sandik);
   }
 
   kaliteDuzeltmeIpucu(sandik: SandikDto): string {

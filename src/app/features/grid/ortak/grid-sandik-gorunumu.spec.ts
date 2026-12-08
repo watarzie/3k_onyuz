@@ -121,6 +121,24 @@ describe('Grid sandık görünümü yardımcıları', () => {
       ]);
     });
 
+    it('kapanma zamanı ve eksik sayıları sandık kaydından gelir; kayıtsız kartta ve kapanış yanıtında yoktur', () => {
+      const kapanislar: GridSandikKapanisDurumuDto[] = [
+        { sandikId: 8, sandikNo: '8', durumId: SandikDurum.Hazirlaniyor, kapatilabilir: true, neden: null },
+      ];
+      const kartlar = gridSandikKartlari([
+        sandik(1, '1', {
+          durumId: SandikDurum.Hazir, kapanmaTarihi: '2026-12-01T09:15:00', eksikUrunSayisi: 2, eksikAdet: 3.5,
+        }),
+        sandik(2, '2', { eksikUrunSayisi: 0, eksikAdet: 0 }),
+      ], [satir('1', GridDurum.GridKapandi), satir('9', GridDurum.Gelmedi)], kapanislar);
+      expect(kartlar.map(k => [k.sandikNo, k.kapanmaTarihi, k.eksik])).toEqual([
+        ['1', '2026-12-01T09:15:00', { urun: 2, adet: 3.5 }],
+        ['2', null, null],
+        ['8', null, null],
+        ['9', null, null],
+      ]);
+    });
+
     it('karar yokken (izin yok / gelmedi) hiçbir kart kapatılabilir değildir ve karar null kalır', () => {
       const kartlar = gridSandikKartlari([sandik(1, '1')], [satir('1', GridDurum.GridKapandi)], null);
       expect(kartlar[0].kapatilabilir).toBeFalse();

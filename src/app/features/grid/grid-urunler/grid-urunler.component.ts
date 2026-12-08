@@ -21,7 +21,7 @@ import {
 } from '../../../shared/components/urun-bilgisi-duzenle/urun-bilgisi-duzenle.component';
 import {
   GridUrunDto, GridDurumGuncelleDto, ProjeDropdownDto, CekiSatiriAnaVeriGuncelleDto, SahaTamamlamaIzDto,
-  GridSandikKapanisDurumuDto, SandikDto, onayaAlindi,
+  GridSandikKapanisDurumuDto, SandikDto, SandikKaliteBaglami, onayaAlindi,
 } from '../../../shared/models/index';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import {
@@ -307,6 +307,22 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
    */
   canSandikKapat = computed(() =>
     this.permissions.hasAccess(this.activeMenuKod) && this.permissions.canWrite(YETKI.SANDIK.GRID_SANDIK_KAPAT));
+  // ===== Grid'den sandık kalite kontrolü (C-23) =====
+  /**
+   * Sandık kartlarındaki Kalite Kontrol penceresinin bağlamı: okuma tipin Grid R'sini (rota menü kodu) ister; yoksa
+   * düğme yok.
+   */
+  sandikKaliteBaglami = computed<SandikKaliteBaglami | null>(() =>
+    this.permissions.hasAccess(this.activeMenuKod)
+      ? { tur: 'grid', projeId: this.projeId(), gridMenuKod: this.activeMenuKod }
+      : null);
+  /**
+   * Sonuç verme ve onay: tipin Grid R'si ve grid-sandik-kalite-onayi W (sunucunun komut izni); sandığı Grid'in
+   * kapatması ayrıca kartta ve pencerede denetlenir.
+   */
+  canSandikKaliteOnayla = computed(() =>
+    this.permissions.hasAccess(this.activeMenuKod) &&
+    this.permissions.canWrite(YETKI.SANDIK.GRID_SANDIK_KALITE_ONAYI));
   /** Süzgeçte seçili sandık; kimlik numarayla değil projenin sandık listesinden bulunur. */
   seciliSandik = computed(() => {
     const sandikNo = this.normalizeSandikNo(this.selectedSandikNo());

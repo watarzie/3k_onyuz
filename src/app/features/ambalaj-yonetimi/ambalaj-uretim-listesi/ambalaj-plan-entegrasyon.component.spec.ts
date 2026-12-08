@@ -11,11 +11,15 @@ import { PermissionService } from '../../../core/services/permission.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AmbalajUretimPlanDto } from '../../../shared/models';
+import { AMBALAJ_YETKI } from '../../../core/constants/yetki-kodlari';
 
 describe('Üretim planı tek temalı seçim akışı', () => {
   let plans: jasmine.SpyObj<AmbalajService>;
   let lifecycle: jasmine.SpyObj<AmbalajYasamDongusuService>;
+  /** Yazma (W) izni verilen sekmeler; W okumayı da kapsar. */
   const allowed = new Set<string>();
+  /** Yalnız okuma (R) izni verilen sekmeler. */
+  const okunan = new Set<string>();
   const plan: AmbalajUretimPlanDto = {
     projeId: 1,
     projeNo: 'SENTETIK',
@@ -71,16 +75,8 @@ describe('Üretim planı tek temalı seçim akışı', () => {
   };
   beforeEach(() => {
     allowed.clear();
-    [
-      'ambalaj-plan-olustur',
-      'ambalaj-form-olustur',
-      'ambalaj-form-goruntule',
-      'ambalaj-durum-duzenle',
-      'ambalaj-uretimi-tamamla',
-      'ambalaj-durumu-geri-al',
-      'ambalaj-m3-goruntule',
-      'ambalaj-olcu-goruntule',
-    ].forEach((x) => allowed.add(x));
+    okunan.clear();
+    allowed.add(AMBALAJ_YETKI.SekmeUretim);
     plans = jasmine.createSpyObj('AmbalajService', ['planKaydet', 'ambalajKarariKaydet']);
     plans.planKaydet.and.returnValue(of({ isSuccess: true, statusCode: 202 }));
     lifecycle = jasmine.createSpyObj('AmbalajYasamDongusuService', [
@@ -104,7 +100,7 @@ describe('Üretim planı tek temalı seçim akışı', () => {
           provide: PermissionService,
           useValue: {
             loaded: () => true,
-            hasAccess: (key: string) => allowed.has(key),
+            hasAccess: (key: string) => allowed.has(key) || okunan.has(key),
             canWrite: (key: string) => allowed.has(key),
           },
         },
@@ -252,7 +248,6 @@ describe('Üretim planı tek temalı seçim akışı', () => {
   });
 
   it('normal çekmecede İlave ve İç kayıtlar rozetle görünür; varsayılan seçim Normal grupta kalır, form ve "Yapılmaz" çalışır (707-02)', () => {
-    allowed.add('ambalaj-haric-tut');
     plans.ambalajKarariKaydet.and.returnValue(of({ isSuccess: true, statusCode: 202 }));
     const fixture = TestBed.createComponent(AmbalajUretimListesiComponent);
     fixture.componentInstance.planOpen.set(true);
@@ -310,13 +305,39 @@ describe('Üretim planı tek temalı seçim akışı', () => {
     expect(component.tamamlamaEngelleri()!.engeller.map((e) => e.kayitId)).toEqual([90]);
   });
 
-  it('ölçü/m³ ve tamamlama izni olmayan kullanıcıda alanlar ve işlem gizlenir', () => {
-    allowed.delete('ambalaj-m3-goruntule');
-    allowed.delete('ambalaj-olcu-goruntule');
-    allowed.delete('ambalaj-uretimi-tamamla');
-    const { drawer } = render();
-    expect(drawer.querySelector('.complete-action')).toBeNull();
-    expect(drawer.textContent).not.toContain('2000 × 1200 × 1800');
-    expect(drawer.textContent).not.toContain('1.250');
+  it('Üretim R olan kullanıcı ölçü ve m³ görür; yazma düğmeleri gizlenir, seçim kapalıdır', () => {
+    allowed.clear();
+    okunan.add(AMBALAJ_YETKI.SekmeUretim);
+    const { drawer, child } = render();
+    expect(drawer.textContent).toContain('2000 × 1200 × 1800');
+    expect(drawer.textContent).toContain('1.250');
+    expect(drawer.querySelector('.plan-toolbar .primary-action')).toBeNull();
+    expect((drawer.querySelector('.plan-toolbar input') as HTMLInputElement).readOnly).toBeTrue();
+    expect(child.secimYetkili()).toBeFalse();
+    expect((drawer.querySelector('.crate-table tbody input') as HTMLInputElement).disabled).toBeTrue();
+    expect(drawer.querySelector('.lifecycle-controls .primary-action')).toBeNull();
+  });
+
+  it('manuel kalemde düzenle Üretim W, sil Üretim W ve kritik işlem W ister', () => {
+    const manuelli = (): AmbalajUretimPlanDto => ({
+      ...structuredClone(plan),
+      kalemler: [{ ...plan.kalemler[0], id: 21, kaynakSandikId: undefined, tur: 2, sandikNo: 'M-1', ad: 'Manuel' }],
+    });
+    const fixture = TestBed.createComponent(AmbalajUretimListesiComponent);
+    fixture.componentInstance.planOpen.set(true);
+    fixture.componentInstance.planGrup.set(2);
+    fixture.componentInstance.plan.set(manuelli());
+    fixture.detectChanges();
+    const eylemler = () => fixture.nativeElement.querySelector('.crate-row-actions') as HTMLElement;
+    expect(eylemler().querySelector('[title="Düzenle"]')).not.toBeNull();
+    expect(eylemler().querySelector('.danger')).toBeNull();
+
+    allowed.add(AMBALAJ_YETKI.KritikIslem);
+    const kritikli = TestBed.createComponent(AmbalajUretimListesiComponent);
+    kritikli.componentInstance.planOpen.set(true);
+    kritikli.componentInstance.planGrup.set(2);
+    kritikli.componentInstance.plan.set(manuelli());
+    kritikli.detectChanges();
+    expect((kritikli.nativeElement as HTMLElement).querySelector('.crate-row-actions .danger')).not.toBeNull();
   });
 });

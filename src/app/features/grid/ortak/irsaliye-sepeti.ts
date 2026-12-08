@@ -1,4 +1,11 @@
-import { GridIrsaliyeEngeli, GridIrsaliyeKalemi, GridSahaUrunDto, GridSevkKaydi } from '../../../shared/models/index';
+import {
+  GridIrsaliyeEngeli,
+  GridIrsaliyeKalemi,
+  GridIrsaliyeKayitSecimi,
+  GridIrsaliyesizKayit,
+  GridSahaUrunDto,
+  GridSevkKaydi,
+} from '../../../shared/models/index';
 
 /**
  * İrsaliye isteğinin sınırları (sunucudaki doğrulamanın aynası). Kalem/kayıt üst sınırı arka uçta ölçüme göre belirlenir;
@@ -45,6 +52,11 @@ export interface SepetKalemi {
   readonly irsaliyesizKayitIdler: readonly number[];
   /** Sepete alındıktan sonra satırda beliren irsaliyesiz kayıtlar ("yeni irsaliyesiz kayıt var (N)"; elle eklenir). */
   readonly yeniIrsaliyesizKayitIdler: readonly number[];
+  /**
+   * Satırın sunucudaki güncel irsaliyesiz kayıtları miktarlarıyla (tazelemede yenilenir). Seçilen kaydın en çok
+   * gönderilebilecek miktarı (kaydın tamamı) buradan okunur; miktarı bilinmeyen kaydın tamamı gider.
+   */
+  readonly irsaliyesizKayitlar: readonly GridIrsaliyesizKayit[];
   /** Satırın sunucudaki güncel irsaliyesiz toplamı (yeni kayıtlar eklenince miktar budur). */
   readonly irsaliyesizSatirMiktari: number;
   /** "İrsaliyesiz X adedi de ekle" (varsayılan açık). */
@@ -53,7 +65,10 @@ export interface SepetKalemi {
   readonly bulunamadi: boolean;
 }
 
-/** "İrsaliyesiz sevk kayıtları" listesinden sepete alınan kayıt; tamamı irsaliyeye girer, miktarı değişmez. */
+/**
+ * "İrsaliyesiz sevk kayıtları" listesinden sepete alınan kayıt. Varsayılan olarak tamamı (`miktar`) irsaliyeye girer;
+ * daha azı yazılırsa (`IrsaliyeSepeti.kayitMiktarlari`) gönderilmeyen kısmın sevki geri alınır ve Grid'de bekler (GN-43).
+ */
 export interface SepetKaydi {
   readonly kayitId: number;
   readonly cekiSatiriId: number | null;
@@ -72,9 +87,15 @@ export interface SepetKaydi {
 export interface IrsaliyeSepeti {
   readonly kalemler: readonly SepetKalemi[];
   readonly kayitlar: readonly SepetKaydi[];
+  /**
+   * İrsaliyesiz kayıtlar için elle yazılan gönderilecek miktar (kayıt kimliği → ekran dilindeki metin). Yazılmayan kaydın
+   * tamamı gider. Kayıt hem ürün satırıyla hem listeden sepetteyse tek değer kullanılır; tazeleme metni korur, kayıt
+   * sepetten tümüyle çıkınca metni de düşer.
+   */
+  readonly kayitMiktarlari: Readonly<Record<number, string>>;
 }
 
-export const BOS_SEPET: IrsaliyeSepeti = { kalemler: [], kayitlar: [] };
+export const BOS_SEPET: IrsaliyeSepeti = { kalemler: [], kayitlar: [], kayitMiktarlari: {} };
 
 /** Metindeki sınır yer tutucularını ({kalem}, {kayit}) tek kaynaktaki sabitle doldurur. */
 export function sinirMetni(metin: string): string {
@@ -149,6 +170,60 @@ export function irsaliyeMiktariCoz(metin: string, girebilir: number, dil: string
   return { gecerli: true, deger };
 }
 
+/** Dört ondalıkta `deger` < `tamami` mı (kaydın bir kısmı mı seçildi). */
+function tamamindanAz(deger: number, tamami: number): boolean {
+  return Math.round(deger * 1e4) < Math.round(tamami * 1e4);
+}
+
+/** Ürün satırıyla gelen irsaliyesiz kaydın miktarı (kaydın tamamı); sunucu bildirmediyse null. */
+export function kalemKayitMiktari(kalem: Pick<SepetKalemi, 'irsaliyesizKayitlar'>, kayitId: number): number | null {
+  return kalem.irsaliyesizKayitlar.find((k) => k.kayitId === kayitId)?.miktar ?? null;
+}
+
+/** Kutudaki metin: elle yazılan ya da (yazılmadıysa) kaydın tamamı. */
+export function kayitMiktarMetni(
+  metinler: IrsaliyeSepeti['kayitMiktarlari'],
+  kayitId: number,
+  tamami: number,
+  dil: string,
+): string {
+  return metinler[kayitId] ?? irsaliyeMiktarGirdisi(tamami, dil);
+}
+
+/**
+ * İrsaliyesiz kayıttan gönderilecek miktar: yazılmadıysa kaydın tamamı; yazıldıysa `irsaliyeMiktariCoz` kuralları ve
+ * en çok kaydın miktarı (aşarsa kayda özgü hata). Kesin karar sunucunundur (aşan miktar ve kısmi geri alma engeli 409).
+ */
+export function kayitMiktariCoz(
+  metinler: IrsaliyeSepeti['kayitMiktarlari'],
+  kayitId: number,
+  tamami: number,
+  dil: string,
+): IrsaliyeMiktarSonucu {
+  const metin = metinler[kayitId];
+  if (metin === undefined) return { gecerli: true, deger: tamami };
+  const sonuc = irsaliyeMiktariCoz(metin, tamami, dil);
+  if (!sonuc.gecerli && sonuc.hata === 'GRID_SAHA.IRS_MIKTAR_FAZLA') {
+    return { gecerli: false, hata: 'GRID_SAHA.IRS_KAYIT_MIKTAR_FAZLA' };
+  }
+  return sonuc;
+}
+
+/**
+ * Kayıttan tamamından az yazıldıysa gönderilmeyen (sevki geri alınıp Grid'de bekleyecek) miktar; yalnız ekran ipucu.
+ * Tamamı, geçersiz miktar ya da yazılmamışsa null.
+ */
+export function kayitKalanMiktari(
+  metinler: IrsaliyeSepeti['kayitMiktarlari'],
+  kayitId: number,
+  tamami: number,
+  dil: string,
+): number | null {
+  const sonuc = kayitMiktariCoz(metinler, kayitId, tamami, dil);
+  if (!sonuc.gecerli || !tamamindanAz(sonuc.deger, tamami)) return null;
+  return Number((tamami - sonuc.deger).toFixed(IRSALIYE_SINIRI.ondalik));
+}
+
 // ----- Sepet işlemleri (saf; yeni sepet döndürür) -----
 
 export function sepetSayisi(sepet: IrsaliyeSepeti): number {
@@ -177,6 +252,7 @@ export function sepeteSatirEkle(sepet: IrsaliyeSepeti, satir: GridSahaUrunDto, d
     irsaliyesizMiktar: satir.irsaliyesizYoldaMiktar,
     irsaliyesizKayitIdler: [...satir.irsaliyesizKayitIdler],
     yeniIrsaliyesizKayitIdler: [],
+    irsaliyesizKayitlar: [...(satir.irsaliyesizKayitlar ?? [])],
     irsaliyesizSatirMiktari: satir.irsaliyesizYoldaMiktar,
     irsaliyesizEkle: irsaliyesizBaglanabilir(satir),
     bulunamadi: false,
@@ -185,7 +261,7 @@ export function sepeteSatirEkle(sepet: IrsaliyeSepeti, satir: GridSahaUrunDto, d
 }
 
 export function sepettenSatirCikar(sepet: IrsaliyeSepeti, cekiSatiriId: number): IrsaliyeSepeti {
-  return { ...sepet, kalemler: sepet.kalemler.filter((k) => k.cekiSatiriId !== cekiSatiriId) };
+  return kayitMiktarlariniBuda({ ...sepet, kalemler: sepet.kalemler.filter((k) => k.cekiSatiriId !== cekiSatiriId) });
 }
 
 /** İrsaliyesiz sevk kaydını sepete ekler (zaten varsa sepet aynen döner). */
@@ -207,7 +283,32 @@ export function sepeteKayitEkle(sepet: IrsaliyeSepeti, kayit: GridSevkKaydi): Ir
 }
 
 export function sepettenKayitCikar(sepet: IrsaliyeSepeti, kayitId: number): IrsaliyeSepeti {
-  return { ...sepet, kayitlar: sepet.kayitlar.filter((k) => k.kayitId !== kayitId) };
+  return kayitMiktarlariniBuda({ ...sepet, kayitlar: sepet.kayitlar.filter((k) => k.kayitId !== kayitId) });
+}
+
+/**
+ * Sepette artık hiçbir yerde (listeden eklenen kayıtlar ve ürün satırlarının irsaliyesiz kümeleri) olmayan kayıtların
+ * elle yazılmış miktarını düşürür: kayıt yeniden eklenirse varsayılan yine tamamıdır.
+ */
+function kayitMiktarlariniBuda(sepet: IrsaliyeSepeti): IrsaliyeSepeti {
+  const anahtarlar = Object.keys(sepet.kayitMiktarlari);
+  if (!anahtarlar.length) return sepet;
+  const sepettekiler = new Set(sepet.kayitlar.map((k) => k.kayitId));
+  for (const k of sepet.kalemler) k.irsaliyesizKayitIdler.forEach((id) => sepettekiler.add(id));
+  const kalanlar = anahtarlar.filter((id) => sepettekiler.has(Number(id)));
+  if (kalanlar.length === anahtarlar.length) return sepet;
+  return {
+    ...sepet,
+    kayitMiktarlari: Object.fromEntries(kalanlar.map((id) => [id, sepet.kayitMiktarlari[Number(id)]])),
+  };
+}
+
+/**
+ * İrsaliyesiz kayıttan gönderilecek miktar (elle). Kaydın listeden mi ürün satırıyla mı geldiğinden bağımsızdır; iki
+ * yerde birden görünen kayıt aynı değeri gösterir.
+ */
+export function sepetKayitMiktariYaz(sepet: IrsaliyeSepeti, kayitId: number, metin: string): IrsaliyeSepeti {
+  return { ...sepet, kayitMiktarlari: { ...sepet.kayitMiktarlari, [kayitId]: metin } };
 }
 
 function kalemGuncelle(sepet: IrsaliyeSepeti, cekiSatiriId: number, degisim: Partial<SepetKalemi>): IrsaliyeSepeti {
@@ -242,7 +343,8 @@ export function sepetYeniIrsaliyesizEkle(sepet: IrsaliyeSepeti, cekiSatiriId: nu
  * Listede yeniden görünen satırların sunucu değerlerini (girebilir, engel, irsaliyesiz kayıtlar) sepete yansıtır.
  * Miktar elle değiştirilmediyse yeni girebilir miktar (tamamı) yazılır; elle yazılan korunur (yeni sınırı aşarsa satır
  * hatası çıkar). İrsaliyesiz kümesi büyümez: yalnız sepete alınırken olan ve hâlâ satırda bulunan kayıtlar kalır, yeni
- * gelenler "yeni irsaliyesiz kayıt" olarak ayrılır; bağlanacak kayıt kalmadıysa "irsaliyesiz de ekle" kapanır.
+ * gelenler "yeni irsaliyesiz kayıt" olarak ayrılır; bağlanacak kayıt kalmadıysa "irsaliyesiz de ekle" kapanır. Kayıtların
+ * miktarları (en çok gönderilebilecek) yenilenir; kayıtlara elle yazılan miktarlar korunur (satırdan düşen kaydınki düşer).
  */
 export function sepetiTazele(sepet: IrsaliyeSepeti, satirlar: readonly GridSahaUrunDto[], dil: string): IrsaliyeSepeti {
   if (!sepet.kalemler.length) return sepet;
@@ -270,12 +372,13 @@ export function sepetiTazele(sepet: IrsaliyeSepeti, satirlar: readonly GridSahaU
       irsaliyesizMiktar: yeniler.length ? null : satir.irsaliyesizYoldaMiktar,
       irsaliyesizKayitIdler: kalanlar,
       yeniIrsaliyesizKayitIdler: yeniler,
+      irsaliyesizKayitlar: [...(satir.irsaliyesizKayitlar ?? [])],
       irsaliyesizSatirMiktari: satir.irsaliyesizYoldaMiktar,
       irsaliyesizEkle: k.irsaliyesizEkle && kalanlar.length > 0,
       bulunamadi: false,
     };
   });
-  return degisti ? { ...sepet, kalemler } : sepet;
+  return degisti ? kayitMiktarlariniBuda({ ...sepet, kalemler }) : sepet;
 }
 
 /** 403 sonrası denetimin sonucu: sunucuda bulunamayan satır ve kayıtlar işaretlenir (diğerlerinin işareti kalkar). */
@@ -285,6 +388,7 @@ export function sepetteBulunamayanlariIsaretle(
   kayitlar: ReadonlySet<number>,
 ): IrsaliyeSepeti {
   return {
+    ...sepet,
     kalemler: sepet.kalemler.map((k) => ({ ...k, bulunamadi: satirlar.has(k.cekiSatiriId) })),
     kayitlar: sepet.kayitlar.map((k) => ({ ...k, bulunamadi: kayitlar.has(k.kayitId) })),
   };
@@ -292,47 +396,128 @@ export function sepetteBulunamayanlariIsaretle(
 
 // ----- Doğrulama, gövde, özet -----
 
-/** Kalemin hatası (çeviri anahtarı) ya da null: yeni sevk varsa miktar; yoksa gönderilecek irsaliyesiz kayıt olmalı. */
-export function sepetKalemHatasi(kalem: SepetKalemi, dil: string): string | null {
+/**
+ * Kalemin hatası (çeviri anahtarı) ya da null: yeni sevk varsa miktar; (açıksa) irsaliyesiz kayıtlarına yazılan miktarlar;
+ * yeni sevk yoksa gönderilecek irsaliyesiz kayıt olmalı.
+ */
+export function sepetKalemHatasi(
+  kalem: SepetKalemi,
+  dil: string,
+  metinler: IrsaliyeSepeti['kayitMiktarlari'] = {},
+): string | null {
   if (kalem.bulunamadi) return 'GRID_SAHA.IRS_BULUNAMADI';
-  if (yeniSevkVar(kalem)) {
+  const yeni = yeniSevkVar(kalem);
+  if (yeni) {
     const sonuc = irsaliyeMiktariCoz(kalem.miktarMetni, kalem.girebilir, dil);
-    return sonuc.gecerli ? null : sonuc.hata;
+    if (!sonuc.gecerli) return sonuc.hata;
   }
+  if (kalem.irsaliyesizEkle) {
+    for (const id of kalem.irsaliyesizKayitIdler) {
+      const tamami = kalemKayitMiktari(kalem, id);
+      if (tamami === null) continue;
+      const sonuc = kayitMiktariCoz(metinler, id, tamami, dil);
+      if (!sonuc.gecerli) return sonuc.hata;
+    }
+  }
+  if (yeni) return null;
   return kalem.irsaliyesizEkle && kalem.irsaliyesizKayitIdler.length ? null : 'GRID_SAHA.IRS_KALEM_BOS';
 }
 
-/** İrsaliye isteğinin satır kısmı: kalemler (yeni sevkler) ve bağlanacak kayıt kimlikleri (tekrarsız). */
+/** Listeden eklenen kaydın hatası (çeviri anahtarı) ya da null: bulunamadı ya da yazılan miktar geçersiz. */
+export function sepetKayitHatasi(
+  kayit: SepetKaydi,
+  dil: string,
+  metinler: IrsaliyeSepeti['kayitMiktarlari'] = {},
+): string | null {
+  if (kayit.bulunamadi) return 'GRID_SAHA.IRS_BULUNAMADI';
+  const sonuc = kayitMiktariCoz(metinler, kayit.kayitId, kayit.miktar, dil);
+  return sonuc.gecerli ? null : sonuc.hata;
+}
+
+/**
+ * Yazılan miktar irsaliyeye girebilir miktarın tamamından azsa Grid'de bekleyecek kalan (yalnız
+ * ekran ipucu; miktar kararı sunucunundur). Yeni sevk yoksa, miktar geçersizse ya da tamamı
+ * yazıldıysa null.
+ */
+export function sepetKalanMiktari(kalem: SepetKalemi, dil: string): number | null {
+  if (!yeniSevkVar(kalem)) return null;
+  const sonuc = irsaliyeMiktariCoz(kalem.miktarMetni, kalem.girebilir, dil);
+  if (!sonuc.gecerli) return null;
+  const kalan = Number((kalem.girebilir - sonuc.deger).toFixed(IRSALIYE_SINIRI.ondalik));
+  return kalan > 0 ? kalan : null;
+}
+
+/**
+ * İrsaliye isteğinin satır kısmı: kalemler (yeni sevkler), tamamı bağlanacak kayıt kimlikleri ve bir kısmı bağlanacak
+ * kayıtlar (GN-43). Bir kayıt yalnız birinde bulunur (sunucu iki listede aynı kaydı 400 ile reddeder); tamamı seçilen
+ * kayıt her zaman `kayitIdler`'dedir, böylece kısmi seçim yoksa gövde eski gövdeyle aynıdır.
+ */
 export interface IrsaliyeGovdesi {
   readonly kalemler: GridIrsaliyeKalemi[];
   readonly kayitIdler: number[];
+  readonly kayitlar: GridIrsaliyeKayitSecimi[];
 }
 
-/** Sepetin gövdesi; bir kalem hatalıysa null (gönderilmez). */
+/** Sepetin gövdesi; bir kalem ya da kayıt hatalıysa null (gönderilmez). */
 export function irsaliyeGovdesi(sepet: IrsaliyeSepeti, dil: string): IrsaliyeGovdesi | null {
   const kalemler: GridIrsaliyeKalemi[] = [];
-  const kayitlar = new Set<number>();
+  // Kayıt → bir kısmıysa gidecek miktar, tamamıysa null (eklenme sırası korunur, tekrarsız).
+  const secimler = new Map<number, number | null>();
+  // Satırın bildirmediği kayıt miktarı listeden de eklenmişse oradan bilinir.
+  const listedekiler = new Map(sepet.kayitlar.map((k) => [k.kayitId, k.miktar] as const));
+  const kayitSec = (kayitId: number, tamami: number | null): boolean => {
+    if (secimler.has(kayitId)) return true;
+    if (tamami === null) {
+      secimler.set(kayitId, null);
+      return true;
+    }
+    const sonuc = kayitMiktariCoz(sepet.kayitMiktarlari, kayitId, tamami, dil);
+    if (!sonuc.gecerli) return false;
+    secimler.set(kayitId, tamamindanAz(sonuc.deger, tamami) ? sonuc.deger : null);
+    return true;
+  };
   for (const k of sepet.kalemler) {
-    if (sepetKalemHatasi(k, dil)) return null;
+    if (sepetKalemHatasi(k, dil, sepet.kayitMiktarlari)) return null;
     if (yeniSevkVar(k)) {
       const sonuc = irsaliyeMiktariCoz(k.miktarMetni, k.girebilir, dil);
       if (sonuc.gecerli) kalemler.push({ cekiSatiriId: k.cekiSatiriId, miktar: sonuc.deger });
     }
-    if (k.irsaliyesizEkle) k.irsaliyesizKayitIdler.forEach((id) => kayitlar.add(id));
+    if (k.irsaliyesizEkle) {
+      for (const id of k.irsaliyesizKayitIdler) {
+        if (!kayitSec(id, kalemKayitMiktari(k, id) ?? listedekiler.get(id) ?? null)) return null;
+      }
+    }
   }
-  if (sepet.kayitlar.some((k) => k.bulunamadi)) return null;
-  sepet.kayitlar.forEach((k) => kayitlar.add(k.kayitId));
-  return { kalemler, kayitIdler: [...kayitlar] };
+  for (const k of sepet.kayitlar) {
+    if (k.bulunamadi || !kayitSec(k.kayitId, k.miktar)) return null;
+  }
+  const kayitIdler: number[] = [];
+  const kayitlar: GridIrsaliyeKayitSecimi[] = [];
+  for (const [kayitId, miktar] of secimler) {
+    if (miktar === null) kayitIdler.push(kayitId);
+    else kayitlar.push({ kayitId, miktar });
+  }
+  return { kalemler, kayitIdler, kayitlar };
 }
 
-/** Gövdenin gönderilemez olma nedeni (çeviri anahtarı) ya da null. */
+/** Gövdenin gönderilemez olma nedeni (çeviri anahtarı) ya da null. Kayıt sınırı iki listenin toplamına uygulanır. */
 export function irsaliyeGovdesiHatasi(govde: IrsaliyeGovdesi | null): string | null {
   if (!govde) return 'GRID_SAHA.IRS_SEPET_HATALI';
-  if (!govde.kalemler.length && !govde.kayitIdler.length) return 'GRID_SAHA.IRS_SEPET_SECIM_YOK';
-  if (govde.kalemler.length > IRSALIYE_SINIRI.kalem || govde.kayitIdler.length > IRSALIYE_SINIRI.kayit) {
+  const kayitSayisi = govde.kayitIdler.length + govde.kayitlar.length;
+  if (!govde.kalemler.length && !kayitSayisi) return 'GRID_SAHA.IRS_SEPET_SECIM_YOK';
+  if (govde.kalemler.length > IRSALIYE_SINIRI.kalem || kayitSayisi > IRSALIYE_SINIRI.kayit) {
     return 'GRID_SAHA.IRS_SEPET_SINIR';
   }
   return null;
+}
+
+/** İstek gövdesinin kayıt kısmı: `kayitlar` yalnız kısmi seçim varsa gönderilir (yoksa gövde eski gövdeyle aynıdır). */
+export function irsaliyeKayitAlanlari(
+  govde: IrsaliyeGovdesi,
+): { kayitIdler: number[]; kayitlar?: GridIrsaliyeKayitSecimi[] } {
+  return govde.kayitlar.length
+    ? { kayitIdler: govde.kayitIdler, kayitlar: govde.kayitlar }
+    : { kayitIdler: govde.kayitIdler };
 }
 
 export interface BirimToplami {
@@ -357,8 +542,9 @@ export interface IrsaliyeOzeti {
 }
 
 /**
- * Sepetin özeti. Miktar = yeni sevk miktarı + (açıksa) satırın irsaliyesiz kayıtları + listeden eklenen kayıtlar; bir
- * kayıt hem satırın irsaliyesizlerinde hem listeden eklenmişse bir kez sayılır. Projeler eklenme sırasıyla gelir.
+ * Sepetin özeti. Miktar = yeni sevk miktarı + (açıksa) satırın irsaliyesiz kayıtlarından gidecek miktar + listeden eklenen
+ * kayıtlardan gidecek miktar (yazılmadıysa kaydın tamamı); bir kayıt hem satırın irsaliyesizlerinde hem listeden
+ * eklenmişse bir kez sayılır. Projeler eklenme sırasıyla gelir.
  */
 export function irsaliyeOzeti(sepet: IrsaliyeSepeti, dil: string): IrsaliyeOzeti {
   type Grup = { projeNo: string; projeTipiId: number; anahtarlar: Set<string>; toplam: Map<string, number> };
@@ -385,7 +571,15 @@ export function irsaliyeOzeti(sepet: IrsaliyeSepeti, dil: string): IrsaliyeOzeti
       if (sonuc.gecerli) miktar += sonuc.deger;
     }
     if (k.irsaliyesizEkle && k.irsaliyesizKayitIdler.length) {
-      if (k.irsaliyesizMiktar === null) eksikMiktar = true;
+      const tamamlar = k.irsaliyesizKayitIdler.map((id) => kalemKayitMiktari(k, id));
+      if (tamamlar.every((t): t is number => t !== null)) {
+        // Kayıt miktarları biliniyor: her kayıttan gidecek (yazılan ya da tamamı) miktar.
+        k.irsaliyesizKayitIdler.forEach((id, i) => {
+          if (sayilanKayitlar.has(id)) return;
+          const sonuc = kayitMiktariCoz(sepet.kayitMiktarlari, id, tamamlar[i], dil);
+          if (sonuc.gecerli) miktar += sonuc.deger;
+        });
+      } else if (k.irsaliyesizMiktar === null) eksikMiktar = true;
       else miktar += k.irsaliyesizMiktar;
       k.irsaliyesizKayitIdler.forEach((id) => sayilanKayitlar.add(id));
     }
@@ -394,7 +588,9 @@ export function irsaliyeOzeti(sepet: IrsaliyeSepeti, dil: string): IrsaliyeOzeti
   for (const k of sepet.kayitlar) {
     if (sayilanKayitlar.has(k.kayitId)) continue;
     sayilanKayitlar.add(k.kayitId);
-    ekle(k.projeNo, k.projeTipiId, k.cekiSatiriId != null ? `s${k.cekiSatiriId}` : `k${k.kayitId}`, k.birim, k.miktar);
+    const sonuc = kayitMiktariCoz(sepet.kayitMiktarlari, k.kayitId, k.miktar, dil);
+    ekle(k.projeNo, k.projeTipiId, k.cekiSatiriId != null ? `s${k.cekiSatiriId}` : `k${k.kayitId}`, k.birim,
+      sonuc.gecerli ? sonuc.deger : 0);
   }
   const toplamlar = (harita: Map<string, number>): BirimToplami[] =>
     [...harita.entries()].map(([birim, miktar]) => ({ birim, miktar: Number(miktar.toFixed(IRSALIYE_SINIRI.ondalik)) }));

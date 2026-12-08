@@ -8,12 +8,23 @@ import { LookupService } from '../../../core/services/lookup.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
-import { SandikDto, sandikEksikMetni, sandikTarihMetni } from '../../../shared/models/index';
+import {
+  SandikDto, sandikEksikMetni, sandikOlcuMetni, sandikTarihMetni,
+} from '../../../shared/models/index';
+import { sandikNoSirasiyla } from '../../../shared/utils/sandik-no';
 import { SandikTipi, DepoLokasyon, ProjeTipi } from '../../../core/constants/enums';
 import { projeTipiBaglami, rotaProjeTipi } from '../../../core/constants/proje-tipi';
 import { ConfirmService, duzMetin } from '../../../core/services/confirm.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
+
+/** Tablo satırı: sandık ve ekrana hazır ölçü metni (null: ölçü girilmemiş). */
+interface SandikListeSatiri {
+  s: SandikDto;
+  olcu: string | null;
+  /** Arama metni: sandık no, durum ve ölçü (Türkçe küçük harf). */
+  arama: string;
+}
 
 @Component({
   selector: 'app-sandik-listesi',
@@ -33,9 +44,28 @@ export class SandikListesiComponent implements OnInit {
 
   projeId = signal(0);
   sandiklar = signal<SandikDto[]>([]);
-  filteredSandiklar = signal<SandikDto[]>([]);
   loading = signal(true);
   searchTerm = signal('');
+
+  /** Sunucu sırası metin sırası olabilir; liste her zaman doğal sandık no sırasıyla (2 < 10). */
+  private readonly satirlar = computed<SandikListeSatiri[]>(() =>
+    sandikNoSirasiyla(this.sandiklar()).map((s) => {
+      const olcu = sandikOlcuMetni(s);
+      const arama = [s.sandikNo, this.getEtkinDurumMetni(s), olcu ?? '']
+        .join(' ')
+        .toLocaleLowerCase('tr-TR');
+      return { s, olcu, arama };
+    }),
+  );
+
+  /**
+   * Aramayla süzülen satırlar; sandık no, durum ya da ölçü (ör. "1400") eşleşir. Liste tamdır,
+   * sayfalama yoktur.
+   */
+  filteredSandiklar = computed<SandikListeSatiri[]>(() => {
+    const terim = this.searchTerm();
+    return terim ? this.satirlar().filter((x) => x.arama.includes(terim)) : this.satirlar();
+  });
 
   // Sandık Ekleme Modal
   showEkleModal = signal(false);
@@ -91,25 +121,12 @@ export class SandikListesiComponent implements OnInit {
       this.loading.set(false);
       if (res.isSuccess && res.value) {
         this.sandiklar.set(res.value);
-        this.filteredSandiklar.set(res.value);
       }
     });
   }
 
   onSearch(event: Event) {
-    const term = (event.target as HTMLInputElement).value.toLowerCase();
-    this.searchTerm.set(term);
-    if (!term) {
-      this.filteredSandiklar.set(this.sandiklar());
-    } else {
-      this.filteredSandiklar.set(
-        this.sandiklar().filter(
-          (s) =>
-            s.sandikNo.toLowerCase().includes(term) ||
-            this.getEtkinDurumMetni(s).toLowerCase().includes(term)
-        )
-      );
-    }
+    this.searchTerm.set((event.target as HTMLInputElement).value.trim().toLocaleLowerCase('tr-TR'));
   }
 
   getDurumLabel(durum: string): string {

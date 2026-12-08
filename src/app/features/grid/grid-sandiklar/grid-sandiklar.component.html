@@ -40,7 +40,8 @@
       <div class="sandik-hucre">
         <div class="sandik-card h-100" [attr.data-ton]="g.kart.ton" [attr.data-tur]="g.kart.tur"
           [class.is-closed]="g.kart.ton === 'kapali'" [class.is-shipped]="g.kart.ton === 'sevk'"
-          [class.is-field-transferred]="g.kart.ton === 'saha'" [class.has-kalite-rozeti]="g.kart.kaliteOnayli"
+          [class.is-field-transferred]="g.kart.ton === 'saha'" [class.is-preparing]="g.kart.ton === 'hazirlaniyor'"
+          [class.has-kalite-rozeti]="g.kart.kaliteOnayli"
           [class.is-acilabilir]="g.acilabilir"
           [attr.role]="g.acilabilir ? 'link' : null" [attr.tabindex]="g.acilabilir ? 0 : null"
           [attr.aria-label]="g.ariaEtiketi" [attr.title]="g.ipucu"
@@ -51,12 +52,17 @@
             <app-kalite-rozeti boyut="kucuk" [etiket]="kaliteEtiketi" />
           </span>
           }
-          <!-- Üst: numara ve (izin varsa, Grid satırı olan açık sandıkta) Kapat; karar tıklanınca sunucudan. -->
+          <!-- Üst: numara ve (Grid satırı olan açık sandıkta) Kapat; karar tıklanınca sunucudan. İzin yoksa düğme
+               gizlenmez, soluk ve odaklanabilir kalır (aria-disabled + görünmez neden); tıklama işleyicide durur. -->
           <div class="card-top">
             <div class="d-flex align-items-center">
               <span class="sandik-no ms-3">{{ g.numara }}</span>
               @if (g.kapatGorunur) {
-              <button type="button" class="card-state-btn ms-2" data-kart-kapat [disabled]="g.kapatPasif"
+              <button type="button" class="card-state-btn ms-2" data-kart-kapat
+                [disabled]="g.kapatPasif && !g.kapatYetkisiz"
+                [attr.aria-disabled]="g.kapatYetkisiz ? true : null"
+                [attr.aria-describedby]="g.kapatYetkisiz ? 'gs-kapat-yetkisiz-' + g.kart.sandikId : null"
+                [class.is-yetkisiz]="g.kapatYetkisiz"
                 [attr.aria-busy]="g.kapatSuruyor" [title]="g.kapatIpucu"
                 (click)="kapatTiklandi($event, g)" (keydown.enter)="$event.stopPropagation()">
                 <i [class]="g.kapatSuruyor ? 'ri-loader-4-line tz-spin' : 'ri-lock-line'" aria-hidden="true"></i>
@@ -75,6 +81,46 @@
             <span class="status-dot" aria-hidden="true"></span>
             <span class="status-text">{{ g.durumMetni }}</span>
           </div>
+          <!-- 3K kartıyla aynı: kapanma zamanı (kapalı ve sevkli sandıkta) ve eksik uyarısı. -->
+          @if (g.kapanmaMetni) {
+          <div class="card-kapanma" data-kapanma [title]="g.kapanmaIpucu">
+            <i class="ri-lock-2-line" aria-hidden="true"></i>{{ g.kapanmaMetni }}
+          </div>
+          }
+          @if (g.eksikMetni) {
+          <div class="card-eksik" role="status" data-eksik [title]="g.eksikIpucu">
+            <i class="ri-error-warning-fill" aria-hidden="true"></i>{{ g.eksikMetni }}
+          </div>
+          }
+          <!-- Kalite satırı (3K kartındaki .card-kalite-satir, ortak stil): Kalite Kontrol penceresi Grid uçlarıyla
+               açılır (okuma tipin Grid R'si; sonuç ve onay yalnız Grid'in kapattığı sandıkta, yeni izinle). Onaysız
+               sandıkta "x/N" ve "Düzeltme bekliyor" rozetleri; onaylıda köşe rozeti. Düğme kartın tıklamasına düşmez. -->
+          @if (g.kaliteSatiri) {
+          <div class="card-kalite-satir">
+            @if (g.kaliteDugmesi) {
+            <button type="button" class="card-kalite-kontrol" data-kalite-kontrol [class.is-vurgulu]="g.kaliteVurgulu"
+              [class.is-onayli]="g.kart.kaliteOnayli" [title]="'KALITE_KONTROL.DUGME_IPUCU' | translate"
+              aria-haspopup="dialog" (click)="kaliteKontrolunuAc($event, g)" (keydown.enter)="$event.stopPropagation()">
+              <span class="ckk-madalyon" aria-hidden="true"><i
+                  [class]="g.kart.kaliteOnayli ? 'ri-shield-check-fill' : 'ri-shield-check-line'"></i></span>{{ 'KALITE_KONTROL.DUGME' | translate }}
+            </button>
+            }
+            @if (g.kaliteMadde; as madde) {
+            <span class="card-kalite-madde" data-kalite-madde [title]="madde.ozet">
+              <i class="ri-shield-line" aria-hidden="true"></i>
+              <span aria-hidden="true">{{ madde.sayi }}/{{ madde.toplam }}</span>
+              <span class="visually-hidden">{{ madde.ozet }}</span>
+            </span>
+            }
+            @if (g.kaliteDuzeltmeIpucu; as ipucu) {
+            <span class="card-kalite-duzeltme" data-kalite-duzeltme [title]="ipucu">
+              <i class="ri-error-warning-line" aria-hidden="true"></i>
+              <span aria-hidden="true">{{ 'KALITE_KONTROL.KART_DUZELTME' | translate }}</span>
+              <span class="visually-hidden">{{ ipucu }}</span>
+            </span>
+            }
+          </div>
+          }
 
           <!-- Meta: Grid satırı, sevkte satır ve durum dağılımı (satır adedi; miktar toplanmaz). -->
           <div class="card-meta">
@@ -100,9 +146,20 @@
             }
           </div>
         </div>
+        <!-- Yetkisiz Kapat'ın nedeni (aria-describedby). Kartın dışında durur; kartın erişilebilir adına karışmaz. -->
+        @if (g.kapatGorunur && g.kapatYetkisiz) {
+        <span class="visually-hidden" [id]="'gs-kapat-yetkisiz-' + g.kart.sandikId">{{ g.kapatIpucu }}</span>
+        }
       </div>
       }
     </div>
     }
   </div>
 </div>
+
+<!-- Kalite Kontrol (C-23): ortak pencere Grid bağlamında; sandık güncel listeden okunur. -->
+@if (kaliteHedefi(); as kh) {
+<app-sandik-kalite-kontrol-penceresi [sandik]="kh.sandik" [kilitli]="kh.kilitli" [durumEtiketi]="kh.durumEtiketi"
+  [gecmisGorunur]="true" [baglam]="kh.baglam" (kapat)="kaliteSandikId.set(null)"
+  (guncellendi)="kaliteGuncellendi.emit($event)" />
+}

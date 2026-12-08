@@ -30,7 +30,9 @@ export interface UcKSahaUrunleriParams {
 
 /** Süzgeç ve aramadan bağımsız özet. */
 export interface UcKSahaOzetDto {
+  /** 3K Sahası'nda bulunan (Kapandı sandığa konan düşüldükten sonra miktarı pozitif, sevk edilmemiş) satır sayısı. */
   satirSayisi: number;
+  /** Bu satırların 3K Sahası'ndaki miktar toplamı (ucKMevcutMiktar toplamı; kapalı sandıklar hariç). */
   toplamMiktar: number;
   projeSayisi: number;
   sandikDisiSatir: number;
@@ -55,12 +57,20 @@ export interface UcKSahaUrunDto {
   projeKarsilanan: number;
   tedarikciKarsilanan: number;
   projeGonderilen: number;
-  /** 3K'daki miktar = gelen + stok + proje + tedarikçi karşılanan − projeye gönderilen (sunucu hesaplar). */
+  /**
+   * 3K Sahası'ndaki miktar (adı korunur, ham 3K'daki miktar değildir): 3K'daki kümülatif miktar (gelen + stok + proje +
+   * tedarikçi karşılanan − projeye gönderilen) − Kapandı sandıklara konan, en az 0. Sunucu hesaplar.
+   */
   ucKMevcutMiktar: number;
-  /** Sevk edilmemiş (veya düzeltmesi açık) sandıklardaki konulan adet toplamı. */
+  /** Açık (Boş, Hazırlanıyor) ya da sevkiyat düzeltmesi açık sandıklara konan adet toplamı; Kapandı sandık girmez. */
   sandigaKonanMiktar: number;
-  /** max(3K'daki − sandığa konan, 0). */
+  /** max(3K Sahası'ndaki − sandığa konan, 0). */
   sandikDisiMiktar: number;
+  /**
+   * Satırın Kapandı sandıklara konan miktarı (KonulanAdet toplamı; bölünmüş satırda yalnız Kapandı sandıktaki kısım).
+   * Kaynak dökümü (gelen + stok + proje + tedarikçi − gönderilen) bununla ucKMevcutMiktar'a bağlanır.
+   */
+  kapaliSandiktakiMiktar: number;
   kalanMiktar: number;
   gridDurumuId: number;
   gridDurumuMetni: string;

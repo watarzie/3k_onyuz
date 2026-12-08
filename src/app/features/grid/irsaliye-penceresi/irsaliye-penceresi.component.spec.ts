@@ -17,8 +17,12 @@ import {
   GridSahaUrunDto,
   GridSeferDetayi,
   GridSeferDurum,
+  GridSevkKaydiDurum,
+  GridSevkPartiTuru,
 } from '../../../shared/models/index';
-import { BOS_SEPET, IrsaliyeSepeti, sepetMiktariYaz, sepeteSatirEkle } from '../ortak/irsaliye-sepeti';
+import {
+  BOS_SEPET, IrsaliyeSepeti, sepetKayitMiktariYaz, sepetMiktariYaz, sepeteKayitEkle, sepeteSatirEkle,
+} from '../ortak/irsaliye-sepeti';
 import { IrsaliyeKipi, IrsaliyePenceresiComponent } from './irsaliye-penceresi.component';
 
 function satir(id: number, ek: Partial<GridSahaUrunDto> = {}): GridSahaUrunDto {
@@ -27,7 +31,8 @@ function satir(id: number, ek: Partial<GridSahaUrunDto> = {}): GridSahaUrunDto {
     barkodNo: `B-${id}`, aciklama: `Ürün ${id}`, birim: 'Adet', istenenAdet: 10, gridGelenAdet: 10, trafoSevkAdet: 0,
     ucKGelenMiktar: 0, yoldakiMiktar: 0, griddeBekleyenMiktar: 10, gridDurumuId: 8, gridDurumuMetni: 'Tam Geldi',
     gridSevkDurumuId: 1, gridSevkDurumuMetni: 'Bekliyor', sahayaAktarildiMi: false, irsaliyeyeGirebilirMiktar: 10,
-    irsaliyeEngeli: null, irsaliyesizYoldaMiktar: 0, aktifSevkSeferleri: [], irsaliyesizKayitIdler: [], ...ek,
+    irsaliyeEngeli: null, irsaliyesizYoldaMiktar: 0, aktifSevkSeferleri: [], irsaliyesizKayitIdler: [],
+    irsaliyesizKayitlar: [], ...ek,
   };
 }
 
@@ -36,6 +41,24 @@ function sepet(): IrsaliyeSepeti {
   let s = sepeteSatirEkle(BOS_SEPET, satir(1, { irsaliyesizYoldaMiktar: 3, irsaliyesizKayitIdler: [7] }), 'tr');
   s = sepeteSatirEkle(s, satir(2, { projeId: 11, projeNo: 'PA-11', projeTipiId: ProjeTipi.Saha, birim: 'Set', irsaliyeyeGirebilirMiktar: 4 }), 'tr');
   return sepetMiktariYaz(s, 1, '2,5');
+}
+
+/**
+ * GN-43: satır 1'in irsaliyesiz kaydı 7 (3 Adet) miktarıyla bilinir ve 1,5'i gönderilir; listeden eklenen kayıt 12'nin
+ * (2 Set) tamamı gider.
+ */
+function kismiSepet(): IrsaliyeSepeti {
+  let s = sepeteSatirEkle(BOS_SEPET, satir(1, {
+    irsaliyesizYoldaMiktar: 3, irsaliyesizKayitIdler: [7], irsaliyesizKayitlar: [{ kayitId: 7, miktar: 3 }],
+  }), 'tr');
+  s = sepetMiktariYaz(s, 1, '2,5');
+  s = sepeteKayitEkle(s, {
+    id: 12, projeId: 11, projeNo: 'PA-11', projeTipiId: ProjeTipi.Saha, cekiSatiriId: 912, barkodNo: 'K-12',
+    urunAciklama: 'Kayıt 12', sandikNo: '2', birim: 'Set', partiNo: 1, partiTuru: GridSevkPartiTuru.IlkSevk, miktar: 2,
+    teslimAlinanMiktar: 0, durum: GridSevkKaydiDurum.Yolda, sevkTarihi: '2026-12-01T10:00:00', sevkEden: 'Grid',
+    irsaliyeSonrasiEklendi: false, sefereEklenmeTarihi: null, sefereEkleyen: null, eklendigiRevizyonNo: null,
+  });
+  return sepetKayitMiktariYaz(s, 7, '1,5');
 }
 
 const DETAY: GridSeferDetayi = {
@@ -171,8 +194,28 @@ describe('IrsaliyePenceresiComponent', () => {
         kalemler: [{ cekiSatiriId: 1, miktar: 2.5 }, { cekiSatiriId: 2, miktar: 4 }], kayitIdler: [7],
       });
       expect(saglayici).toHaveBeenCalledOnceWith('yeni', {
-        kalemler: [{ cekiSatiriId: 1, miktar: 2.5 }, { cekiSatiriId: 2, miktar: 4 }], kayitIdler: [7],
+        kalemler: [{ cekiSatiriId: 1, miktar: 2.5 }, { cekiSatiriId: 2, miktar: 4 }], kayitIdler: [7], kayitlar: [],
       });
+    });
+
+    it('irsaliyesiz kaydın bir kısmı `kayitlar` ile, tamamı `kayitIdler` ile gider; 409 sunucu mesajıyla gösterilir', () => {
+      kur('yeni', kismiSepet());
+      api.irsaliyeOlustur.and.returnValue(of({
+        isSuccess: false, statusCode: 409, error: 'Seçilen kalemlerden bazıları irsaliyeye giremiyor. · Takip: abc',
+        issues: [{ kayitId: 7, mesaj: 'Ürün için 3K tarafında işlem yapılmış; sevk kaydının bir kısmı geri alınamaz. Kaydın tamamını seçin.' }],
+      } as ApiResult<GridSeferDetayi>));
+      tikla('[data-arac-secenek]');
+      tikla('[data-sofor-secenek]');
+      tikla('[data-gonder]');
+      expect(api.irsaliyeOlustur).toHaveBeenCalledOnceWith({
+        islemAnahtari: 'anahtar-1', aracId: 3, soforId: 7, aciklama: null,
+        kalemler: [{ cekiSatiriId: 1, miktar: 2.5 }], kayitIdler: [12], kayitlar: [{ kayitId: 7, miktar: 1.5 }],
+      });
+      expect(saglayici.calls.mostRecent().args[1]).withContext('parmak izine kısmi kayıtlar da girer').toEqual({
+        kalemler: [{ cekiSatiriId: 1, miktar: 2.5 }], kayitIdler: [12], kayitlar: [{ kayitId: 7, miktar: 1.5 }],
+      });
+      expect(fixture.componentInstance.hata()).toContain('Takip: abc');
+      expect(kok().querySelector('[data-engel="k7"]')?.textContent).toContain('Kaydın tamamını seçin.');
     });
 
     it('araç ve açıklama değişse de aynı iş aynı anahtarla gider (parmak izine yalnız kalemler ve kayıtlar girer)', () => {
@@ -359,7 +402,7 @@ describe('IrsaliyePenceresiComponent', () => {
       expect(mesaj).toBe('2 kalem <strong>IRS-2026-&lt;b&gt;40&lt;/b&gt;</strong> Rev. 2');
       const [id, govde] = api.irsaliyeyeEkle.calls.mostRecent().args;
       expect(id).toBe(40);
-      expect(govde).toEqual({
+      expect(govde).withContext('kısmi seçim yoksa `kayitlar` gönderilmez (eski gövde)').toEqual({
         islemAnahtari: 'anahtar-1', kalemler: [{ cekiSatiriId: 1, miktar: 2.5 }, { cekiSatiriId: 2, miktar: 4 }], kayitIdler: [7], version: 9,
       });
       expect(tamamlanan.length).toBe(1);
@@ -368,6 +411,19 @@ describe('IrsaliyePenceresiComponent', () => {
       expect(indirilen).toEqual(['Irsaliye_Kalemleri_IRS-2026-000040_Rev2.xlsx']);
       tikla('[data-tum-excel]');
       expect(api.irsaliyeExcel.calls.mostRecent().args).toEqual([40, null]);
+    }));
+
+    it('ek de aynı gövdeyi kullanır: kısmi kayıt `kayitlar` ile, tamamı `kayitIdler` ile', fakeAsync(() => {
+      kur('ek', kismiSepet());
+      api.irsaliyeyeEkle.and.returnValue(of({ isSuccess: true, value: { ...DETAY, id: 40, irsaliyeRevizyonNo: 2, ekRevizyonlari: [2] } }));
+      kok().querySelector<HTMLInputElement>('[data-eklenebilir-sefer] input')!.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      tikla('[data-gonder]');
+      flushMicrotasks();
+      expect(api.irsaliyeyeEkle).toHaveBeenCalledOnceWith(40, {
+        islemAnahtari: 'anahtar-1', kalemler: [{ cekiSatiriId: 1, miktar: 2.5 }], kayitIdler: [12],
+        kayitlar: [{ kayitId: 7, miktar: 1.5 }], version: 9,
+      });
     }));
 
     it('arama seçili seferi gizlerse seçim temizlenir', () => {

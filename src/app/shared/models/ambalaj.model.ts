@@ -77,7 +77,10 @@ export interface AmbalajProjeUretimDurumuSonucDto {
   projeDurumu: number;
 }
 
-/** Proje tamamlamayı engelleyen sandık; satır kayıt kimliğiyle, kaydı yoksa kaynak sandıkla eşlenir. */
+/**
+ * Proje tamamlamayı ya da üretimi geri almayı engelleyen sandık; satır kayıt kimliğiyle, kaydı yoksa kaynak sandıkla
+ * eşlenir.
+ */
 export interface AmbalajTamamlamaEngeli {
   kayitId: number;
   kaynakSandikId?: number | null;
@@ -85,14 +88,45 @@ export interface AmbalajTamamlamaEngeli {
   grupMetni: string;
   /** Özel Sandıklar listesindeki bağımsız kayıt; plan çekmecesinde satırı yoktur. */
   ozelSandik: boolean;
-  /** FinansaAktarilmadi: özel sandıkta form yoktur; tamamlamayı yalnız finansa aktarılmamış olması engeller. */
-  neden: 'FormYok' | 'UretimeAlinmadi' | 'OlcuEksik' | 'FinansaAktarilmadi';
+  /**
+   * Tamamlamada FormYok, UretimeAlinmadi, OlcuEksik, FinansaAktarilmadi (özel sandıkta form yoktur; tamamlamayı
+   * yalnız finansa aktarılmamış olması engeller); üretimi geri almada (A7) Tamamlandi veya PoGecmisi.
+   */
+  neden: 'FormYok' | 'UretimeAlinmadi' | 'OlcuEksik' | 'FinansaAktarilmadi' | 'Tamamlandi' | 'PoGecmisi';
   mesaj: string;
 }
 
-/** Proje tamamlama yanıtı; 409 reddinde engelleyen sandıklar issues listesinde gelir. */
+/** Proje tamamlama / üretimi geri alma yanıtı; 409 reddinde engelleyen sandıklar issues listesinde gelir. */
 export interface AmbalajProjeUretimDurumuApiResult extends ApiResult<AmbalajProjeUretimDurumuSonucDto> {
   issues?: AmbalajTamamlamaEngeli[];
+}
+
+/** A7 "Üretimi geri al" isteği; gerekçe kritik işlem için zorunludur. */
+export interface AmbalajProjeUretimiGeriAlRequest {
+  aciklama: string;
+}
+
+/**
+ * A8 "Tamamlanan ölçüleri sandıktan güncelle" isteği. kayitIdleri boşsa projedeki bütün tamamlanmış kaynaklı kayıtlar
+ * incelenir (sunucuda varsayılan boş liste; null gönderilmez).
+ */
+export interface AmbalajTamamlananOlcuGuncelleRequest {
+  kayitIdleri?: number[];
+  gerekce: string;
+}
+
+/**
+ * A8 sonucu; hiçbir kayıt değişmediyse guncellenenKayit 0'dır ve hiçbir şey yazılmaz.
+ * finanstaElleMiktarliSandikNolari: güncellenen sandıklardan finans kalemi Finans'ta elle miktarlı ya da elle hacimli
+ * olduğu için m³'ü Finans'ta güncellenmeyenler (ölçüleri Ambalaj'da yine güncellenir).
+ */
+export interface AmbalajTamamlananOlcuGuncellemeSonucDto {
+  projeId: number;
+  incelenenKayit: number;
+  guncellenenKayit: number;
+  guncellenenSandikNolari: string[];
+  finanstaElleMiktarliSandikNolari: string[];
+  mesaj: string;
 }
 
 export interface AmbalajUretimPlanDto {
@@ -117,7 +151,7 @@ export interface AmbalajUretimPlanDto {
   seciliHacimM3: number | null;
   /**
    * Özel Sandıklar'daki iptal edilmemiş iç sandıklar; plan kalemi ve form seçimi değildir. Üst sandık eşleşmesi:
-   * `ustKaynakSandikId` ↔ plan kalemindeki `kaynakSandikId`. Ölçü/m³ izne göre maskeli gelebilir.
+   * `ustKaynakSandikId` ↔ plan kalemindeki `kaynakSandikId`. Ölçü ve m³ maskesizdir.
    */
   icSandiklar?: AmbalajBagimsizSandikDto[] | null;
 }

@@ -11,6 +11,7 @@ import {
   sandikKaliteKaldirmaTuruAnahtari,
 } from '../../models/sandik-kalite-gecmisi.model';
 import { SandikKaliteGecmisiComponent } from './sandik-kalite-gecmisi.component';
+import { GridService } from '../../../core/services/grid.service';
 
 const kayit = (id: number, ek: Partial<SandikKaliteOnayKaydiDto> = {}): SandikKaliteOnayKaydiDto => ({
   id, onaylayanAdi: 'Ayşe Kalite', onayTarihi: '2026-11-10T09:15:00', kapanmaTarihi: '2026-11-10T08:40:00',
@@ -58,7 +59,11 @@ describe('Sandık kalite onay geçmişi bileşeni', () => {
     sandikApi = jasmine.createSpyObj<SandikService>('SandikService', ['kaliteOnayGecmisi']);
     TestBed.configureTestingModule({
       imports: [SandikKaliteGecmisiComponent],
-      providers: [{ provide: SandikService, useValue: sandikApi }],
+      providers: [
+        { provide: SandikService, useValue: sandikApi },
+        // 3K bağlamında Grid uçları çağrılmaz; bileşen GridService'i inject() ile alır.
+        { provide: GridService, useValue: {} },
+      ],
     });
     TestBed.inject(TranslationService).switchLanguage('tr');
   });

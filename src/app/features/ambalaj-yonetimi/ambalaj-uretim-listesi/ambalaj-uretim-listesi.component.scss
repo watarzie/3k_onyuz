@@ -1009,6 +1009,17 @@ td small,
   background: #f8fafc;
 }
 
+// A7/A8 gerekçe pencereleri: açıklama notları, engel listesi ve zorunlu gerekçe alanı.
+.decision-modal-body { display: grid; gap: 10px; padding: 16px 20px; }
+.decision-modal-body .completion-blockers { margin: 0; }
+// Pencere başlığının ızgara düzeni engel kutusunun kendi başlığına uygulanmaz.
+.decision-modal-body .completion-blockers header { display: flex; padding: 0; border-bottom: 0; }
+.decision-modal-note { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--bodyColor); font-size: 12px; line-height: 1.5; }
+.decision-modal-note i { margin-top: 1px; color: var(--infoColor); font-size: 15px; }
+.decision-modal-field { display: grid; gap: 6px; margin: 0; color: var(--blackColor); font-size: 13px; font-weight: 600; }
+.decision-modal-field b { color: var(--dangerColor); }
+.decision-modal-field textarea { font-weight: 400; }
+
 @media (max-width: 900px) {
   .summary-grid { gap: 10px; }
 }

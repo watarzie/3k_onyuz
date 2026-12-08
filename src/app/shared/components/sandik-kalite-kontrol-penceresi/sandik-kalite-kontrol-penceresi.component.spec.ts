@@ -4,14 +4,15 @@ import { Subject, of, throwError } from 'rxjs';
 import { SandikDurum, SandikKaliteDurumu, SandikKaliteMaddeSonucu } from '../../../core/constants/enums';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
 import { ConfirmService } from '../../../core/services/confirm.service';
+import { GridService } from '../../../core/services/grid.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { SandikService } from '../../../core/services/sandik.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import {
-  ApiResult, SANDIK_KALITE_GEREKCE_EN_FAZLA, SANDIK_KALITE_UYGUNSUZLUK_EN_FAZLA, SandikDto,
-  SandikKaliteKontrolDto, SandikKaliteMaddesiIsaretleDto, sandikKaliteMaddeleriTamamMi,
-  sandikKaliteMaddeSatirlari,
+  ApiResult, SANDIK_KALITE_3K_BAGLAMI, SANDIK_KALITE_GEREKCE_EN_FAZLA, SANDIK_KALITE_UYGUNSUZLUK_EN_FAZLA,
+  SandikDto, SandikKaliteBaglami, SandikKaliteKontrolDto, SandikKaliteMaddesiIsaretleDto,
+  sandikKaliteMaddeleriTamamMi, sandikKaliteMaddeSatirlari,
 } from '../../models';
 import { ConfirmModalComponent } from '../confirm-modal/confirm-modal.component';
 import { KaliteKontrolSonucu, SandikKaliteKontrolPenceresiComponent } from './sandik-kalite-kontrol-penceresi.component';
@@ -114,6 +115,8 @@ describe('Sandık kalite kontrol penceresi', () => {
       imports: [SandikKaliteKontrolPenceresiComponent],
       providers: [
         { provide: SandikService, useValue: sandikApi },
+        // 3K bağlamında Grid uçları çağrılmaz; bileşen GridService'i inject() ile alır.
+        { provide: GridService, useValue: {} },
         { provide: ConfirmService, useValue: confirm },
         { provide: ToastService, useValue: toast },
         {
@@ -1245,6 +1248,8 @@ describe('Sandık kalite kontrol penceresi + gerekçe penceresi (klavye)', () =>
       imports: [GerekceHost],
       providers: [
         { provide: SandikService, useValue: sandikApi },
+        // 3K bağlamında Grid uçları çağrılmaz; bileşen GridService'i inject() ile alır.
+        { provide: GridService, useValue: {} },
         { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error', 'info', 'warning']) },
         { provide: PermissionService, useValue: { loaded: () => true, hasAccess: () => true, canWrite: () => true } },
       ],
@@ -1345,5 +1350,172 @@ describe('Sandık kalite kontrol penceresi + gerekçe penceresi (klavye)', () =>
       sandikId: 3, maddeTanimId: 2, sonuc: SandikKaliteMaddeSonucu.UygunDegil, uygunsuzlukAciklamasi: 'Mühür eksik',
     });
     expect(el.querySelector('#kk-madde-2-uygun-degil')!.getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('Sandık kalite kontrol penceresi: Grid bağlamı (C-23)', () => {
+  const GRID_MENU = 'grid-modulu';
+  const BAGLAM: SandikKaliteBaglami = { tur: 'grid', projeId: 7, gridMenuKod: GRID_MENU };
+  let sandikApi: jasmine.SpyObj<SandikService>;
+  let gridApi: jasmine.SpyObj<GridService>;
+  let toast: jasmine.SpyObj<ToastService>;
+  /** Kullanıcının izinleri: okunan kodlar (R) ve yazılabilenler (W). */
+  let okunan: Set<string>;
+  let yazilan: Set<string>;
+
+  const sandik = (ek: Partial<SandikDto> = {}): SandikDto => ({
+    id: 2, sandikNo: '2', durumId: SandikDurum.Hazir, durumMetni: 'Kapandı', depoLokasyonId: 1,
+    depoLokasyonMetni: '3K', urunSayisi: 5, isManuelSandik: false, silinebilirMi: false, depodaSayilacakMi: true,
+    kaliteOnayliMi: false, kapanmaTarihi: '2026-11-19T17:05:00', gridKapattiMi: true, ...ek,
+  });
+
+  beforeEach(() => {
+    okunan = new Set([GRID_MENU]);
+    yazilan = new Set([YETKI.SANDIK.GRID_SANDIK_KALITE_ONAYI]);
+    sandikApi = jasmine.createSpyObj<SandikService>('SandikService', [
+      'kaliteKontrol', 'kaliteMaddesiIsaretle', 'kaliteOnayGecmisi', 'kaliteOnayla',
+    ]);
+    gridApi = jasmine.createSpyObj<GridService>('GridService', [
+      'sandikKaliteKontrol', 'sandikKaliteMaddesiIsaretle', 'sandikKaliteOnayGecmisi', 'sandikKaliteOnayla',
+    ]);
+    gridApi.sandikKaliteKontrol.and.callFake((_p: number, id: number) =>
+      of({ isSuccess: true, value: kontrol(id, [1, 2]) }));
+    gridApi.sandikKaliteMaddesiIsaretle.and.callFake((_p: number, id: number, dto) =>
+      of({ isSuccess: true, value: kontrol(id, dto.sonuc === Uygun ? [1, 2, dto.maddeTanimId] : [1, 2]) }));
+    gridApi.sandikKaliteOnayGecmisi.and.callFake((_p: number, id: number) => of({
+      isSuccess: true, value: { sandikId: id, sandikNo: String(id), gecerliOnayVar: false, kayitlar: [] },
+    }));
+    gridApi.sandikKaliteOnayla.and.returnValue(
+      of({ isSuccess: true, value: { onaylananSayisi: 1, zatenOnayliSayisi: 0 } }));
+    toast = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error', 'info', 'warning']);
+    const confirm = jasmine.createSpyObj<ConfirmService>('ConfirmService', ['ask', 'askWithReason']);
+
+    TestBed.configureTestingModule({
+      imports: [SandikKaliteKontrolPenceresiComponent],
+      providers: [
+        { provide: SandikService, useValue: sandikApi },
+        { provide: GridService, useValue: gridApi },
+        { provide: ConfirmService, useValue: confirm },
+        { provide: ToastService, useValue: toast },
+        {
+          provide: PermissionService,
+          useValue: {
+            loaded: () => true,
+            hasAccess: (kod: string) => okunan.has(kod),
+            canWrite: (kod: string) => yazilan.has(kod),
+          },
+        },
+      ],
+    });
+    TestBed.inject(TranslationService).switchLanguage('tr');
+  });
+
+  function render(s: SandikDto = sandik(), baglam: SandikKaliteBaglami = BAGLAM) {
+    const fixture = TestBed.createComponent(SandikKaliteKontrolPenceresiComponent);
+    fixture.componentRef.setInput('sandik', s);
+    fixture.componentRef.setInput('durumEtiketi', 'KAPANDI');
+    fixture.componentRef.setInput('gecmisGorunur', true);
+    fixture.componentRef.setInput('baglam', baglam);
+    fixture.detectChanges();
+    const sonuclar: KaliteKontrolSonucu[] = [];
+    fixture.componentInstance.guncellendi.subscribe((x) => sonuclar.push(x));
+    return { fixture, el: fixture.nativeElement as HTMLElement, c: fixture.componentInstance, sonuclar };
+  }
+
+  const metin = (e: Element | null) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const seceneklerKapali = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll<HTMLButtonElement>('.kk-madde .kk-sonuc__secenek')).every((d) => d.disabled);
+  const GRID_KAPATMADI = 'Bu sandığı Grid kapatmadı; kalite onayı 3K sandık listesinden verilir.';
+
+  it('Grid uçları: maddeler, sonuç, onay ve geçmiş proje + sandık rotasıyla; 3K uçları çağrılmaz', () => {
+    const { fixture, el, sonuclar } = render();
+    expect(gridApi.sandikKaliteKontrol).toHaveBeenCalledOnceWith(7, 2);
+
+    el.querySelector<HTMLButtonElement>('#kk-madde-3-uygun')!.click();
+    fixture.detectChanges();
+    expect(gridApi.sandikKaliteMaddesiIsaretle).toHaveBeenCalledOnceWith(7, 2, { maddeTanimId: 3, sonuc: Uygun });
+    expect(sonuclar.length).toBe(1);
+
+    // Maddeler tamam ama onay yok: "Onayı tamamla" Grid ucuna gider.
+    gridApi.sandikKaliteKontrol.and.returnValue(
+      of({ isSuccess: true, value: kontrol(2, [1, 2, 3, 4, 5], [], { gecerliOnayVar: false }) }));
+    fixture.componentInstance.maddeleriYukle();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('.kk-tamamla')!.click();
+    fixture.detectChanges();
+    expect(gridApi.sandikKaliteOnayla).toHaveBeenCalledOnceWith(7, 2);
+
+    el.querySelector<HTMLButtonElement>('.kk-acilir')!.click();
+    fixture.detectChanges();
+    expect(gridApi.sandikKaliteOnayGecmisi).toHaveBeenCalledOnceWith(7, 2);
+
+    expect(sandikApi.kaliteKontrol).not.toHaveBeenCalled();
+    expect(sandikApi.kaliteMaddesiIsaretle).not.toHaveBeenCalled();
+    expect(sandikApi.kaliteOnayla).not.toHaveBeenCalled();
+    expect(sandikApi.kaliteOnayGecmisi).not.toHaveBeenCalled();
+  });
+
+  it('sandığı Grid kapatmadıysa salt okunur: seçenekler kapalı, neden yazılır, istek gitmez; geçmiş açık', () => {
+    const { el, c } = render(sandik({ gridKapattiMi: false }));
+    expect(seceneklerKapali(el)).toBeTrue();
+    expect(metin(el.querySelector('.kk-neden'))).toBe(GRID_KAPATMADI);
+    expect(el.querySelector('.kk-maddeler__not')).toBeNull();
+    expect(el.querySelector('.kk-acilir')!.getAttribute('aria-expanded')).toBe('true');
+
+    void c.sonucSec(c.maddeler()[2], Uygun);
+    c.onayiTamamla();
+    expect(gridApi.sandikKaliteMaddesiIsaretle).not.toHaveBeenCalled();
+    expect(gridApi.sandikKaliteOnayla).not.toHaveBeenCalled();
+  });
+
+  it('Grid kapatmadığı onaylı sandıkta karar onayı gösterir, neden listenin üstünde yazar', () => {
+    gridApi.sandikKaliteKontrol.and.returnValue(of({ isSuccess: true, value: kontrol(2, [1, 2, 3, 4, 5]) }));
+    const { el } = render(sandik({ gridKapattiMi: false, kaliteOnayliMi: true, kaliteDurumu: SandikKaliteDurumu.Onaylandi }));
+    expect(metin(el.querySelector('.kk-karar__baslik'))).toBe('Kalite onaylı');
+    expect(metin(el.querySelector('.kk-maddeler__not'))).toBe(GRID_KAPATMADI);
+    expect(el.querySelector<HTMLButtonElement>('#kk-madde-1-kaldir')!.disabled).toBeTrue();
+  });
+
+  for (const [ad, hazirla] of [
+    ['grid-sandik-kalite-onayi W yok', () => yazilan.clear()],
+    ['tipin Grid R\'si yok', () => okunan.clear()],
+    ['yalnız 3K kalite onayı W var', () => (yazilan = new Set([YETKI.SANDIK.KALITE_ONAYI]))],
+  ] as const) {
+    it(`${ad}: Grid'in kapattığı sandıkta da salt okunur, yetki nedeni yazar`, () => {
+      hazirla();
+      const { el } = render();
+      expect(seceneklerKapali(el)).toBeTrue();
+      expect(metin(el.querySelector('.kk-neden'))).toBe('Kontrol maddelerine sonuç vermek için yetkiniz yok.');
+    });
+  }
+
+  it('madde listesini düzenleme Grid bağlamında gösterilmez (3K sandık yönetiminin işi)', () => {
+    yazilan.add(YETKI.SANDIK.KALITE_MADDELERI);
+    const { el } = render();
+    expect(el.querySelector('.kk-duzenle')).toBeNull();
+  });
+
+  it('409 reddi: sunucu mesajı (takip kodlu); maddeler Grid ucundan yenilenir, liste yenilenmek üzere bildirilir', () => {
+    const mesaj = `${GRID_KAPATMADI} · Takip: abc-123`;
+    gridApi.sandikKaliteMaddesiIsaretle.and.returnValue(of({ isSuccess: false, statusCode: 409, error: mesaj }));
+    const { fixture, el, sonuclar } = render();
+    el.querySelector<HTMLButtonElement>('#kk-madde-3-uygun')!.click();
+    fixture.detectChanges();
+    expect(toast.error).toHaveBeenCalledOnceWith(mesaj);
+    expect(gridApi.sandikKaliteKontrol).toHaveBeenCalledTimes(2);
+    expect(sonuclar).toEqual([{ sandikId: 2, onaylandi: false, kontrol: null }]);
+  });
+
+  it('3K bağlamı (varsayılan) 3K uçlarını okur; Grid izni orada yazma açmaz', () => {
+    sandikApi.kaliteKontrol.and.returnValue(of({ isSuccess: true, value: kontrol(2, [1, 2]) }));
+    sandikApi.kaliteOnayGecmisi.and.returnValue(of({
+      isSuccess: true, value: { sandikId: 2, sandikNo: '2', gecerliOnayVar: false, kayitlar: [] },
+    }));
+    const { el } = render(sandik(), SANDIK_KALITE_3K_BAGLAMI);
+    expect(sandikApi.kaliteKontrol).toHaveBeenCalledOnceWith(2);
+    expect(sandikApi.kaliteOnayGecmisi).toHaveBeenCalledOnceWith(2);
+    expect(gridApi.sandikKaliteKontrol).not.toHaveBeenCalled();
+    expect(gridApi.sandikKaliteOnayGecmisi).not.toHaveBeenCalled();
+    expect(seceneklerKapali(el)).toBeTrue();
   });
 });

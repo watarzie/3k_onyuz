@@ -16,7 +16,7 @@
   <div class="row g-3 mb-4">
     <div class="col-xl-3 col-sm-6"><app-stat-card [value]="toplamProje()" [label]="bagimsizKuyruk() ? 'Sandık kaydı' : 'Üretim projesi'" icon="ri-folder-3-line" color="primary" /></div>
     <div class="col-xl-3 col-sm-6"><app-stat-card [value]="toplamSandik()" label="Planlanan sandık" icon="ri-archive-line" color="success" /></div>
-    <div *appCanAccess="[izin.M3Goruntule]" class="col-xl-3 col-sm-6"><app-stat-card [value]="toplamHacim() === null ? '—' : (toplamHacim() | number:'1.3-3') + ' m³'" [label]="bagimsizKuyruk() ? t('ESTIMATE_LABEL') : camOzetiEtiketi()" [hint]="bagimsizKuyruk() ? t('ESTIMATE_HELP') : camOzetiAciklamasi()" icon="ri-ruler-2-line" color="info" /></div>
+    <div class="col-xl-3 col-sm-6"><app-stat-card [value]="toplamHacim() === null ? '—' : (toplamHacim() | number:'1.3-3') + ' m³'" [label]="bagimsizKuyruk() ? t('ESTIMATE_LABEL') : camOzetiEtiketi()" [hint]="bagimsizKuyruk() ? t('ESTIMATE_HELP') : camOzetiAciklamasi()" icon="ri-ruler-2-line" color="info" /></div>
     <div class="col-xl-3 col-sm-6"><app-stat-card [value]="bagimsizKuyruk() ? '4 tür' : eksikProje() + ' proje'" [label]="bagimsizKuyruk() ? 'Kayıt türü' : 'Ölçüsü eksik'" icon="ri-error-warning-line" color="warning" /></div>
   </div>
 
@@ -35,11 +35,15 @@
           <input type="search" [placeholder]="bagimsizKuyruk() ? 'Sandık no, ad veya isteyen ara' : 'Proje, FB veya müşteri ara'" [ngModel]="searchTerm()" (ngModelChange)="aramaDegisti($event)" />
         </div>
         <div class="segmented production-queues" role="tablist" aria-label="Üretim alanı">
-          <button type="button" [class.active]="aktifKuyruk() === 'normal'" (click)="aktifKuyrukDegistir('normal')"><i class="ri-folder-3-line" aria-hidden="true"></i>Normal Projeler</button>
-          <button type="button" [class.active]="aktifKuyruk() === 'tamamlanan'" (click)="aktifKuyrukDegistir('tamamlanan')"><i class="ri-checkbox-circle-line" aria-hidden="true"></i>Üretimi Tamamlanan</button>
-          <button type="button" [class.active]="aktifKuyruk() === 'ozel'" (click)="aktifKuyrukDegistir('ozel')"><i class="ri-archive-stack-line" aria-hidden="true"></i>Özel Sandıklar</button>
+          <!-- Her liste sekmesi kendi sekme düğümünün R izniyle görünür (Normal ve Tamamlanan: Üretim; Özel: Özel Sandıklar). -->
+          @if (kuyrukGorunur().normal) { <button type="button" [class.active]="aktifKuyruk() === 'normal'" (click)="aktifKuyrukDegistir('normal')"><i class="ri-folder-3-line" aria-hidden="true"></i>Normal Projeler</button> }
+          @if (kuyrukGorunur().tamamlanan) { <button type="button" [class.active]="aktifKuyruk() === 'tamamlanan'" (click)="aktifKuyrukDegistir('tamamlanan')"><i class="ri-checkbox-circle-line" aria-hidden="true"></i>Üretimi Tamamlanan</button> }
+          @if (kuyrukGorunur().ozel) { <button type="button" [class.active]="aktifKuyruk() === 'ozel'" (click)="aktifKuyrukDegistir('ozel')"><i class="ri-archive-stack-line" aria-hidden="true"></i>Özel Sandıklar</button> }
         </div>
       </div>
+      @if (!listeSekmesiVar()) {
+        <div class="empty-state ambalaj-sekme-yok">{{ t('NO_TAB_ACCESS') }}</div>
+      } @else {
       @if (aktifKuyruk() === 'normal') {
         <div class="segmented status-filter" role="group" aria-label="Üretim durumu filtresi">
           <button type="button" [class.active]="uretimDurumuFiltresi() === 0" (click)="uretimDurumuFiltresiDegistir(0)"><i class="ri-apps-2-line" aria-hidden="true"></i>Tümü</button>
@@ -57,7 +61,7 @@
             </div>
             <div class="list-actions">
               <button type="button" class="tz-btn" aria-controls="ic-sandik-tipleri-paneli" [attr.aria-expanded]="icSandikTipleriPanelAcik()" (click)="icSandikTipleriPaneliniAcKapat()"><i class="ri-bookmark-line tz-ico-primary"></i>İç sandık tipi</button>
-              <button *appCanWrite="izin.KayitEkle" type="button" class="tz-btn tz-btn--primary" (click)="bagimsizFormuAc()"><i class="ri-add-line"></i>Sandık ekle</button>
+              <button *appCanWrite="izin.SekmeOzelSandik" type="button" class="tz-btn tz-btn--primary" (click)="bagimsizFormuAc()"><i class="ri-add-line"></i>Sandık ekle</button>
             </div>
           </div>
 
@@ -76,12 +80,14 @@
             <button type="button" [class.active]="ozelTurFiltresi() === 3" (click)="ozelTurFiltresiDegistir(3)">İç Sandık</button>
           </div>
 
+          @if (ozelRaporIndirilebilir()) {
           <div class="special-report-grid" aria-label="Özel sandık raporları">
-            <button *appCanAccess="[izin.PdfIndir]" type="button" [disabled]="ozelRaporDownloading() !== null" [attr.aria-busy]="ozelRaporDownloading() === 4" (click)="ozelRaporIndir(4)"><i [class]="ozelRaporDownloading() === 4 ? 'ri-loader-4-line spin' : 'ri-file-pdf-2-line'"></i><span><strong>Saha sandık PDF</strong><small>{{ ozelRaporAdedi(4) }} sandık <span *appCanAccess="[izin.M3Goruntule]">· {{ ozelRaporHacmi(4) === null ? '—' : (ozelRaporHacmi(4) | number:'1.3-3') + ' m³' }}</span></small></span></button>
-            <button *appCanAccess="[izin.PdfIndir]" type="button" [disabled]="ozelRaporDownloading() !== null" [attr.aria-busy]="ozelRaporDownloading() === 5" (click)="ozelRaporIndir(5)"><i [class]="ozelRaporDownloading() === 5 ? 'ri-loader-4-line spin' : 'ri-file-pdf-2-line'"></i><span><strong>Yedek sandık PDF</strong><small>{{ ozelRaporAdedi(5) }} sandık <span *appCanAccess="[izin.M3Goruntule]">· {{ ozelRaporHacmi(5) === null ? '—' : (ozelRaporHacmi(5) | number:'1.3-3') + ' m³' }}</span></small></span></button>
-            <button *appCanAccess="[izin.PdfIndir]" type="button" [disabled]="ozelRaporDownloading() !== null" [attr.aria-busy]="ozelRaporDownloading() === 2" (click)="ozelRaporIndir(2)"><i [class]="ozelRaporDownloading() === 2 ? 'ri-loader-4-line spin' : 'ri-file-pdf-2-line'"></i><span><strong>İlave sandık PDF</strong><small>{{ ozelRaporAdedi(2) }} sandık <span *appCanAccess="[izin.M3Goruntule]">· {{ ozelRaporHacmi(2) === null ? '—' : (ozelRaporHacmi(2) | number:'1.3-3') + ' m³' }}</span></small></span></button>
-            <button *appCanAccess="[izin.PdfIndir]" type="button" [disabled]="ozelRaporDownloading() !== null" [attr.aria-busy]="ozelRaporDownloading() === 3" (click)="ozelRaporIndir(3)"><i [class]="ozelRaporDownloading() === 3 ? 'ri-loader-4-line spin' : 'ri-file-pdf-2-line'"></i><span><strong>İç sandık PDF</strong><small>{{ ozelRaporAdedi(3) }} sandık <span *appCanAccess="[izin.M3Goruntule]">· {{ ozelRaporHacmi(3) === null ? '—' : (ozelRaporHacmi(3) | number:'1.3-3') + ' m³' }}</span></small></span></button>
+            <button type="button" [disabled]="ozelRaporDownloading() !== null" [attr.aria-busy]="ozelRaporDownloading() === 4" (click)="ozelRaporIndir(4)"><i [class]="ozelRaporDownloading() === 4 ? 'ri-loader-4-line spin' : 'ri-file-pdf-2-line'"></i><span><strong>Saha sandık PDF</strong><small>{{ ozelRaporAdedi(4) }} sandık <span>· {{ ozelRaporHacmi(4) === null ? '—' : (ozelRaporHacmi(4) | number:'1.3-3') + ' m³' }}</span></small></span></button>
+            <button type="button" [disabled]="ozelRaporDownloading() !== null" [attr.aria-busy]="ozelRaporDownloading() === 5" (click)="ozelRaporIndir(5)"><i [class]="ozelRaporDownloading() === 5 ? 'ri-loader-4-line spin' : 'ri-file-pdf-2-line'"></i><span><strong>Yedek sandık PDF</strong><small>{{ ozelRaporAdedi(5) }} sandık <span>· {{ ozelRaporHacmi(5) === null ? '—' : (ozelRaporHacmi(5) | number:'1.3-3') + ' m³' }}</span></small></span></button>
+            <button type="button" [disabled]="ozelRaporDownloading() !== null" [attr.aria-busy]="ozelRaporDownloading() === 2" (click)="ozelRaporIndir(2)"><i [class]="ozelRaporDownloading() === 2 ? 'ri-loader-4-line spin' : 'ri-file-pdf-2-line'"></i><span><strong>İlave sandık PDF</strong><small>{{ ozelRaporAdedi(2) }} sandık <span>· {{ ozelRaporHacmi(2) === null ? '—' : (ozelRaporHacmi(2) | number:'1.3-3') + ' m³' }}</span></small></span></button>
+            <button type="button" [disabled]="ozelRaporDownloading() !== null" [attr.aria-busy]="ozelRaporDownloading() === 3" (click)="ozelRaporIndir(3)"><i [class]="ozelRaporDownloading() === 3 ? 'ri-loader-4-line spin' : 'ri-file-pdf-2-line'"></i><span><strong>İç sandık PDF</strong><small>{{ ozelRaporAdedi(3) }} sandık <span>· {{ ozelRaporHacmi(3) === null ? '—' : (ozelRaporHacmi(3) | number:'1.3-3') + ' m³' }}</span></small></span></button>
           </div>
+          }
 
           @if (icSandikTipleriPanelAcik()) {
             <!-- Kayıtlı iç sandık tipleri: liste + ekle/düzenle formu. Yazma düğmeleri çağrılan ucun izniyle gizlenir. -->
@@ -92,9 +98,8 @@
                   <p>{{ t('IC_TYPES_HELP') }}</p>
                 </div>
                 <div class="list-actions">
-                  <!-- Yeni tip ölçü ister; ölçüyü göremeyen kullanıcı yeni tip ekleyemez. -->
-                  @if (permissions.hasAccess(izin.OlcuGoruntule)) {
-                    <button *appCanWrite="izin.KayitDuzenle" type="button" class="tz-btn ic-tip-new" (click)="yeniSablonFormuAc()"><i class="ri-add-line tz-ico-primary"></i>{{ t('IC_TYPE_NEW') }}</button>
+                  @if (icSandikTipiYazilabilir()) {
+                    <button type="button" class="tz-btn ic-tip-new" (click)="yeniSablonFormuAc()"><i class="ri-add-line tz-ico-primary"></i>{{ t('IC_TYPE_NEW') }}</button>
                   }
                   <button type="button" class="tz-btn tz-btn--icon" [title]="t('IC_TYPES_CLOSE')" [attr.aria-label]="t('IC_TYPES_CLOSE')" (click)="icSandikTipleriPaneliniAcKapat()"><i class="ri-close-line"></i></button>
                 </div>
@@ -105,7 +110,7 @@
                     <tr>
                       <th>{{ t('IC_TYPE_NAME') }}</th>
                       <th>{{ t('IC_TYPE_CRATE_TYPE') }}</th>
-                      <th *appCanAccess="[izin.OlcuGoruntule]">{{ t('IC_TYPE_DIMENSIONS') }}</th>
+                      <th>{{ t('IC_TYPE_DIMENSIONS') }}</th>
                       <th>{{ t('IC_TYPE_USAGE') }}</th>
                       <th>{{ t('IC_TYPE_STATUS') }}</th>
                       <th class="actions-column">{{ t('IC_TYPE_ACTIONS') }}</th>
@@ -116,27 +121,27 @@
                       <tr [class.is-passive]="!sablon.aktif" [attr.data-sablon-id]="sablon.id">
                         <td><strong>{{ sablon.ad }}</strong></td>
                         <td>{{ sablon.sandikTipi }}</td>
-                        <td *appCanAccess="[izin.OlcuGoruntule]">{{ sablon.boy ?? '—' }} × {{ sablon.en ?? '—' }} × {{ sablon.yukseklik ?? '—' }}</td>
+                        <td>{{ sablon.boy ?? '—' }} × {{ sablon.en ?? '—' }} × {{ sablon.yukseklik ?? '—' }}</td>
                         <td>{{ sablon.kullanimSayisi }}</td>
                         <td><app-status-badge [status]="sablon.aktif ? 'Aktif' : 'Pasif'" [label]="sablon.aktif ? t('IC_TYPE_ACTIVE') : t('IC_TYPE_PASSIVE')" /></td>
                         <td class="actions-cell">
                           <div class="actions">
-                            <button *appCanWrite="izin.KayitDuzenle" type="button" class="tz-btn tz-btn--sm ic-tip-edit" (click)="sablonuDuzenle(sablon)"><i class="ri-edit-line tz-ico-primary"></i>{{ t('IC_TYPE_EDIT') }}</button>
-                            <button *appCanWrite="izin.KayitDuzenle" type="button" class="tz-btn tz-btn--sm ic-tip-status" [disabled]="sablonDurumuKaydediliyor() !== null" [attr.aria-busy]="sablonDurumuKaydediliyor() === sablon.id" (click)="sablonDurumuDegistir(sablon)">
+                            @if (icSandikTipiYazilabilir()) {
+                            <button type="button" class="tz-btn tz-btn--sm ic-tip-edit" (click)="sablonuDuzenle(sablon)"><i class="ri-edit-line tz-ico-primary"></i>{{ t('IC_TYPE_EDIT') }}</button>
+                            <button type="button" class="tz-btn tz-btn--sm ic-tip-status" [disabled]="sablonDurumuKaydediliyor() !== null" [attr.aria-busy]="sablonDurumuKaydediliyor() === sablon.id" (click)="sablonDurumuDegistir(sablon)">
                               @if (sablon.aktif) { <i class="ri-pause-circle-line tz-ico-warning"></i>{{ t('IC_TYPE_DEACTIVATE') }} } @else { <i class="ri-play-circle-line tz-ico-success"></i>{{ t('IC_TYPE_ACTIVATE') }} }
                             </button>
-                            <ng-container *appCanWrite="izin.KayitSil">
                               @if (sablon.kullanimSayisi === 0) {
                                 <button type="button" class="tz-btn tz-btn--icon tz-btn--danger-hover ic-tip-delete" [title]="t('IC_TYPE_DELETE')" [attr.aria-label]="t('IC_TYPE_DELETE')" (click)="sablonSil(sablon)"><i class="ri-delete-bin-line"></i></button>
                               } @else {
                                 <span class="ic-tip-delete-locked" [title]="t('IC_TYPE_IN_USE_HINT')"><button type="button" class="tz-btn tz-btn--icon ic-tip-delete" disabled [attr.aria-label]="t('IC_TYPE_IN_USE_HINT')"><i class="ri-delete-bin-line"></i></button></span>
                               }
-                            </ng-container>
+                            }
                           </div>
                         </td>
                       </tr>
                     } @empty {
-                      <tr><td [attr.colspan]="permissions.hasAccess(izin.OlcuGoruntule) ? 6 : 5" class="empty-state">{{ t('IC_TYPES_EMPTY') }}</td></tr>
+                      <tr><td colspan="6" class="empty-state">{{ t('IC_TYPES_EMPTY') }}</td></tr>
                     }
                   </tbody>
                 </table>
@@ -150,9 +155,9 @@
                   }
                   <label><span>{{ t('IC_TYPE_NAME') }} *</span><input [(ngModel)]="sablonForm.ad" name="bagimsizSablonAd" /></label>
                   <label><span>{{ t('IC_TYPE_CRATE_TYPE') }} *</span><select [(ngModel)]="sablonForm.sandikTipi" name="bagimsizSablonTip">@for (tip of sablonFormuSandikTipleri(); track tip) { <option [ngValue]="tip">{{ tip }}</option> }</select></label>
-                  <label *appCanAccess="[izin.OlcuGoruntule]"><span>{{ t('IC_TYPE_LENGTH') }} *</span><input type="number" min="1" [(ngModel)]="sablonForm.boy" name="bagimsizSablonBoy" /></label>
-                  <label *appCanAccess="[izin.OlcuGoruntule]"><span>{{ t('IC_TYPE_WIDTH') }} *</span><input type="number" min="1" [(ngModel)]="sablonForm.en" name="bagimsizSablonEn" /></label>
-                  <label *appCanAccess="[izin.OlcuGoruntule]"><span>{{ t('IC_TYPE_HEIGHT') }} *</span><input type="number" min="1" [(ngModel)]="sablonForm.yukseklik" name="bagimsizSablonYukseklik" /></label>
+                  <label><span>{{ t('IC_TYPE_LENGTH') }} *</span><input type="number" min="1" [(ngModel)]="sablonForm.boy" name="bagimsizSablonBoy" /></label>
+                  <label><span>{{ t('IC_TYPE_WIDTH') }} *</span><input type="number" min="1" [(ngModel)]="sablonForm.en" name="bagimsizSablonEn" /></label>
+                  <label><span>{{ t('IC_TYPE_HEIGHT') }} *</span><input type="number" min="1" [(ngModel)]="sablonForm.yukseklik" name="bagimsizSablonYukseklik" /></label>
                   <div class="form-actions"><button type="button" (click)="sablonFormunuKapat()">{{ t('IC_TYPE_CANCEL') }}</button><button class="primary-action" type="submit" [disabled]="sablonSaving()"><i class="ri-save-3-line"></i> {{ t('IC_TYPE_SAVE') }}</button></div>
                 </form>
               }
@@ -278,9 +283,9 @@
                     <label><span>Sandık Yapısı *</span><select [(ngModel)]="ozelForm.sandikTipi" name="bagimsizSandikTipi">@for (tip of ozelYapiSecenekleri(); track tip) { <option [ngValue]="tip">{{ tip }}</option> }</select></label>
                     <label><span>Adet *</span><input type="number" min="1" [(ngModel)]="ozelForm.adet" name="bagimsizAdet" /></label>
                     <div class="special-crate-dimensions span-2">
-                      <label *appCanAccess="[izin.OlcuGoruntule]"><span>{{ ozelForm.tur === 3 ? 'Boy' : 'Dış Boy' }} (mm) *</span><input type="number" min="1" [(ngModel)]="ozelForm.boy" name="bagimsizBoy" /></label>
-                      <label *appCanAccess="[izin.OlcuGoruntule]"><span>{{ ozelForm.tur === 3 ? 'En' : 'Dış En' }} (mm) *</span><input type="number" min="1" [(ngModel)]="ozelForm.en" name="bagimsizEn" /></label>
-                      <label *appCanAccess="[izin.OlcuGoruntule]"><span>{{ ozelForm.tur === 3 ? 'Yükseklik' : 'Dış Yükseklik' }} (mm) *</span><input type="number" min="1" [(ngModel)]="ozelForm.yukseklik" name="bagimsizYukseklik" /></label>
+                      <label><span>{{ ozelForm.tur === 3 ? 'Boy' : 'Dış Boy' }} (mm) *</span><input type="number" min="1" [(ngModel)]="ozelForm.boy" name="bagimsizBoy" /></label>
+                      <label><span>{{ ozelForm.tur === 3 ? 'En' : 'Dış En' }} (mm) *</span><input type="number" min="1" [(ngModel)]="ozelForm.en" name="bagimsizEn" /></label>
+                      <label><span>{{ ozelForm.tur === 3 ? 'Yükseklik' : 'Dış Yükseklik' }} (mm) *</span><input type="number" min="1" [(ngModel)]="ozelForm.yukseklik" name="bagimsizYukseklik" /></label>
                     </div>
                     <div class="requester-field span-2">
                       <span class="field-label">Talep Eden *</span>
@@ -337,13 +342,13 @@
                   @for (sandik of bagimsizSandiklar(); track sandik.id) {
                     <tr [class.selected]="sandik.uretimeAlindi">
                       <td><strong>{{ sandik.turMetni }} · {{ sandik.sandikNo }}</strong><small>{{ sandik.ad }}</small>@if (sandik.olusturmaTarihi) {<small class="audit-hint" [title]="'Ekleyen: ' + (sandik.olusturanAdi || '—')"><i class="ri-user-add-line" aria-hidden="true"></i><span>{{ sandik.olusturmaTarihi | date: 'dd.MM.yyyy HH:mm' }}</span>@if (sandik.olusturanAdi) {<span>{{ sandik.olusturanAdi }}</span>}</small>}</td>
-                      <td><div class="project-form-action"><strong>{{ sandik.projeNo || 'Proje seçilmemiş' }}</strong>@if (sandik.projeId) { <button *appCanAccess="[izin.FormIndir]" type="button" class="tz-btn tz-btn--icon" [title]="ozelUretimFormuDownloading() === sandik.id ? 'PDF hazırlanıyor' : 'Bu proje için üretim formu al'" [disabled]="ozelUretimFormuDownloading() !== null" [attr.aria-busy]="ozelUretimFormuDownloading() === sandik.id" (click)="ozelUretimFormuIndir(sandik)"><i [class]="ozelUretimFormuDownloading() === sandik.id ? 'ri-loader-4-line spin' : 'ri-file-pdf-2-line tz-ico-danger'"></i></button> }</div><small>{{ sandik.ustSandikNo ? sandik.ustSandikNo + ' · ' + (sandik.ustSandikAdi || '') : sandik.kaynakSandikNo ? sandik.kaynakSandikNo + ' · ' + (sandik.kaynakSandikAdi || '') : sandik.musteri || '-' }}</small></td>
+                      <td><div class="project-form-action"><strong>{{ sandik.projeNo || 'Proje seçilmemiş' }}</strong>@if (sandik.projeId && ozelUretimFormuIndirilebilir()) { <button type="button" class="tz-btn tz-btn--icon" [title]="ozelUretimFormuDownloading() === sandik.id ? 'PDF hazırlanıyor' : 'Bu proje için üretim formu al'" [disabled]="ozelUretimFormuDownloading() !== null" [attr.aria-busy]="ozelUretimFormuDownloading() === sandik.id" (click)="ozelUretimFormuIndir(sandik)"><i [class]="ozelUretimFormuDownloading() === sandik.id ? 'ri-loader-4-line spin' : 'ri-file-pdf-2-line tz-ico-danger'"></i></button> }</div><small>{{ sandik.ustSandikNo ? sandik.ustSandikNo + ' · ' + (sandik.ustSandikAdi || '') : sandik.kaynakSandikNo ? sandik.kaynakSandikNo + ' · ' + (sandik.kaynakSandikAdi || '') : sandik.musteri || '-' }}</small></td>
                       <td>{{ sandik.sandikTipi }}</td><td>{{ sandik.adet }}</td>
-                      <td><span *appCanAccess="[izin.OlcuGoruntule]">{{ sandik.boy }} × {{ sandik.en }} × {{ sandik.yukseklik }}</span></td>
-                      <td><span *appCanAccess="[izin.M3Goruntule]">{{ sandik.m3HesaplanabilirMi === false ? 'Hesaplanmaz' : sandik.hacimM3 === null ? '—' : (sandik.hacimM3 | number:'1.3-3') + ' m³' }}</span></td>
+                      <td><span>{{ sandik.boy }} × {{ sandik.en }} × {{ sandik.yukseklik }}</span></td>
+                      <td><span>{{ sandik.m3HesaplanabilirMi === false ? 'Hesaplanmaz' : sandik.hacimM3 === null ? '—' : (sandik.hacimM3 | number:'1.3-3') + ' m³' }}</span></td>
                       <td>{{ sandik.talimatVeren || '-' }}</td>
                       <td><strong>{{ durumMetni(sandik.uretimDurumu || 1) }}</strong><small class="finance-hint" [class.is-active]="sandik.uretimeAlindi">@if (sandik.uretimeAlindi) {<span>Finansa aktarıldı</span>@if (sandik.finansaAktarimTarihi) {<span>{{ sandik.finansaAktarimTarihi | date: 'dd.MM.yyyy HH:mm' }}</span>}@if (sandik.finansaAktaranAdi) {<span>{{ sandik.finansaAktaranAdi }}</span>}} @else {Finansa aktarılmadı}</small><button type="button" class="tz-btn tz-btn--sm lifecycle-open" (click)="bagimsizYasam.set(sandik)"><i [class]="sandik.uretimeAlindi ? 'ri-money-euro-circle-line tz-ico-primary' : 'ri-send-plane-line tz-ico-primary'"></i>{{ sandik.uretimeAlindi ? 'Finans' : 'Finansa aktar' }}</button></td>
-                      <td class="actions-cell"><div class="actions"><button *appCanWrite="izin.KayitDuzenle" type="button" class="tz-btn tz-btn--sm" title="Özel sandığı düzenle" (click)="bagimsizFormuAc(sandik)"><i class="ri-edit-line tz-ico-primary"></i>Düzenle</button><button *appCanWrite="izin.KayitSil" type="button" class="tz-btn tz-btn--icon tz-btn--danger-hover" title="Sil" aria-label="Sil" (click)="bagimsizSandikSil(sandik)"><i class="ri-delete-bin-line"></i></button></div></td>
+                      <td class="actions-cell"><div class="actions"><button *appCanWrite="izin.SekmeOzelSandik" type="button" class="tz-btn tz-btn--sm" title="Özel sandığı düzenle" (click)="bagimsizFormuAc(sandik)"><i class="ri-edit-line tz-ico-primary"></i>Düzenle</button>@if (ozelKritikYazilabilir()) {<button type="button" class="tz-btn tz-btn--icon tz-btn--danger-hover" title="Sil" aria-label="Sil" (click)="bagimsizSandikSil(sandik)"><i class="ri-delete-bin-line"></i></button>}</div></td>
                     </tr>
                   } @empty { <tr><td colspan="9" class="empty-state">Bu filtrede özel sandık bulunamadı.</td></tr> }
                 }
@@ -390,7 +395,7 @@
               <td>{{ proje.musteri }}</td>
               <td><span class="type-badge type-{{ proje.projeTipiId }}">{{ proje.projeTipiMetni }}</span></td>
               <td><strong>{{ projeSandikSayisi(proje) }}</strong><small>{{ kuyrukBasligi() }}</small></td>
-              <td><span *appCanAccess="[izin.M3Goruntule]"><strong>{{ projeHacmi(proje) === null ? '—' : (projeHacmi(proje) | number:'1.3-3') + ' m³' }}</strong><small>çam ihtiyacı</small></span></td>
+              <td><span><strong>{{ projeHacmi(proje) === null ? '—' : (projeHacmi(proje) | number:'1.3-3') + ' m³' }}</strong><small>çam ihtiyacı</small></span></td>
               <td>
                 <strong>{{ durumMetni(projeDurumId(proje)) }}</strong>
                 <small>Proje geneli: {{ durumMetni(proje.genelUretimDurumu || 1) }}</small>
@@ -399,7 +404,7 @@
               <td>
                 <div class="batch-field" [class.is-dirty]="firinPartiDegisti(proje)">
                   <input type="text" [(ngModel)]="firinTaslaklari[taslakAnahtari(proje.projeId)]" placeholder="Parti no" aria-label="Fırın parti numarası" />
-                  <button *appCanWrite="izin.PlanOlustur" type="button" class="batch-field__save" [title]="firinPartiDegisti(proje) ? 'Değişikliği kaydet' : 'Fırın parti numarasını kaydet'" aria-label="Fırın parti numarasını kaydet" (click)="firinPartiKaydet(proje)"><i class="ri-check-line"></i></button>
+                  <button *appCanWrite="izin.SekmeUretim" type="button" class="batch-field__save" [title]="firinPartiDegisti(proje) ? 'Değişikliği kaydet' : 'Fırın parti numarasını kaydet'" aria-label="Fırın parti numarasını kaydet" (click)="firinPartiKaydet(proje)"><i class="ri-check-line"></i></button>
                 </div>
               </td>
               <td>
@@ -413,24 +418,34 @@
               </td>
               <td class="actions-cell">
                 <div class="actions">
-                  <button *appCanAccess="[izin.PlanGoruntule, izin.ProjeDetayGoruntule]" type="button" class="tz-btn tz-btn--sm" title="Üretim planını aç" (click)="planAc(proje)">
+                  <button *appCanAccess="[izin.SekmeUretim]" type="button" class="tz-btn tz-btn--sm" title="Üretim planını aç" (click)="planAc(proje)">
                     <i class="ri-file-list-3-line tz-ico-primary"></i>Üretim planı
                   </button>
                   <app-islemler-menusu>
                     <a [routerLink]="projeYolu(proje)" title="Sandık ölçülerini aç">
                       <i class="ri-ruler-line"></i><span>Sandık ölçüleri</span>
                     </a>
-                    <button *appCanAccess="[izin.FormIndir]" type="button" [title]="downloadingProjectId() === proje.projeId ? 'PDF hazırlanıyor' : 'Tüm üretim formunu indir'" [disabled]="downloadingProjectId() !== null" [attr.aria-busy]="downloadingProjectId() === proje.projeId" (click)="uretimFormuIndir(proje)">
+                    <button *appCanAccess="[izin.SekmeUretim]" type="button" [title]="downloadingProjectId() === proje.projeId ? 'PDF hazırlanıyor' : 'Tüm üretim formunu indir'" [disabled]="downloadingProjectId() !== null" [attr.aria-busy]="downloadingProjectId() === proje.projeId" (click)="uretimFormuIndir(proje)">
                       <i [class]="downloadingProjectId() === proje.projeId ? 'ri-loader-4-line spin' : 'ri-file-pdf-2-line'"></i><span>Üretim formu (PDF)</span>
                     </button>
                     @if (projeTamamlamaGorunur(proje)) {
-                      <button type="button" [title]="projeTamamlamaEngeli(proje) ?? 'Ambalaja dahil bütün sandıkların üretimini tamamla'" [disabled]="projeDurumuKaydediliyor() !== null || !!projeTamamlamaEngeli(proje)" (click)="projeyiTamamla(proje)">
+                      <button type="button" title="Ambalaja dahil bütün sandıkların üretimini tamamla" [disabled]="projeDurumuKaydediliyor() !== null" (click)="projeyiTamamla(proje)">
                         <i [class]="projeDurumuKaydediliyor() === proje.projeId ? 'ri-loader-4-line spin' : 'ri-check-double-line'"></i><span>Üretimi tamamla</span>
+                      </button>
+                    }
+                    @if (projeUretimiGeriAlinabilir(proje)) {
+                      <button type="button" class="uretimi-geri-al" [title]="t('REVERT_PRODUCTION')" [disabled]="projeDurumuKaydediliyor() !== null" (click)="projeUretimiGeriAlmaFormunuAc(proje)">
+                        <i class="ri-arrow-go-back-line"></i><span>{{ t('REVERT_PRODUCTION') }}</span>
                       </button>
                     }
                     @if (projeGeriAlinabilir()) {
                       <button type="button" title="Tamamlanmayı geri al" [disabled]="projeDurumuKaydediliyor() !== null" (click)="projeGeriAlmaFormunuAc(proje)">
                         <i class="ri-arrow-go-back-line"></i><span>Tamamlanmayı geri al</span>
+                      </button>
+                    }
+                    @if (tamamlananOlculerGuncellenebilir()) {
+                      <button type="button" class="olculeri-guncelle" [title]="t('MEASURES_UPDATE')" [disabled]="projeDurumuKaydediliyor() !== null" (click)="olcuGuncellemeFormunuAc(proje)">
+                        <i class="ri-ruler-2-line"></i><span>{{ t('MEASURES_UPDATE') }}</span>
                       </button>
                     }
                   </app-islemler-menusu>
@@ -458,6 +473,7 @@
         />
       }
       }
+      }
     </div>
   </div>
 </section>
@@ -481,12 +497,16 @@
         <ng-template #durumAksiyonlari let-kalem>
           <div class="production-row-state">
             <span class="production-status status-{{ kalem.uretimDurumu || 1 }}">{{ kalem.ambalajaDahilMi === false ? t('EXCLUDED') : kalem.uretimDurumu === 3 ? t('COMPLETED') : kalem.uretimDurumu === 2 ? t('IN_PROGRESS') : t('WAITING') }}</span>
+            @if (kayitUretimiGeriAlinabilir(kalem)) {
+              <!-- A7 kayıt bazında: Üretimde → Planlandı; tamamlanmış kayıt "Tamamlanmayı geri al" yolundadır. -->
+              <button type="button" class="tz-btn tz-btn--sm row-revert-production" [title]="t('REVERT_PRODUCTION_ROW_TITLE')" [disabled]="yasam.islemde()" (click)="yasam.uretimiGeriAl(kalem)"><i class="ri-arrow-go-back-line tz-ico-warning" aria-hidden="true"></i>{{ t('REVERT_PRODUCTION') }}</button>
+            }
           </div>
         </ng-template>
         <section class="plan-toolbar">
-          <label><span>Fırın Parti No</span><input type="text" [ngModel]="planFirinPartiNo(plan()!)" (ngModelChange)="firinPartiDegistir($event)" [readonly]="!permissions.canWrite(izin.PlanOlustur)" placeholder="Örn. FP-2026-041" /></label>
+          <label><span>Fırın Parti No</span><input type="text" [ngModel]="planFirinPartiNo(plan()!)" (ngModelChange)="firinPartiDegistir($event)" [readonly]="!uretimYazilabilir()" placeholder="Örn. FP-2026-041" /></label>
           <div class="drawer-status"><span class="toolbar-label">{{ t('GROUP_STATUS') }}</span><strong class="production-status status-{{ planDurumId(plan()!) }}">{{ durumMetni(planDurumId(plan()!)) }}</strong><small>{{ t('PROJECT_STATUS') }}: {{ durumMetni(plan()!.genelUretimDurumu || 1) }}</small></div>
-          <button *appCanWrite="izin.PlanOlustur" class="primary-action" type="button" [title]="t('PLAN_SELECTION_HELP')" [disabled]="planSaving() || yasam.islemde()" (click)="planKaydet(yasam.secim())"><i class="ri-save-3-line"></i> {{ t(planSaving() ? 'SAVING' : 'PLAN_SAVE') }}</button>
+          <button *appCanWrite="izin.SekmeUretim" class="primary-action" type="button" [title]="t('PLAN_SELECTION_HELP')" [disabled]="planSaving() || yasam.islemde()" (click)="planKaydet(yasam.secim())"><i class="ri-save-3-line"></i> {{ t(planSaving() ? 'SAVING' : 'PLAN_SAVE') }}</button>
         </section>
         <p class="plan-selection-help">{{ t('PLAN_SELECTION_HELP') }}</p>
 
@@ -495,7 +515,7 @@
             <header><i class="ri-error-warning-line" aria-hidden="true"></i><strong>{{ t('BLOCKERS_TITLE') }}</strong></header>
             <p>{{ t('BLOCKERS_HELP') }}</p>
             <ul>
-              @for (engel of cekmeceEngelleri(); track engel.kayitId) {
+              @for (engel of cekmeceEngelleri(); track engel.kayitId ? 'k' + engel.kayitId : 's' + (engel.kaynakSandikId ?? 'i' + $index)) {
                 <li [class.special-crate]="engel.ozelSandik">{{ engel.mesaj }}@if (engel.ozelSandik) { <small>{{ t('BLOCKERS_SPECIAL') }}</small> }</li>
               }
             </ul>
@@ -506,7 +526,7 @@
 
         <div class="plan-metrics">
           <div><span>{{ t('SELECTED') }}</span><strong>{{ yasam.seciliAdet() }} {{ t('CRATE') }}</strong></div>
-          <div *appCanAccess="[izin.M3Goruntule]"><span>Seçili hacim</span><strong>{{ yasam.seciliHacim() === null ? '—' : (yasam.seciliHacim() | number:'1.3-3') + ' m³' }}</strong></div>
+          <div><span>Seçili hacim</span><strong>{{ yasam.seciliHacim() === null ? '—' : (yasam.seciliHacim() | number:'1.3-3') + ' m³' }}</strong></div>
           <div><span>Durum</span><strong>{{ durumMetni(planDurumId(plan()!)) }}</strong></div>
         </div>
 
@@ -516,7 +536,7 @@
             <div><h3>{{ planGrup() === 2 ? 'İlave Sandıklar' : 'Proje Sandıkları' }}</h3><p>Sandık Yönetimi'nden gelen üretim sandıklarını seçin.</p>@if (tumGruplar()) {<p class="group-help">{{ t('ALL_GROUPS_HELP') }}</p>}</div>
             <div class="selection-actions">
               @if (yasam.secimYetkili()) {<button type="button" [disabled]="yasam.islemde()" (click)="yasam.hepsiniSec(true)">{{ t('SELECT_ALL') }}</button><button type="button" [disabled]="yasam.islemde()" (click)="yasam.hepsiniSec(false)">{{ t('CLEAR_SELECTION') }}</button>}
-              @if (manuelSandikEklenebilir()) { <button *appCanWrite="izin.KayitEkle" type="button" class="add-crate" (click)="kalemFormuAc(aktifManuelTur())"><i class="ri-add-line"></i> Manuel sandık</button> }
+              @if (manuelSandikEklenebilir()) { <button *appCanWrite="izin.SekmeUretim" type="button" class="add-crate" (click)="kalemFormuAc(aktifManuelTur())"><i class="ri-add-line"></i> Manuel sandık</button> }
             </div>
           </div>
           <div class="crate-table-wrap">
@@ -528,7 +548,7 @@
                   <tr [class.selected]="yasam.secim().includes(yasam.secimKimligi(kalem))" [class.packaging-excluded]="kalem.ambalajaDahilMi === false" [class.blocking-row]="!!kalemEngeli(kalem)">
                     <td><input type="checkbox" [attr.aria-label]="kalem.sandikNo + ' ' + t('SELECT')" [checked]="yasam.secim().includes(yasam.secimKimligi(kalem))" [disabled]="kalem.ambalajaDahilMi === false || yasam.islemde() || !yasam.secimYetkili()" (change)="yasam.sec(yasam.secimKimligi(kalem), $any($event.target).checked)" /></td>
                     <td><strong>{{ kalem.sandikNo }}</strong>@if (tumGruplar() && kalem.tur !== 1) { <span class="group-badge">{{ kalem.turMetni }}</span> }<small>{{ kalem.ad || '-' }}</small>@if (kalemEngeli(kalem); as engel) { <small class="blocking-reason"><i class="ri-error-warning-line" aria-hidden="true"></i>{{ engelNedeni(engel) }}</small> }</td>
-                    <td>{{ kalem.adet }}</td><td><span *appCanAccess="[izin.OlcuGoruntule]">{{ kalem.boy }} × {{ kalem.en }} × {{ kalem.yukseklik }}</span>@if (kalem.olcuHazir === false) { <small class="measure-missing" [title]="t('MEASURE_MISSING_HELP')"><i class="ri-ruler-line" aria-hidden="true"></i>{{ t('MEASURE_MISSING') }}</small> }</td><td><span *appCanAccess="[izin.M3Goruntule]">{{ kalem.m3HesaplanabilirMi === false ? t('NOT_APPLICABLE') : kalem.hacimM3 === null ? '—' : (kalem.hacimM3 | number:'1.3-3') + ' m³' }}</span></td>
+                    <td>{{ kalem.adet }}</td><td><span>{{ kalem.boy }} × {{ kalem.en }} × {{ kalem.yukseklik }}</span>@if (kalem.olcuHazir === false) { <small class="measure-missing" [title]="t('MEASURE_MISSING_HELP')"><i class="ri-ruler-line" aria-hidden="true"></i>{{ t('MEASURE_MISSING') }}</small> }</td><td><span>{{ kalem.m3HesaplanabilirMi === false ? t('NOT_APPLICABLE') : kalem.hacimM3 === null ? '—' : (kalem.hacimM3 | number:'1.3-3') + ' m³' }}</span></td>
                     <td>
                       @if (kalem.ambalajKarariOneriliyor || kalem.ambalajaDahilMi !== null) {
                         <div class="packaging-decision">
@@ -536,8 +556,8 @@
                           @else if (kalem.ambalajaDahilMi) { <span class="decision-included"><i class="ri-checkbox-circle-line"></i> Dahil onaylandı</span> }
                           @else { <span class="decision-excluded"><i class="ri-forbid-line"></i> Ambalaj yapılmaz</span> }
                           <div class="decision-actions">
-                            <button *appCanWrite="izin.DahilEt" type="button" [class.active]="kalem.ambalajaDahilMi === true" [disabled]="ambalajKarariSaving()" (click)="ambalajKarariKaydet(kalem, true)">Dahil et</button>
-                            <button *appCanWrite="izin.HaricTut" type="button" [class.active-excluded]="kalem.ambalajaDahilMi === false" [disabled]="ambalajKarariSaving()" (click)="ambalajKarariKaydet(kalem, false)">Yapılmaz</button>
+                            <button *appCanWrite="izin.SekmeUretim" type="button" [class.active]="kalem.ambalajaDahilMi === true" [disabled]="ambalajKarariSaving()" (click)="ambalajKarariKaydet(kalem, true)">Dahil et</button>
+                            <button *appCanWrite="izin.SekmeUretim" type="button" [class.active-excluded]="kalem.ambalajaDahilMi === false" [disabled]="ambalajKarariSaving()" (click)="ambalajKarariKaydet(kalem, false)">Yapılmaz</button>
                           </div>
                         </div>
                       } @else { <span class="decision-default">Varsayılan dahil</span> }
@@ -572,8 +592,8 @@
             </div>
             <div class="add-actions">
               @if (planGrup() === 3 && yasam.secimYetkili()) {<button type="button" [disabled]="yasam.islemde()" (click)="yasam.hepsiniSec(true)">{{ t('SELECT_ALL') }}</button><button type="button" [disabled]="yasam.islemde()" (click)="yasam.hepsiniSec(false)">{{ t('CLEAR_SELECTION') }}</button>}
-              @if (planGrup() === 3 && permissions.hasAccess(izin.OlcuGoruntule)) { <button *appCanWrite="izin.KayitDuzenle" type="button" class="secondary-add" (click)="yeniSablonFormunuAcKapat()"><i class="ri-bookmark-line"></i> Tip kaydet</button> }
-              @if (planGrup() !== 1 || manuelSandikEklenebilir()) { <button *appCanWrite="izin.KayitEkle" type="button" (click)="kalemFormuAc(aktifManuelTur())"><i class="ri-add-line"></i> {{ planGrup() === 3 ? 'İç sandık' : 'Sandık ekle' }}</button> }
+              @if (planGrup() === 3 && icSandikTipiYazilabilir()) { <button type="button" class="secondary-add" (click)="yeniSablonFormunuAcKapat()"><i class="ri-bookmark-line"></i> Tip kaydet</button> }
+              @if (planGrup() !== 1 || manuelSandikEklenebilir()) { <button *appCanWrite="izin.SekmeUretim" type="button" (click)="kalemFormuAc(aktifManuelTur())"><i class="ri-add-line"></i> {{ planGrup() === 3 ? 'İç sandık' : 'Sandık ekle' }}</button> }
             </div>
           </div>
 
@@ -581,11 +601,11 @@
             <div class="template-library">
               @for (sablon of aktifIcSandikSablonlari(); track sablon.id) {
                 <div class="template-item">
-                  <button *appCanWrite="izin.KayitEkle" type="button" class="template-use" (click)="kalemFormuAc(3); sablonuUygula(sablon.id)">
-                    <strong>{{ sablon.ad }}</strong><span>{{ sablon.sandikTipi }}</span><small *appCanAccess="[izin.OlcuGoruntule]">{{ sablon.boy }} × {{ sablon.en }} × {{ sablon.yukseklik }} mm</small>
+                  <button *appCanWrite="izin.SekmeUretim" type="button" class="template-use" (click)="kalemFormuAc(3); sablonuUygula(sablon.id)">
+                    <strong>{{ sablon.ad }}</strong><span>{{ sablon.sandikTipi }}</span><small>{{ sablon.boy }} × {{ sablon.en }} × {{ sablon.yukseklik }} mm</small>
                   </button>
-                  @if (sablon.kullanimSayisi === 0) {
-                    <button *appCanWrite="izin.KayitSil" type="button" class="template-delete" [title]="t('IC_TYPE_DELETE')" [attr.aria-label]="t('IC_TYPE_DELETE')" (click)="sablonSil(sablon)"><i class="ri-delete-bin-line"></i></button>
+                  @if (sablon.kullanimSayisi === 0 && icSandikTipiYazilabilir()) {
+                    <button type="button" class="template-delete" [title]="t('IC_TYPE_DELETE')" [attr.aria-label]="t('IC_TYPE_DELETE')" (click)="sablonSil(sablon)"><i class="ri-delete-bin-line"></i></button>
                   }
                 </div>
               } @empty { <div class="manual-empty">{{ t('IC_TYPES_EMPTY') }}</div> }
@@ -600,9 +620,9 @@
               }
               <label><span>{{ t('IC_TYPE_NAME') }} *</span><input [(ngModel)]="sablonForm.ad" name="sablonAd" [placeholder]="t('IC_TYPE_NAME_PLACEHOLDER')" /></label>
               <label><span>{{ t('IC_TYPE_CRATE_TYPE') }} *</span><select [(ngModel)]="sablonForm.sandikTipi" name="sablonSandikTipi">@for (tip of sablonFormuSandikTipleri(); track tip) { <option [ngValue]="tip">{{ tip }}</option> }</select></label>
-              <label *appCanAccess="[izin.OlcuGoruntule]"><span>{{ t('IC_TYPE_LENGTH') }} *</span><input type="number" min="1" [(ngModel)]="sablonForm.boy" name="sablonBoy" /></label>
-              <label *appCanAccess="[izin.OlcuGoruntule]"><span>{{ t('IC_TYPE_WIDTH') }} *</span><input type="number" min="1" [(ngModel)]="sablonForm.en" name="sablonEn" /></label>
-              <label *appCanAccess="[izin.OlcuGoruntule]"><span>{{ t('IC_TYPE_HEIGHT') }} *</span><input type="number" min="1" [(ngModel)]="sablonForm.yukseklik" name="sablonYukseklik" /></label>
+              <label><span>{{ t('IC_TYPE_LENGTH') }} *</span><input type="number" min="1" [(ngModel)]="sablonForm.boy" name="sablonBoy" /></label>
+              <label><span>{{ t('IC_TYPE_WIDTH') }} *</span><input type="number" min="1" [(ngModel)]="sablonForm.en" name="sablonEn" /></label>
+              <label><span>{{ t('IC_TYPE_HEIGHT') }} *</span><input type="number" min="1" [(ngModel)]="sablonForm.yukseklik" name="sablonYukseklik" /></label>
               <div class="form-actions"><button type="button" (click)="sablonFormunuKapat()">{{ t('IC_TYPE_CANCEL') }}</button><button class="primary-action" type="submit" [disabled]="sablonSaving()"><i class="ri-save-3-line"></i> {{ t('IC_TYPE_SAVE') }}</button></div>
             </form>
           }
@@ -618,9 +638,9 @@
               <label><span>Sandık Adı *</span><input [(ngModel)]="kalemForm.ad" name="ad" /></label>
               <label><span>Sandık Tipi *</span><select [(ngModel)]="kalemForm.sandikTipi" name="sandikTipi">@for (tip of (kalemForm.tur === 3 ? icSandikTipiSecenekleri : sandikTipleri); track tip) { <option [ngValue]="tip">{{ tip }}</option> }</select></label>
               <label><span>Adet *</span><input type="number" min="1" [(ngModel)]="kalemForm.adet" name="adet" /></label>
-              <label *appCanAccess="[izin.OlcuGoruntule]"><span>Boy (mm) *</span><input type="number" min="1" [(ngModel)]="kalemForm.boy" name="boy" /></label>
-              <label *appCanAccess="[izin.OlcuGoruntule]"><span>En (mm) *</span><input type="number" min="1" [(ngModel)]="kalemForm.en" name="en" /></label>
-              <label *appCanAccess="[izin.OlcuGoruntule]"><span>Yükseklik (mm) *</span><input type="number" min="1" [(ngModel)]="kalemForm.yukseklik" name="yukseklik" /></label>
+              <label><span>Boy (mm) *</span><input type="number" min="1" [(ngModel)]="kalemForm.boy" name="boy" /></label>
+              <label><span>En (mm) *</span><input type="number" min="1" [(ngModel)]="kalemForm.en" name="en" /></label>
+              <label><span>Yükseklik (mm) *</span><input type="number" min="1" [(ngModel)]="kalemForm.yukseklik" name="yukseklik" /></label>
               <label><span>Kullanım Amacı</span><input [(ngModel)]="kalemForm.kullanimAmaci" name="kullanimAmaci" /></label>
               <label><span>Kim Tarafından İstendi *</span><input [(ngModel)]="kalemForm.talimatVeren" name="talimatVeren" /></label>
               <label class="span-2"><span>Açıklama</span><textarea rows="2" [(ngModel)]="kalemForm.aciklama" name="aciklama"></textarea></label>
@@ -637,9 +657,9 @@
               <article class="manual-crate lifecycle-manual-crate" [class.inner]="kalem.tur === 3" [class.selected]="yasam.secim().includes(yasam.secimKimligi(kalem))" [class.blocking-row]="!!kalemEngeli(kalem)">
                 <label class="manual-selection-field"><input class="manual-selection" type="checkbox" [attr.aria-label]="kalem.sandikNo + ' ' + t('MANUAL_FORM_SELECTION')" [checked]="yasam.secim().includes(yasam.secimKimligi(kalem))" [disabled]="kalem.ambalajaDahilMi === false || yasam.islemde() || !yasam.secimYetkili()" (change)="yasam.sec(yasam.secimKimligi(kalem), $any($event.target).checked)" /><span>{{ t('MANUAL_FORM_SELECTION') }}</span></label>
                 <div class="crate-type">{{ kalem.turMetni }}</div>
-                <div class="crate-main"><strong>{{ kalem.sandikNo }} · {{ kalem.ad }}</strong>@if (kalemEngeli(kalem); as engel) { <small class="blocking-reason"><i class="ri-error-warning-line" aria-hidden="true"></i>{{ engelNedeni(engel) }}</small> }@if (kalem.olcuHazir === false) { <small class="measure-missing" [title]="t('MEASURE_MISSING_HELP')"><i class="ri-ruler-line" aria-hidden="true"></i>{{ t('MEASURE_MISSING') }}</small> }<span>{{ kalem.sandikTipi }}{{ kalem.kullanimAmaci ? ' · ' + kalem.kullanimAmaci : '' }}</span><small><span *appCanAccess="[izin.OlcuGoruntule]">{{ kalem.boy }} × {{ kalem.en }} × {{ kalem.yukseklik }} mm · </span>{{ kalem.adet }} adet <span *appCanAccess="[izin.M3Goruntule]">· {{ kalem.m3HesaplanabilirMi === false ? 'Hesaplanmaz' : kalem.hacimM3 === null ? '—' : (kalem.hacimM3 | number:'1.3-3') + ' m³' }}</span></small></div>
+                <div class="crate-main"><strong>{{ kalem.sandikNo }} · {{ kalem.ad }}</strong>@if (kalemEngeli(kalem); as engel) { <small class="blocking-reason"><i class="ri-error-warning-line" aria-hidden="true"></i>{{ engelNedeni(engel) }}</small> }@if (kalem.olcuHazir === false) { <small class="measure-missing" [title]="t('MEASURE_MISSING_HELP')"><i class="ri-ruler-line" aria-hidden="true"></i>{{ t('MEASURE_MISSING') }}</small> }<span>{{ kalem.sandikTipi }}{{ kalem.kullanimAmaci ? ' · ' + kalem.kullanimAmaci : '' }}</span><small><span>{{ kalem.boy }} × {{ kalem.en }} × {{ kalem.yukseklik }} mm · </span>{{ kalem.adet }} adet <span>· {{ kalem.m3HesaplanabilirMi === false ? 'Hesaplanmaz' : kalem.hacimM3 === null ? '—' : (kalem.hacimM3 | number:'1.3-3') + ' m³' }}</span></small></div>
                 <div class="crate-owner"><span>İsteyen</span><strong>{{ kalem.talimatVeren || '-' }}</strong><ng-container *ngTemplateOutlet="durumAksiyonlari; context: { $implicit: kalem }" /></div>
-                <div class="crate-row-actions"><button *appCanWrite="izin.KayitDuzenle" type="button" title="Düzenle" (click)="kalemFormuAc($any(kalem.tur), kalem)"><i class="ri-pencil-line"></i></button><button *appCanWrite="izin.KayitSil" type="button" class="danger" title="Sil" (click)="kalemSil(kalem)"><i class="ri-delete-bin-line"></i></button></div>
+                <div class="crate-row-actions"><button *appCanWrite="izin.SekmeUretim" type="button" title="Düzenle" (click)="kalemFormuAc($any(kalem.tur), kalem)"><i class="ri-pencil-line"></i></button>@if (uretimKritikYazilabilir()) {<button type="button" class="danger" title="Sil" (click)="kalemSil(kalem)"><i class="ri-delete-bin-line"></i></button>}</div>
               </article>
             } @empty { <div class="manual-empty">Bu üretim alanında kayıt bulunmuyor.</div> }
           </div>
@@ -686,8 +706,8 @@
     </div>
     <footer>
       <button type="button" class="modal-cancel" [disabled]="ambalajKarariSaving()" (click)="pdfUyarisiKapat()">İptal</button>
-      <button *appCanWrite="izin.HaricTut" type="button" class="modal-exclude" [disabled]="ambalajKarariSaving()" (click)="pdfKarariUygula(false)"><i class="ri-forbid-line"></i> Ambalaj yapılmaz, PDF oluştur</button>
-      <button *appCanWrite="izin.DahilEt" type="button" class="modal-include" [disabled]="ambalajKarariSaving()" (click)="pdfKarariUygula(true)"><i class="ri-checkbox-circle-line"></i> Üretime dahil et, PDF oluştur</button>
+      <button *appCanWrite="izin.SekmeUretim" type="button" class="modal-exclude" [disabled]="ambalajKarariSaving()" (click)="pdfKarariUygula(false)"><i class="ri-forbid-line"></i> Ambalaj yapılmaz, PDF oluştur</button>
+      <button *appCanWrite="izin.SekmeUretim" type="button" class="modal-include" [disabled]="ambalajKarariSaving()" (click)="pdfKarariUygula(true)"><i class="ri-checkbox-circle-line"></i> Üretime dahil et, PDF oluştur</button>
     </footer>
   </section>
 }
@@ -704,6 +724,58 @@
     <footer>
       <button type="button" class="modal-cancel" [disabled]="projeDurumuKaydediliyor() !== null" (click)="geriAlinacakProje.set(null)">Vazgeç</button>
       <button type="button" class="modal-exclude" [disabled]="projeDurumuKaydediliyor() !== null || !geriAlGerekcesi.trim()" (click)="projeGeriAl()"><i class="ri-arrow-go-back-line"></i> Geri al</button>
+    </footer>
+  </section>
+}
+
+@if (uretimiGeriAlinacakProje(); as proje) {
+  <!-- A7 "Üretimi geri al": A3 gerekçe penceresi kalıbı; 409 engelleri tamamlama engel listesi kalıbıyla gösterilir. -->
+  <div class="decision-modal-backdrop" (click)="uretimGeriAlmaFormunuKapat()"></div>
+  <section class="decision-modal uretim-geri-al-modal" role="dialog" aria-modal="true" aria-labelledby="uretim-geri-al-baslik">
+    <header>
+      <span class="decision-modal-icon"><i class="ri-arrow-go-back-line"></i></span>
+      <div><h2 id="uretim-geri-al-baslik">{{ t('REVERT_PRODUCTION') }}</h2><p>{{ proje.fbNo || proje.projeNo }} · {{ t('REVERT_PRODUCTION_HELP') }}</p></div>
+      <button type="button" class="decision-modal-close" [title]="t('CLOSE')" [attr.aria-label]="t('CLOSE')" [disabled]="projeDurumuKaydediliyor() !== null" (click)="uretimGeriAlmaFormunuKapat()"><i class="ri-close-line"></i></button>
+    </header>
+    <div class="decision-modal-body">
+      <p class="decision-modal-note"><i class="ri-information-line" aria-hidden="true"></i>{{ t('REVERT_PRODUCTION_BLOCK_NOTE') }}</p>
+      <p class="decision-modal-note"><i class="ri-shapes-line" aria-hidden="true"></i>{{ t('REVERT_PRODUCTION_SPECIAL_NOTE') }}</p>
+      @if (uretimGeriAlmaEngelleri().length) {
+        <section class="completion-blockers" role="alert">
+          <header><i class="ri-error-warning-line" aria-hidden="true"></i><strong>{{ t('REVERT_BLOCKERS_TITLE') }}</strong></header>
+          <p>{{ t('REVERT_BLOCKERS_HELP') }}</p>
+          <ul>
+            @for (engel of uretimGeriAlmaEngelleri(); track engel.kayitId ? 'k' + engel.kayitId : 's' + (engel.kaynakSandikId ?? 'i' + $index)) {
+              <li>{{ engel.mesaj }}<small>{{ engelNedeni(engel) }}</small></li>
+            }
+          </ul>
+        </section>
+      }
+      <label class="decision-modal-field"><span>{{ t('REASON_MANDATORY') }} <b>*</b></span><textarea class="form-control" rows="3" maxlength="1000" [(ngModel)]="uretimGeriAlGerekcesi"></textarea></label>
+    </div>
+    <footer>
+      <button type="button" class="modal-cancel" [disabled]="projeDurumuKaydediliyor() !== null" (click)="uretimGeriAlmaFormunuKapat()">{{ t('CANCEL') }}</button>
+      <button type="button" class="modal-exclude uretim-geri-al-onay" [disabled]="projeDurumuKaydediliyor() !== null || !uretimGeriAlGerekcesi.trim()" (click)="projeUretiminiGeriAl()"><i [class]="projeDurumuKaydediliyor() === proje.projeId ? 'ri-loader-4-line spin' : 'ri-arrow-go-back-line'"></i> {{ t('REVERT_PRODUCTION') }}</button>
+    </footer>
+  </section>
+}
+
+@if (olculeriGuncellenecekProje(); as proje) {
+  <!-- A8 "Ölçüleri sandıktan güncelle": tamamlanan sandıkların ölçüsü, m³'ü ve finansa giden m³/tutar. -->
+  <div class="decision-modal-backdrop" (click)="olcuGuncellemeFormunuKapat()"></div>
+  <section class="decision-modal olcu-guncelle-modal" role="dialog" aria-modal="true" aria-labelledby="olcu-guncelle-baslik">
+    <header>
+      <span class="decision-modal-icon"><i class="ri-ruler-2-line"></i></span>
+      <div><h2 id="olcu-guncelle-baslik">{{ t('MEASURES_UPDATE') }}</h2><p>{{ proje.fbNo || proje.projeNo }} · {{ t('MEASURES_UPDATE_HELP') }}</p></div>
+      <button type="button" class="decision-modal-close" [title]="t('CLOSE')" [attr.aria-label]="t('CLOSE')" [disabled]="projeDurumuKaydediliyor() !== null" (click)="olcuGuncellemeFormunuKapat()"><i class="ri-close-line"></i></button>
+    </header>
+    <div class="decision-modal-body">
+      <p class="decision-modal-note"><i class="ri-information-line" aria-hidden="true"></i>{{ t('MEASURES_UPDATE_NOTE') }}</p>
+      <label class="decision-modal-field"><span>{{ t('REASON_MANDATORY') }} <b>*</b></span><textarea class="form-control" rows="3" maxlength="1000" [(ngModel)]="olcuGuncellemeGerekcesi"></textarea></label>
+    </div>
+    <footer>
+      <button type="button" class="modal-cancel" [disabled]="projeDurumuKaydediliyor() !== null" (click)="olcuGuncellemeFormunuKapat()">{{ t('CANCEL') }}</button>
+      <button type="button" class="modal-include olcu-guncelle-onay" [disabled]="projeDurumuKaydediliyor() !== null || !olcuGuncellemeGerekcesi.trim()" (click)="tamamlananOlculeriGuncelle()"><i [class]="projeDurumuKaydediliyor() === proje.projeId ? 'ri-loader-4-line spin' : 'ri-refresh-line'"></i> {{ t('MEASURES_UPDATE_CONFIRM') }}</button>
     </footer>
   </section>
 }

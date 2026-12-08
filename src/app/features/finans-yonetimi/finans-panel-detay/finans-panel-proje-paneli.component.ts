@@ -21,9 +21,9 @@ import {
   FinansSandikDurumSuzgeci,
   aramayaUyar,
   sandikDurumSuzgeceUyar,
-  sandikNoKarsilastir,
   sarfKaydi,
 } from '../ortak/finans-kirilim';
+import { sandikNoKarsilastir } from '../../../shared/utils/sandik-no';
 import { FinansProjeBelgeleriComponent } from '../ortak/finans-proje-belgeleri.component';
 import { FinansProjeDetayComponent } from '../finans-proje-detay/finans-proje-detay.component';
 

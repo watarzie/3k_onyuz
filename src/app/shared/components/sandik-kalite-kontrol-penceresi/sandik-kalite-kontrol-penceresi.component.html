@@ -255,7 +255,7 @@
         </h6>
         <div id="kalite-kontrol-gecmis" [hidden]="!gecmisAcik()">
           @if (gecmisAcik()) {
-            <app-sandik-kalite-gecmisi [sandikId]="sandik().id" />
+            <app-sandik-kalite-gecmisi [sandikId]="sandik().id" [baglam]="baglam()" />
           }
         </div>
       </section>

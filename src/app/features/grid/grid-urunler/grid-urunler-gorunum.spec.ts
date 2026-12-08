@@ -170,12 +170,19 @@ describe('Grid ürünler: Liste / Sandık görünümü', () => {
     });
   }
 
-  it('grid-sandik-kapat W yoksa toplu kapanış sorgusu gitmez, kartlarda düğme yoktur', async () => {
+  it('grid-sandik-kapat W yoksa toplu kapanış sorgusu gitmez, kartlarda düğme pasif ve yetki ipuçludur', async () => {
     kapatabilir = false;
-    const { kok } = await kur('/grid/699?gorunum=sandik');
+    const { harness, kok, router } = await kur('/grid/699?gorunum=sandik');
     expect(kok.querySelectorAll('[data-sandik-karti]').length).toBe(2);
     expect(grid.sandikKapanisDurumlari).not.toHaveBeenCalled();
-    expect(kok.querySelector('[data-kart-kapat]')).toBeNull();
+    const dugmeler = Array.from(kok.querySelectorAll<HTMLButtonElement>('[data-kart-kapat]'));
+    expect(dugmeler.length).withContext('kart izinli kullanıcıdakiyle aynı: düğme yerinde').toBe(2);
+    expect(dugmeler.every(d => !d.disabled && d.getAttribute('aria-disabled') === 'true'
+      && d.classList.contains('is-yetkisiz'))).withContext('odaklanabilir, aria-disabled').toBeTrue();
+    const url = router.url;
+    await tikla(harness, dugmeler[0]);
+    expect(grid.sandikKapat).not.toHaveBeenCalled();
+    expect(router.url).withContext('tıklama karta düşüp listeye geçmez').toBe(url);
   });
 
   it('karta tıklanınca Liste o sandığa süzülü açılır; şerit ve "Sandıklara dön" çalışır', async () => {

@@ -108,6 +108,11 @@ export const API = {
     KAYIT_DURUM: (kayitId: number) => `${BASE}/ambalaj/kayitlar/${kayitId}/durum`,
     KAYIT_GECMIS: (kayitId: number) => `${BASE}/ambalaj/kayitlar/${kayitId}/gecmis`,
     PROJE_URETIM_DURUMU: (projeId: number) => `${BASE}/ambalaj/projeler/${projeId}/uretim-durumu`,
+    /** A7: projenin üretimdeki plan sandıklarını Planlandı'ya geri alır (POST, gerekçe zorunlu). */
+    PROJE_URETIMI_GERI_AL: (projeId: number) => `${BASE}/ambalaj/projeler/${projeId}/uretimi-geri-al`,
+    /** A8: tamamlanan kayıtların ölçülerini güncel sandıktan alır (PUT, gerekçe zorunlu). */
+    PROJE_TAMAMLANAN_OLCULER: (projeId: number) =>
+      `${BASE}/ambalaj/projeler/${projeId}/tamamlanan-olculer`,
   },
   FINANS: {
     PANEL: `${BASE}/finans/panel`,
@@ -318,6 +323,21 @@ export const API = {
     SANDIK_KAPANIS_DURUMLARI: (projeId: number) => `${BASE}/grid/${projeId}/sandiklar/kapanis-durumlari`,
     /** POST (gövdesiz): bütün ürünleri Grid Kapandı olan sandığı kapatır (tipin Grid R + grid-sandik-kapat W). */
     SANDIK_KAPAT: (projeId: number, sandikId: number) => `${BASE}/grid/${projeId}/sandiklar/${sandikId}/kapat`,
+    /**
+     * Grid'den sandık kalite kontrolü (C-23). GET kalite-kontrol ve kalite-onay-gecmisi: 3K
+     * uçlarıyla aynı yanıt (projenin her sandığında; tipin Grid R). POST kalite-maddesi
+     * ({ maddeTanimId, sonuc?, uygunsuzlukAciklamasi?, gerekce? }) ve kalite-onayla (gövdesiz):
+     * tipin Grid R + grid-sandik-kalite-onayi W ve yalnız Grid'in kapattığı sandıkta (değilse 409).
+     * Sunucudaki kalite-onayi-kaldir ucu ön yüzde kullanılmaz.
+     */
+    SANDIK_KALITE_KONTROL: (projeId: number, sandikId: number) =>
+      `${BASE}/grid/${projeId}/sandiklar/${sandikId}/kalite-kontrol`,
+    SANDIK_KALITE_ONAY_GECMISI: (projeId: number, sandikId: number) =>
+      `${BASE}/grid/${projeId}/sandiklar/${sandikId}/kalite-onay-gecmisi`,
+    SANDIK_KALITE_MADDESI: (projeId: number, sandikId: number) =>
+      `${BASE}/grid/${projeId}/sandiklar/${sandikId}/kalite-maddesi`,
+    SANDIK_KALITE_ONAYLA: (projeId: number, sandikId: number) =>
+      `${BASE}/grid/${projeId}/sandiklar/${sandikId}/kalite-onayla`,
   },
   UCK: {
     URUNLER: (projeId: number) => `${BASE}/uck/${projeId}/urunler`,
@@ -488,7 +508,8 @@ export const API = {
     SECENEKLER: `${BASE}/grid-seferleri/secenekler`,
     /**
      * POST: Grid Sahası'nda irsaliye oluşturur (= sefer; doğrudan Yolda). Gövde { islemAnahtari, aracId, soforId,
-     * aciklama?, kalemler, kayitIdler }; grid-seferleri W ve her satırın proje tipinin Grid W'si. Engelde 400/409 + issues.
+     * aciklama?, kalemler, kayitIdler, kayitlar? }; grid-seferleri W ve her satırın proje tipinin Grid W'si. Engelde 400/409
+     * + issues. `kayitlar` irsaliyesiz kaydın bir kısmıdır (GN-43); aynı kayıt iki listede olamaz.
      */
     IRSALIYE_OLUSTUR: `${BASE}/grid-seferleri/irsaliye`,
     /** GET: çıkışı son 30 gün içindeki Yolda seferler (en yeni çıkış önce, en çok 100; grid-seferleri W). */
@@ -500,7 +521,8 @@ export const API = {
     /** POST: iptal (gerekçe 5–500); etkin kaydı varsa 409. */
     IPTAL: (id: number) => `${BASE}/grid-seferleri/${id}/iptal`,
     /**
-     * POST: mevcut irsaliyeye ek ({ islemAnahtari, kalemler, kayitIdler, version }); yalnız Yolda ve çıkışı 30 gün içinde.
+     * POST: mevcut irsaliyeye ek ({ islemAnahtari, kalemler, kayitIdler, kayitlar?, version }); yalnız Yolda ve çıkışı 30
+     * gün içinde.
      * Revizyon bir artar; izin ve engel kuralları irsaliye oluşturmayla aynı.
      */
     IRSALIYEYE_EKLE: (id: number) => `${BASE}/grid-seferleri/${id}/irsaliyeye-ekle`,

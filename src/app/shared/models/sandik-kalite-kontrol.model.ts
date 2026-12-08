@@ -1,4 +1,5 @@
 import { SandikKaliteDurumu, SandikKaliteMaddeSonucu } from '../../core/constants/enums';
+import { YETKI } from '../../core/constants/yetki-kodlari';
 import { sandikTarihMetni } from './sandik-durum.model';
 
 // ===== Sandık kalite kontrol maddeleri (C-20 parametrik liste, C-21 madde sonucu) =====
@@ -65,6 +66,45 @@ export interface SandikKaliteMaddesiIsaretleDto {
   sonuc: SandikKaliteMaddeSonucu | null;
   uygunsuzlukAciklamasi?: string | null;
   gerekce?: string | null;
+}
+
+/**
+ * Grid `POST {projeId}/sandiklar/{sandikId}/kalite-maddesi` gövdesi (C-23; sunucuda
+ * `GridSandikKaliteMaddesiIsaretleCommand`): 3K gövdesinin aynısı, proje ve sandık rotadan gelir.
+ */
+export type GridSandikKaliteMaddesiIsaretleDto = Omit<SandikKaliteMaddesiIsaretleDto, 'sandikId'>;
+
+/**
+ * Kalite penceresinin bağlamı: hangi uçlar çağrılır ve yazma hangi izinle açılır.
+ * - `3k`: 3K sandık listesi; `api/sandik` uçları, yazma `sandik-kalite-onayi` W.
+ * - `grid`: Grid sandık görünümü (C-23); `api/grid/{projeId}/sandiklar/{sandikId}` uçları.
+ *   Yazma sandığı Grid'in kapatmasını (`gridKapattiMi`), sandığın proje tipinin Grid R'sini
+ *   (`gridMenuKod`, rotanın menü kodu) ve `grid-sandik-kalite-onayi` W'yi ister (sunucunun komut
+ *   izniyle aynı).
+ */
+export type SandikKaliteBaglami =
+  | { readonly tur: '3k' }
+  | { readonly tur: 'grid'; readonly projeId: number; readonly gridMenuKod: string };
+
+/** 3K sandık listesinin bağlamı (pencerenin varsayılanı). */
+export const SANDIK_KALITE_3K_BAGLAMI: SandikKaliteBaglami = { tur: '3k' };
+
+/** İzin denetiminin kullanılan kısmı (PermissionService). */
+export interface SandikKaliteIzinDenetimi {
+  hasAccess(kod: string): boolean;
+  canWrite(kod: string): boolean;
+}
+
+/**
+ * Bağlamda kontrol maddelerine sonuç verme ve onaylama izni (çağrılan komutun sunucudaki izni;
+ * karar sunucunundur). Grid'de sandığı Grid kapatmadıysa false.
+ */
+export function sandikKaliteYazabilirMi(
+  baglam: SandikKaliteBaglami, sandik: { gridKapattiMi?: boolean }, izin: SandikKaliteIzinDenetimi,
+): boolean {
+  if (baglam.tur === '3k') return izin.canWrite(YETKI.SANDIK.KALITE_ONAYI);
+  return sandik.gridKapattiMi === true && izin.hasAccess(baglam.gridMenuKod) &&
+    izin.canWrite(YETKI.SANDIK.GRID_SANDIK_KALITE_ONAYI);
 }
 
 /** Kalite kontrol maddesi tanımı (aktif listede); tanım uçlarının yanıtı, sıra sırasıyla. */

@@ -138,7 +138,9 @@
 <app-grid-sandiklar [urunler]="urunler()" [sandiklar]="mevcutSandiklar()" [kapanisDurumlari]="kapanisDurumlari()"
   [kapanisAlinamadi]="kapanisDurumlariAlinamadi()" [kapatabilir]="canSandikKapat()"
   [kapatilanSandikId]="kapatilanSandikId()" [yukleniyor]="loading()"
-  (sandikSecildi)="sandigiListedeAc($event)" (kapat)="sandikKartiniKapat($event)" />
+  [kaliteBaglami]="sandikKaliteBaglami()" [kaliteYazabilir]="canSandikKaliteOnayla()"
+  (sandikSecildi)="sandigiListedeAc($event)" (kapat)="sandikKartiniKapat($event)"
+  (kaliteGuncellendi)="loadSandiklar()" />
 } @else {
 <!-- Filtre & Tablo -->
 <div class="trezo-card border-0 shadow-none">

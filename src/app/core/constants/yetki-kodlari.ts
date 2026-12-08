@@ -78,6 +78,12 @@ export const YETKI = {
      */
     GRID_SANDIK_KAPAT: 'grid-sandik-kapat',
     /**
+     * Grid'den sandık kalite onayı (W; C-23): Grid'in kapattığı sandığın kontrol maddelerine
+     * sonuç verir, onaylar ve onayı gerekçeyle kaldırır. Sunucu sandığın proje tipinin Grid R
+     * iznini de ister; 3K kalite uçlarını açmaz. Rotasız kök düğüm (MenuTanimlari 5286).
+     */
+    GRID_SANDIK_KALITE_ONAYI: 'grid-sandik-kalite-onayi',
+    /**
      * Sandık malzeme kullanımı (C-19): R sandığa girilen malzemeleri ve proje malzeme raporunu görür, W girer ve
      * düzenler (ad önerisi de W). Sunucu sandığın proje tipinin 3K/sandık okuma iznini de ister; rotasız kök düğüm.
      */
@@ -146,42 +152,37 @@ export const YETKI = {
 /** Sistem yöneticisi rolü kimliğiyle tanınır (backend SistemRolleri.AdminId). */
 export const ADMIN_ROL_ID = 1;
 
+/**
+ * Ambalaj yetkisi Finans gibi sekme düzeyindedir (sunucudaki YetkiKodlari.Ambalaj): sekmenin R izni sekmedeki bütün
+ * verileri (ölçü, m³, sarf, kaynak ve bütün üretim durumları), W izni sekmedeki bütün işlemleri açar; alan maskesi ve
+ * durum görünürlüğü izni yoktur. Listele (kök) sekmelerin tavanıdır. Kayda bağlı kritik işlemler (iptal/silme, durumu
+ * geri alma, tamamlanmayı geri alma/yeniden açma, form sonrası seçim/karar değişikliği, tamamlanan projeye ekleme)
+ * sekme W'sine ek olarak KritikIslem W ister. Birden çok sekmede açılan istekler için AMBALAJ_SEKME_KUMELERI'ne bakın.
+ */
 export const AMBALAJ_YETKI = {
   Listele: 'ambalaj-uretim-listesi',
-  KayitDuzenle: 'ambalaj-kayit-duzenle',
-  RaporGoruntule: 'ambalaj-rapor-goruntule',
-  M3Goruntule: 'ambalaj-m3-goruntule',
-  SarfGoruntule: 'ambalaj-sarf-goruntule',
-  KaynakGoruntule: 'ambalaj-kaynak-goruntule',
-  DahilEt: 'ambalaj-dahil-et',
-  HaricTut: 'ambalaj-haric-tut',
-  DurumDuzenle: 'ambalaj-durum-duzenle',
-  Iptal: 'ambalaj-iptal',
-  KaynakMudahalesi: 'ambalaj-kaynak-mudahalesi',
-  FormGoruntule: 'ambalaj-form-goruntule',
-  FormIndir: 'ambalaj-form-indir',
-  ExcelIndir: 'ambalaj-excel-indir',
-  PdfIndir: 'ambalaj-pdf-indir',
-  FormOlustur: 'ambalaj-form-olustur',
-  FormYenidenOlustur: 'ambalaj-form-yeniden-olustur',
-  UretimiTamamla: 'ambalaj-uretimi-tamamla',
-  UretimiYenidenAc: 'ambalaj-uretimi-yeniden-ac',
-  DurumuGeriAl: 'ambalaj-durumu-geri-al',
-  KritikVeriDuzenle: 'ambalaj-kritik-veri-duzenle',
-  FormSonrasiSecimDegistir: 'ambalaj-form-sonrasi-secim-degistir',
-  TamamlananProjeyeEkle: 'ambalaj-tamamlanan-projeye-ekle',
-  OlcuGoruntule: 'ambalaj-olcu-goruntule',
-  PlanGoruntule: 'ambalaj-plan-goruntule',
-  PlanOlustur: 'ambalaj-plan-olustur',
-  BekleyenGoruntule: 'ambalaj-bekleyen-goruntule',
-  UretimdeGoruntule: 'ambalaj-uretimde-goruntule',
-  TamamlananGoruntule: 'ambalaj-tamamlanan-goruntule',
-  GerceklesmeDuzelt: 'ambalaj-gerceklesme-duzelt',
-  ProjeDetayGoruntule: 'ambalaj-proje-detay-goruntule',
-  SandikListesiGoruntule: 'ambalaj-sandik-listesi-goruntule',
-  M3RaporGoruntule: 'ambalaj-m3-rapor-goruntule',
-  KayitEkle: 'ambalaj-kayit-ekle',
-  KayitSil: 'ambalaj-kayit-sil',
+  SekmeUretim: 'ambalaj-sekme-uretim',
+  SekmeOzelSandik: 'ambalaj-sekme-ozel-sandik',
+  SekmeIcSandik: 'ambalaj-sekme-ic-sandik',
+  SekmeRaporlar: 'ambalaj-sekme-raporlar',
+  KritikIslem: 'ambalaj-kritik-islem',
+} as const;
+
+/**
+ * Birden çok Ambalaj sekmesinde açılan istekler (sunucudaki AmbalajSekmeleri ve istek Sekmeler listeleri): kümedeki
+ * sekmelerden herhangi birinin izni yeter (sorgu R, işlem W).
+ */
+export const AMBALAJ_SEKME_KUMELERI = {
+  /** Kayıt geçmişi, talep eden kullanıcılar, ilave adayları, sandık seçenekleri, özel sandığın üretim formu (R). */
+  UretimVeOzelSandik: [AMBALAJ_YETKI.SekmeUretim, AMBALAJ_YETKI.SekmeOzelSandik],
+  /** İç sandık tipi listesi (R): tip yönetimi, üretim planı ve özel sandık formundaki tip seçimi. */
+  IcSandikTipleri: [AMBALAJ_YETKI.SekmeIcSandik, AMBALAJ_YETKI.SekmeUretim, AMBALAJ_YETKI.SekmeOzelSandik],
+  /** İç sandık tipi ekleme/güncelleme/aktif-pasif/silme (W). */
+  IcSandikTipiYazma: [AMBALAJ_YETKI.SekmeIcSandik, AMBALAJ_YETKI.SekmeUretim],
+  /** Özel sandık PDF raporu (R). */
+  OzelSandikRaporu: [AMBALAJ_YETKI.SekmeRaporlar, AMBALAJ_YETKI.SekmeOzelSandik],
+  /** Gerçekleşen üretim ve m³ raporu ile dosyası (R). */
+  GerceklesenRapor: [AMBALAJ_YETKI.SekmeRaporlar, AMBALAJ_YETKI.SekmeUretim, AMBALAJ_YETKI.SekmeOzelSandik],
 } as const;
 /**
  * Finans yetkisi yalnız sekme ve alt sekme düzeyindedir (sunucudaki YetkiKodlari.Finans): R görünen verilerin tamamını

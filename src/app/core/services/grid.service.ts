@@ -8,6 +8,8 @@ import {
   ApiResult, GridUrunDto, GridDurumGuncelleDto, GridTopluSevkDto, GridDurumSifirlaDto, KaliteDurumGuncelleDto, SurecDurumGuncelleDto,
   GridIsListesiDto, GridSahaUrunleriParams, GridSahaUrunleriDto, GridMalKabulParams, GridMalKabulGecmisiDto,
   GridIrsaliyesizSevkParams, GridSevkKaydi, PaginatedList, GridSandikKapanisDurumuDto,
+  GridSandikKaliteMaddesiIsaretleDto, SandikKaliteKontrolDto,
+  SandikKaliteOnayGecmisiDto, SandikKaliteOnaySonucDto,
 } from '../../shared/models/index';
 
 /**
@@ -164,5 +166,31 @@ export class GridService {
    */
   sandikKapat(projeId: number, sandikId: number): Observable<ApiResult<unknown>> {
     return this.api.post<unknown>(API.GRID.SANDIK_KAPAT(projeId, sandikId), {});
+  }
+
+  // ===== Grid'den sandık kalite kontrolü (C-23) =====
+  // Okumalar projenin her sandığında (tipin Grid R); komutlar tipin Grid R + grid-sandik-kalite-onayi W ister ve yalnız
+  // Grid'in kapattığı sandıkta çalışır (değilse 409). Yanıtlar 3K kalite uçlarınınkiyle aynıdır.
+
+  /** Sandığın kontrol maddeleri ve onay hâli (3K'daki `GET sandik/{id}/kalite-kontrol` yanıtı). */
+  sandikKaliteKontrol(projeId: number, sandikId: number): Observable<ApiResult<SandikKaliteKontrolDto>> {
+    return this.api.get<SandikKaliteKontrolDto>(API.GRID.SANDIK_KALITE_KONTROL(projeId, sandikId));
+  }
+
+  /** Sandığın kalite onay geçmişi (salt okunur; 3K'daki yanıtın aynısı). */
+  sandikKaliteOnayGecmisi(projeId: number, sandikId: number): Observable<ApiResult<SandikKaliteOnayGecmisiDto>> {
+    return this.api.get<SandikKaliteOnayGecmisiDto>(API.GRID.SANDIK_KALITE_ONAY_GECMISI(projeId, sandikId));
+  }
+
+  /** Maddeye sonuç verir ya da sonucu kaldırır (`sonuc` null); yanıt güncel kontrol hâlidir. */
+  sandikKaliteMaddesiIsaretle(
+    projeId: number, sandikId: number, dto: GridSandikKaliteMaddesiIsaretleDto,
+  ): Observable<ApiResult<SandikKaliteKontrolDto>> {
+    return this.api.post<SandikKaliteKontrolDto>(API.GRID.SANDIK_KALITE_MADDESI(projeId, sandikId), dto);
+  }
+
+  /** Kapandı sandığa kalite onayı verir; eksik aktif maddeler de işaretlenir (gövdesiz). */
+  sandikKaliteOnayla(projeId: number, sandikId: number): Observable<ApiResult<SandikKaliteOnaySonucDto>> {
+    return this.api.post<SandikKaliteOnaySonucDto>(API.GRID.SANDIK_KALITE_ONAYLA(projeId, sandikId), {});
   }
 }

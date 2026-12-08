@@ -38,17 +38,31 @@
         <div class="ics-oge__urun"><code>{{ k.barkodNo || '—' }}</code> {{ k.urun }}</div>
 
         @if (k.yeniSevk) {
-          <div class="ics-oge__miktar">
-            <label class="tz-field">
-              <span>{{ 'GRID_SAHA.IRS_MIKTAR' | translate }} <b>*</b></span>
+          <!-- Gönderilecek miktar düzenlenebilir: varsayılan girebilir miktarın tamamı; azı yazılırsa kalan Grid'de bekler. -->
+          <div class="ics-oge__miktar" data-sepet-miktar-alani>
+            <label class="tz-field ics-oge__miktar-alani">
+              <span class="ics-oge__miktar-etiket">
+                <i class="ri-edit-2-line" aria-hidden="true"></i>{{ 'GRID_SAHA.IRS_MIKTAR' | translate }} <b>*</b>
+              </span>
               <span class="tz-input-unit">
                 <input #miktarKutu type="text" inputmode="decimal" class="form-control" data-sepet-miktar autocomplete="off"
                        [value]="k.miktarMetni" [attr.aria-invalid]="k.hata ? 'true' : null"
+                       [attr.aria-describedby]="'sepet-miktar-bilgi-' + k.cekiSatiriId
+                         + (k.hata ? ' sepet-hata-s' + k.cekiSatiriId : '')"
                        (input)="miktarYaz(k.cekiSatiriId, miktarKutu.value)" />
                 <em>{{ k.birim }}</em>
               </span>
             </label>
-            <small class="ics-oge__girebilir">{{ 'GRID_SAHA.IRS_GIREBILIR' | translate }}: <b>{{ k.girebilirMetni }}</b></small>
+            <div class="ics-oge__miktar-bilgi" [id]="'sepet-miktar-bilgi-' + k.cekiSatiriId">
+              <small class="ics-oge__girebilir">{{ 'GRID_SAHA.IRS_GIREBILIR' | translate }}: <b>{{ k.girebilirMetni }}</b></small>
+              @if (k.kalanMetni; as kalan) {
+                <small class="ics-oge__kalan" data-sepet-kalan>
+                  <i class="ri-time-line" aria-hidden="true"></i>{{ kalan }}
+                </small>
+              } @else {
+                <small class="ics-oge__miktar-ipucu">{{ 'GRID_SAHA.IRS_MIKTAR_IPUCU' | translate }}</small>
+              }
+            </div>
           </div>
         }
         @if (k.irsaliyesizVar) {
@@ -63,6 +77,11 @@
             <p class="ics-oge__bilgi" data-yalniz-irsaliyesiz><i class="ri-links-line" aria-hidden="true"></i>{{ k.irsaliyesizMetni }}</p>
           }
         }
+        @for (kutu of k.kayitKutulari; track kutu.kayitId) {
+          <ng-container *ngTemplateOutlet="kayitKutusuSablonu; context: {
+            $implicit: kutu, yer: 's' + k.cekiSatiriId, hataId: k.hata ? 'sepet-hata-s' + k.cekiSatiriId : null
+          }" />
+        }
         @if (k.yeniIrsaliyesizSayisi > 0) {
           <div class="ics-oge__yeni" data-yeni-irsaliyesiz>
             <i class="ri-information-line" aria-hidden="true"></i>
@@ -72,8 +91,9 @@
             </button>
           </div>
         }
+        <!-- Hata, girdinin aria-describedby'ındadır (role="alert" yok: her tuşta yeniden okunmasın). -->
         @if (k.hata; as anahtar) {
-          <small class="ics-oge__hata" role="alert" data-sepet-hatasi>{{ anahtar | translate }}</small>
+          <small class="ics-oge__hata" [id]="'sepet-hata-s' + k.cekiSatiriId" data-sepet-hatasi>{{ anahtar | translate }}</small>
         }
         @if (k.engel; as mesaj) {
           <small class="ics-oge__engel" data-sepet-engeli><i class="ri-error-warning-line" aria-hidden="true"></i>{{ mesaj }}</small>
@@ -95,9 +115,11 @@
           </button>
         </div>
         <div class="ics-oge__urun"><code>{{ k.barkodNo || '—' }}</code> {{ k.urun }}</div>
-        <p class="ics-oge__bilgi"><i class="ri-links-line" aria-hidden="true"></i>{{ 'GRID_SAHA.IRS_KAYIT_TAMAMI' | translate }}: <b>{{ k.miktarMetni }}</b></p>
+        <ng-container *ngTemplateOutlet="kayitKutusuSablonu; context: {
+          $implicit: k.kutu, yer: 'k', hataId: k.hata ? 'sepet-hata-k' + k.kayitId : null
+        }" />
         @if (k.hata; as anahtar) {
-          <small class="ics-oge__hata" role="alert" data-sepet-hatasi>{{ anahtar | translate }}</small>
+          <small class="ics-oge__hata" [id]="'sepet-hata-k' + k.kayitId" data-sepet-hatasi>{{ anahtar | translate }}</small>
         }
         @if (k.engel; as mesaj) {
           <small class="ics-oge__engel" data-sepet-engeli><i class="ri-error-warning-line" aria-hidden="true"></i>{{ mesaj }}</small>
@@ -105,6 +127,38 @@
       </article>
     }
   </div>
+
+  <!--
+    İrsaliyesiz kayıttan gönderilecek miktar (ürün satırıyla gelen ya da listeden eklenen kayıt): varsayılan kaydın tamamı;
+    azı yazılırsa gönderilmeyen kısmın sevki geri alınır ve Grid'de bekler. Kesin karar sunucunundur.
+  -->
+  <ng-template #kayitKutusuSablonu let-kutu let-yer="yer" let-hataId="hataId">
+    <div class="ics-oge__miktar" data-kayit-miktar-alani [attr.data-kayit-kutusu]="kutu.kayitId">
+      @if (kutu.etiket) {
+        <small class="ics-oge__kayit-no"><i class="ri-links-line" aria-hidden="true"></i>{{ kutu.etiket }}</small>
+      }
+      <label class="tz-field ics-oge__miktar-alani">
+        <span class="ics-oge__miktar-etiket">
+          <i class="ri-edit-2-line" aria-hidden="true"></i>{{ 'GRID_SAHA.IRS_MIKTAR' | translate }} <b>*</b>
+        </span>
+        <span class="tz-input-unit">
+          <input #kayitKutu type="text" inputmode="decimal" class="form-control" data-kayit-miktar autocomplete="off"
+                 [value]="kutu.metin" [attr.aria-invalid]="kutu.hata ? 'true' : null"
+                 [attr.aria-describedby]="'sepet-kayit-bilgi-' + yer + '-' + kutu.kayitId + (hataId ? ' ' + hataId : '')"
+                 (input)="kayitMiktarYaz(kutu.kayitId, kayitKutu.value)" />
+          <em>{{ kutu.birim }}</em>
+        </span>
+      </label>
+      <div class="ics-oge__miktar-bilgi" [id]="'sepet-kayit-bilgi-' + yer + '-' + kutu.kayitId">
+        <small class="ics-oge__girebilir">{{ 'GRID_SAHA.IRS_KAYIT_MIKTARI' | translate }}: <b>{{ kutu.tamamiMetni }}</b></small>
+        @if (kutu.kalanMetni; as kalan) {
+          <small class="ics-oge__kalan" data-kayit-kalan><i class="ri-arrow-go-back-line" aria-hidden="true"></i>{{ kalan }}</small>
+        } @else {
+          <small class="ics-oge__miktar-ipucu">{{ 'GRID_SAHA.IRS_KAYIT_IPUCU' | translate }}</small>
+        }
+      </div>
+    </div>
+  </ng-template>
 
   <footer class="ics__alt">
     @if (islemEngeliMetni(); as metin) {

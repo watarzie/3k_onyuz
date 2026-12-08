@@ -1,6 +1,9 @@
 import { TestBed, fakeAsync, flushMicrotasks } from '@angular/core/testing';
 import { ConfirmService } from '../../../core/services/confirm.service';
 import { YetkiTipi } from '../../../core/constants/enums';
+import { AMBALAJ_YETKI } from '../../../core/constants/yetki-kodlari';
+import en from '../../../../assets/i18n/en.json';
+import tr from '../../../../assets/i18n/tr.json';
 import { TranslationService } from '../../../core/services/translation.service';
 import { MenuTreeDto } from '../../../shared/models';
 import { MenuTreeComponent } from './menu-tree.component';
@@ -241,6 +244,61 @@ describe('MenuTreeComponent yetki göstergesi', () => {
     arama.yetkiTipiId = YetkiTipi.N; // kullanıcı aramayı kapattı
     tree.click(1); // sekme R → W: R olan alt sekme W, kapatılan N kalır
     expect([sekme.yetkiTipiId, aylik.yetkiTipiId, arama.yetkiTipiId]).toEqual([YetkiTipi.W, YetkiTipi.W, YetkiTipi.N]);
+  });
+
+  it('Ambalaj kökü altında dört sekme düğümü sekme gibi, kritik işlem düğümü normal yaprak gibi davranır', () => {
+    const kod = (k: string, labelKey: string, yetki: YetkiTipi): MenuTreeDto => ({ ...node(yetki), kod: k, labelKey });
+    const kok = kod(AMBALAJ_YETKI.Listele, 'MENU.AMBALAJ_URETIM_LISTESI', YetkiTipi.W);
+    const uretim = kod(AMBALAJ_YETKI.SekmeUretim, 'MENU.AMBALAJ_SEKME_URETIM', YetkiTipi.N);
+    const ozel = kod(AMBALAJ_YETKI.SekmeOzelSandik, 'MENU.AMBALAJ_SEKME_OZEL_SANDIK', YetkiTipi.N);
+    const ic = kod(AMBALAJ_YETKI.SekmeIcSandik, 'MENU.AMBALAJ_SEKME_IC_SANDIK', YetkiTipi.N);
+    const raporlar = kod(AMBALAJ_YETKI.SekmeRaporlar, 'MENU.AMBALAJ_SEKME_RAPORLAR', YetkiTipi.N);
+    const kritik = kod(AMBALAJ_YETKI.KritikIslem, 'MENU.AMBALAJ_KRITIK_ISLEM', YetkiTipi.N);
+    const cocuklar = [uretim, ozel, ic, raporlar, kritik];
+    kok.children = cocuklar;
+    cocuklar.forEach((c) => (c.parent = kok));
+    const tree = render(kok);
+
+    // Kök + 5 düğüm; açıklama yalnız dört sekme düğümünde (adında "-sekme-" geçen), kritik işlemde yok.
+    expect(tree.checkboxes.length).toBe(6);
+    expect(tree.element.querySelectorAll('.node-help').length).toBe(4);
+    expect(cocuklar.map((c) => tree.fixture.componentInstance.sekmeDugumu(c)))
+      .toEqual([true, true, true, true, false]);
+    const kritikSatiri = tree.checkboxes[5].closest('.node-row') as HTMLElement;
+    expect(kritikSatiri.querySelector('.node-help')).toBeNull();
+    expect(kritikSatiri.textContent).toContain('MENU.AMBALAJ_KRITIK_ISLEM');
+
+    // Kritik işlem N → R → W → N döngüsünü onay sormadan izler; sekme düğümlerini etkilemez.
+    tree.click(5);
+    expect(kritik.yetkiTipiId).toBe(YetkiTipi.R);
+    tree.click(5);
+    expect(kritik.yetkiTipiId).toBe(YetkiTipi.W);
+    tree.click(5);
+    expect(kritik.yetkiTipiId).toBe(YetkiTipi.N);
+    expect(cocuklar.slice(0, 4).every((c) => c.yetkiTipiId === YetkiTipi.N)).toBeTrue();
+    expect(confirm.ask).not.toHaveBeenCalled();
+
+    // Kök sekmelerin ve kritik işlemin tavanıdır: kök kapanınca hepsi kapanır, kök R iken alt düğüm W olamaz.
+    tree.click(1);
+    tree.click(1);
+    expect(uretim.yetkiTipiId).toBe(YetkiTipi.W);
+    tree.click(0); // kök W → N
+    expect([kok, ...cocuklar].every((c) => c.yetkiTipiId === YetkiTipi.N)).toBeTrue();
+    tree.click(0); // kök N → R
+    tree.click(5);
+    expect(kritik.yetkiTipiId).toBe(YetkiTipi.R);
+    tree.click(5);
+    expect(kritik.yetkiTipiId).toBe(YetkiTipi.N);
+  });
+
+  it('Ambalaj sekme ve kritik işlem etiketleri TR ve EN sözlükte vardır; eski ayrıntılı etiketler yoktur', () => {
+    const anahtarlar = ['AMBALAJ_SEKME_URETIM', 'AMBALAJ_SEKME_OZEL_SANDIK', 'AMBALAJ_SEKME_IC_SANDIK',
+      'AMBALAJ_SEKME_RAPORLAR', 'AMBALAJ_KRITIK_ISLEM'];
+    const menuTr = tr.MENU as Record<string, string>;
+    const menuEn = en.MENU as Record<string, string>;
+    expect(anahtarlar.filter((k) => !menuTr[k] || !menuEn[k])).toEqual([]);
+    const eski = /^AMBALAJ_(OLCU|M3|SARF|KAYNAK|FORM|KAYIT|DURUM|PLAN|PDF|EXCEL|DAHIL|HARIC|IPTAL)/;
+    expect([...Object.keys(menuTr), ...Object.keys(menuEn)].filter((k) => eski.test(k))).toEqual([]);
   });
 
   it('disabled girdisinde hiçbir düğüm değiştirilemez', () => {

@@ -13,6 +13,7 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { ProjeTipi, SandikDurum } from '../../../core/constants/enums';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
 import { SandikDto } from '../../../shared/models';
+import { GridService } from '../../../core/services/grid.service';
 
 describe('3K sandık listesi: kalite onay geçmişi', () => {
   let sandikApi: jasmine.SpyObj<SandikService>;
@@ -62,6 +63,8 @@ describe('3K sandık listesi: kalite onay geçmişi', () => {
           useValue: { snapshot: { paramMap: convertToParamMap({ projeId: '10' }), data: { menuKod, projeTipi } } },
         },
         { provide: SandikService, useValue: sandikApi },
+        // 3K bağlamında Grid uçları çağrılmaz; bileşen GridService'i inject() ile alır.
+        { provide: GridService, useValue: {} },
         {
           provide: ProjeService,
           useValue: {

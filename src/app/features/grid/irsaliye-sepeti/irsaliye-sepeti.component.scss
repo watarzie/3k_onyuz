@@ -130,23 +130,83 @@
   code { margin-right: 4px; color: var(--bodyColor); font-size: 11.5px; }
 }
 
+// Gönderilecek miktar: satırın düzenlenebilir alanı olduğu belli olsun diye renkli zeminli kutu,
+// kalın etiket ve geniş giriş; girebilir miktar ve "kalan Grid'de bekler" ipucu yanında.
 .ics-oge__miktar {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 6px 12px;
+  gap: 8px 14px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--primaryColor) 22%, var(--borderColor));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--primaryColor) 5%, var(--whiteColor));
 
-  .tz-field { flex: 0 1 200px; }
-  .form-control { min-height: 38px; }
+  .tz-field { flex: 0 1 210px; margin: 0; }
+  .form-control {
+    min-height: 40px;
+    background: var(--whiteColor);
+    font-size: 15px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .form-control:focus { border-color: var(--primaryColor); }
   .form-control[aria-invalid='true'] { border-color: var(--dangerColor); }
 }
 
+.ics-oge__miktar-etiket {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--blackColor);
+  font-weight: 700;
+
+  i { color: var(--primaryColor); font-size: 14px; }
+}
+
+.ics-oge__miktar-bilgi {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding-bottom: 4px;
+}
+
 .ics-oge__girebilir {
-  padding-bottom: 9px;
   color: var(--bodyColor);
   font-size: 11.5px;
 
   b { color: var(--blackColor); }
+}
+
+// Birden çok irsaliyesiz kaydı olan satırda kutunun hangi sevk kaydına ait olduğu (kutunun üst satırı).
+.ics-oge__kayit-no {
+  display: inline-flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 4px;
+  color: var(--bodyColor);
+  font-size: 11.5px;
+  font-weight: 600;
+
+  i { color: var(--primaryColor); }
+}
+
+.ics-oge__miktar-ipucu {
+  color: var(--bodyColor);
+  font-size: 11px;
+}
+
+.ics-oge__kalan {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: color-mix(in srgb, var(--orangeColor) 80%, var(--blackColor));
+  font-size: 11.5px;
+  font-weight: 600;
+
+  i { font-size: 13px; }
 }
 
 .ics-oge__irsaliyesiz {

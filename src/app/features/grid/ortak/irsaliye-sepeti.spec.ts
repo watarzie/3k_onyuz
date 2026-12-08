@@ -7,13 +7,19 @@ import {
   irsaliyeEngelleri,
   irsaliyeGovdesi,
   irsaliyeGovdesiHatasi,
+  irsaliyeKayitAlanlari,
   irsaliyeMiktarGirdisi,
   irsaliyeMiktariCoz,
   irsaliyeOzeti,
   kalemEngeli,
+  kayitKalanMiktari,
+  kayitMiktarMetni,
   satirSecimi,
   sepetIrsaliyesizEkle,
   sepetKalemHatasi,
+  sepetKalanMiktari,
+  sepetKayitHatasi,
+  sepetKayitMiktariYaz,
   sepetMiktariYaz,
   sepetSayisi,
   sepeteKayitEkle,
@@ -35,7 +41,8 @@ function satir(id: number, ek: Partial<GridSahaUrunDto> = {}): GridSahaUrunDto {
     barkodNo: `B-${id}`, aciklama: `Ürün ${id}`, birim: 'Adet', istenenAdet: 10, gridGelenAdet: 10, trafoSevkAdet: 0,
     ucKGelenMiktar: 0, yoldakiMiktar: 0, griddeBekleyenMiktar: 10, gridDurumuId: 8, gridDurumuMetni: 'Tam Geldi',
     gridSevkDurumuId: 1, gridSevkDurumuMetni: 'Bekliyor', sahayaAktarildiMi: false, irsaliyeyeGirebilirMiktar: 10,
-    irsaliyeEngeli: null, irsaliyesizYoldaMiktar: 0, aktifSevkSeferleri: [], irsaliyesizKayitIdler: [], ...ek,
+    irsaliyeEngeli: null, irsaliyesizYoldaMiktar: 0, aktifSevkSeferleri: [], irsaliyesizKayitIdler: [],
+    irsaliyesizKayitlar: [], ...ek,
   };
 }
 
@@ -163,6 +170,17 @@ describe('İrsaliye sepeti yardımcıları', () => {
       expect(sepetiTazele(sepet, [satir(9)], 'tr')).withContext('görünmeyen satır değişmez').toBe(sepet);
     });
 
+    it("tamamından az yazılınca Grid'de bekleyecek kalan; tamamı, geçersiz miktar ya da yeni sevk yoksa null", () => {
+      let sepet = sepeteSatirEkle(BOS_SEPET, satir(1, { irsaliyeyeGirebilirMiktar: 10 }), 'tr');
+      expect(sepetKalanMiktari(sepet.kalemler[0], 'tr')).withContext('varsayılan tamamı').toBeNull();
+      sepet = sepetMiktariYaz(sepet, 1, '7,25');
+      expect(sepetKalanMiktari(sepet.kalemler[0], 'tr')).toBe(2.75);
+      expect(sepetKalanMiktari(sepetMiktariYaz(sepet, 1, '12').kalemler[0], 'tr')).withContext('aşan miktar').toBeNull();
+      expect(sepetKalanMiktari(sepetMiktariYaz(sepet, 1, '').kalemler[0], 'tr')).withContext('boş').toBeNull();
+      const engelli = sepetiTazele(sepet, [satir(1, { irsaliyeyeGirebilirMiktar: 0, irsaliyeEngeli: 'Tadilatta' })], 'tr');
+      expect(sepetKalanMiktari(engelli.kalemler[0], 'tr')).toBeNull();
+    });
+
     it('yeni sevki engellenen ve irsaliyesiz kaydı olmayan kalem hata verir (gönderilecek bir şey yok)', () => {
       let sepet = sepeteSatirEkle(BOS_SEPET, satir(1), 'tr');
       sepet = sepetiTazele(sepet, [satir(1, { irsaliyeyeGirebilirMiktar: 0, irsaliyeEngeli: 'Tadilatta' })], 'tr');
@@ -177,7 +195,9 @@ describe('İrsaliye sepeti yardımcıları', () => {
       sepet = sepetMiktariYaz(sepet, 1, '2,5');
       sepet = sepeteKayitEkle(sepet, kayit(7));
       sepet = sepeteKayitEkle(sepet, kayit(12));
-      expect(irsaliyeGovdesi(sepet, 'tr')).toEqual({ kalemler: [{ cekiSatiriId: 1, miktar: 2.5 }], kayitIdler: [7, 8, 9, 12] });
+      expect(irsaliyeGovdesi(sepet, 'tr')).toEqual({
+        kalemler: [{ cekiSatiriId: 1, miktar: 2.5 }], kayitIdler: [7, 8, 9, 12], kayitlar: [],
+      });
       sepet = sepetIrsaliyesizEkle(sepet, 1, false);
       expect(irsaliyeGovdesi(sepet, 'tr')?.kayitIdler).toEqual([9, 7, 12]);
       expect(sepetSayisi(sepettenKayitCikar(sepet, 12))).toBe(3);
@@ -187,11 +207,11 @@ describe('İrsaliye sepeti yardımcıları', () => {
       expect(irsaliyeGovdesiHatasi(irsaliyeGovdesi(BOS_SEPET, 'tr'))).toBe('GRID_SAHA.IRS_SEPET_SECIM_YOK');
       expect(IRSALIYE_SINIRI.kalem).withContext('arka uç GridIrsaliyeKurali sınırıyla aynı').toBe(200);
       expect(IRSALIYE_SINIRI.kayit).withContext('arka uç GridIrsaliyeKurali sınırıyla aynı').toBe(200);
-      const tam = { kalemler: [], kayitIdler: Array.from({ length: IRSALIYE_SINIRI.kayit }, (_, i) => i + 1) };
+      const tam = { kalemler: [], kayitIdler: Array.from({ length: IRSALIYE_SINIRI.kayit }, (_, i) => i + 1), kayitlar: [] };
       expect(irsaliyeGovdesiHatasi(tam)).toBeNull();
-      const cok = { kalemler: [], kayitIdler: Array.from({ length: IRSALIYE_SINIRI.kayit + 1 }, (_, i) => i + 1) };
+      const cok = { kalemler: [], kayitIdler: Array.from({ length: IRSALIYE_SINIRI.kayit + 1 }, (_, i) => i + 1), kayitlar: [] };
       expect(irsaliyeGovdesiHatasi(cok)).toBe('GRID_SAHA.IRS_SEPET_SINIR');
-      expect(irsaliyeGovdesiHatasi({ kalemler: [{ cekiSatiriId: 1, miktar: 1 }], kayitIdler: [] })).toBeNull();
+      expect(irsaliyeGovdesiHatasi({ kalemler: [{ cekiSatiriId: 1, miktar: 1 }], kayitIdler: [], kayitlar: [] })).toBeNull();
     });
 
     it('özet proje proje, birim bazında toplar; ortak kayıt bir kez sayılır', () => {
@@ -207,6 +227,103 @@ describe('İrsaliye sepeti yardımcıları', () => {
       ]);
       expect([ozet.kalemSayisi, birimToplamiMetni(ozet.genel, 'tr')]).toEqual([3, '5,5 Adet · 3 Set']);
       expect(birimToplamiMetni([{ birim: 'Adet', miktar: 1250.5 }], 'en')).toBe('1,250.5 Adet');
+    });
+  });
+
+  describe('irsaliyesiz kayıttan kısmi miktar (GN-43)', () => {
+    /** Yeni sevki olmayan satır 1: irsaliyesiz kayıtlar 7 (3 Adet) ve 8 (2 Adet). */
+    const kayitliSatir = (ek: Partial<GridSahaUrunDto> = {}) => satir(1, {
+      irsaliyeyeGirebilirMiktar: 0, irsaliyeEngeli: "Önceki sevk 3K'da işlemde", irsaliyesizYoldaMiktar: 5,
+      irsaliyesizKayitIdler: [7, 8], irsaliyesizKayitlar: [{ kayitId: 7, miktar: 3 }, { kayitId: 8, miktar: 2 }], ...ek,
+    });
+
+    it('tam gövde: yazılmayan ya da tamamı yazılan kayıt `kayitIdler`dedir; `kayitlar` gönderilmez', () => {
+      let sepet = sepeteKayitEkle(BOS_SEPET, kayit(12, { miktar: 5 }));
+      expect(kayitMiktarMetni(sepet.kayitMiktarlari, 12, 5, 'tr')).withContext('varsayılan tamamı').toBe('5');
+      expect(irsaliyeGovdesi(sepet, 'tr')).toEqual({ kalemler: [], kayitIdler: [12], kayitlar: [] });
+      sepet = sepetKayitMiktariYaz(sepet, 12, '5,0');
+      const govde = irsaliyeGovdesi(sepet, 'tr')!;
+      expect(govde).toEqual({ kalemler: [], kayitIdler: [12], kayitlar: [] });
+      expect(irsaliyeKayitAlanlari(govde)).toEqual({ kayitIdler: [12] });
+      expect('kayitlar' in irsaliyeKayitAlanlari(govde)).toBeFalse();
+    });
+
+    it('kısmi gövde: listeden eklenen kayıttan az yazılınca `kayitlar`da gider; kalan ipucu gönderilmeyen miktardır', () => {
+      let sepet = sepeteKayitEkle(BOS_SEPET, kayit(12, { miktar: 5 }));
+      sepet = sepeteKayitEkle(sepet, kayit(13, { miktar: 2 }));
+      sepet = sepetKayitMiktariYaz(sepet, 12, '3');
+      const govde = irsaliyeGovdesi(sepet, 'tr')!;
+      expect(govde).toEqual({ kalemler: [], kayitIdler: [13], kayitlar: [{ kayitId: 12, miktar: 3 }] });
+      expect(irsaliyeKayitAlanlari(govde)).toEqual({ kayitIdler: [13], kayitlar: [{ kayitId: 12, miktar: 3 }] });
+      expect(kayitKalanMiktari(sepet.kayitMiktarlari, 12, 5, 'tr')).toBe(2);
+      expect(kayitKalanMiktari(sepet.kayitMiktarlari, 13, 2, 'tr')).withContext('tamamı').toBeNull();
+      expect(irsaliyeOzeti(sepet, 'tr').genel).toEqual([{ birim: 'Set', miktar: 5 }]);
+      expect(irsaliyeGovdesiHatasi(govde)).toBeNull();
+    });
+
+    it('ürün satırıyla gelen kayıt: miktarı satırdan bilinir, kısmı `kayitlar`da; özet gidecek miktarı toplar', () => {
+      let sepet = sepeteSatirEkle(BOS_SEPET, kayitliSatir(), 'tr');
+      sepet = sepetKayitMiktariYaz(sepet, 7, '1,5');
+      expect(sepetKalemHatasi(sepet.kalemler[0], 'tr', sepet.kayitMiktarlari)).toBeNull();
+      expect(irsaliyeGovdesi(sepet, 'tr')).toEqual({ kalemler: [], kayitIdler: [8], kayitlar: [{ kayitId: 7, miktar: 1.5 }] });
+      expect(birimToplamiMetni(irsaliyeOzeti(sepet, 'tr').genel, 'tr')).toBe('3,5 Adet');
+      sepet = sepetIrsaliyesizEkle(sepet, 1, false);
+      expect(sepet.kayitMiktarlari[7]).withContext('kutu kapanınca yazılan kalır').toBe('1,5');
+    });
+
+    it('geçersiz miktar kalem/kayıt hatasıdır ve gövde gönderilmez (aşan, sıfır, boş)', () => {
+      let sepet = sepeteSatirEkle(BOS_SEPET, kayitliSatir(), 'tr');
+      sepet = sepeteKayitEkle(sepet, kayit(12, { miktar: 5 }));
+      const kalemHatasi = (s: typeof sepet) => sepetKalemHatasi(s.kalemler[0], 'tr', s.kayitMiktarlari);
+      expect(kalemHatasi(sepetKayitMiktariYaz(sepet, 8, '2,5'))).toBe('GRID_SAHA.IRS_KAYIT_MIKTAR_FAZLA');
+      expect(kalemHatasi(sepetKayitMiktariYaz(sepet, 8, '0'))).toBe('GRID_SAHA.IRS_MIKTAR_SIFIR');
+      expect(kalemHatasi(sepetKayitMiktariYaz(sepet, 8, ''))).toBe('GRID_SAHA.IRS_MIKTAR_ZORUNLU');
+      const asan = sepetKayitMiktariYaz(sepet, 12, '6');
+      expect(sepetKayitHatasi(asan.kayitlar[0], 'tr', asan.kayitMiktarlari)).toBe('GRID_SAHA.IRS_KAYIT_MIKTAR_FAZLA');
+      expect(irsaliyeGovdesi(asan, 'tr')).toBeNull();
+      expect(irsaliyeGovdesiHatasi(irsaliyeGovdesi(asan, 'tr'))).toBe('GRID_SAHA.IRS_SEPET_HATALI');
+    });
+
+    it('tazeleme elle yazılan kayıt miktarını korur; satırdan düşen kaydınki düşer', () => {
+      let sepet = sepeteSatirEkle(BOS_SEPET, kayitliSatir(), 'tr');
+      sepet = sepetKayitMiktariYaz(sepet, 7, '1');
+      sepet = sepetKayitMiktariYaz(sepet, 8, '0,5');
+      sepet = sepetiTazele(sepet, [kayitliSatir()], 'tr');
+      expect(sepet.kayitMiktarlari).toEqual({ 7: '1', 8: '0,5' });
+      expect(irsaliyeGovdesi(sepet, 'tr')?.kayitlar).toEqual([{ kayitId: 7, miktar: 1 }, { kayitId: 8, miktar: 0.5 }]);
+      // Kayıt 7'nin miktarı sunucuda küçüldü: yazılan korunur, yeni sınırı aşarsa hata çıkar.
+      sepet = sepetiTazele(sepet, [kayitliSatir({
+        irsaliyesizYoldaMiktar: 2.5, irsaliyesizKayitIdler: [7, 8],
+        irsaliyesizKayitlar: [{ kayitId: 7, miktar: 0.5 }, { kayitId: 8, miktar: 2 }],
+      })], 'tr');
+      expect(sepet.kayitMiktarlari[7]).toBe('1');
+      expect(sepetKalemHatasi(sepet.kalemler[0], 'tr', sepet.kayitMiktarlari)).toBe('GRID_SAHA.IRS_KAYIT_MIKTAR_FAZLA');
+      // Kayıt 7 satırdan düştü (irsaliyeye girdi ya da geri alındı): yazılan miktar da düşer.
+      sepet = sepetiTazele(sepet, [kayitliSatir({
+        irsaliyesizYoldaMiktar: 2, irsaliyesizKayitIdler: [8], irsaliyesizKayitlar: [{ kayitId: 8, miktar: 2 }],
+      })], 'tr');
+      expect(sepet.kayitMiktarlari).toEqual({ 8: '0,5' });
+    });
+
+    it('çıkarılan kaydın yazılan miktarı düşer; hem satırda hem listede olan kayıt tek değerle bir kez gider', () => {
+      let sepet = sepeteSatirEkle(BOS_SEPET, kayitliSatir(), 'tr');
+      sepet = sepeteKayitEkle(sepet, kayit(7, { projeNo: 'PA-10', cekiSatiriId: 1, birim: 'Adet', miktar: 3 }));
+      sepet = sepetKayitMiktariYaz(sepet, 7, '2');
+      expect(irsaliyeGovdesi(sepet, 'tr')).toEqual({ kalemler: [], kayitIdler: [8], kayitlar: [{ kayitId: 7, miktar: 2 }] });
+      expect(birimToplamiMetni(irsaliyeOzeti(sepet, 'tr').genel, 'tr')).toBe('4 Adet');
+      sepet = sepettenKayitCikar(sepet, 7);
+      expect(sepet.kayitMiktarlari[7]).withContext('satırda hâlâ var').toBe('2');
+      sepet = sepettenSatirCikar(sepet, 1);
+      expect(sepet.kayitMiktarlari).toEqual({});
+    });
+
+    it('kayıt sınırı tamamı ve kısmi seçilenlerin toplamına uygulanır', () => {
+      const yari = IRSALIYE_SINIRI.kayit / 2;
+      const idler = (bas: number, n: number) => Array.from({ length: n }, (_, i) => bas + i);
+      const kismi = (n: number) => idler(1000, n).map((kayitId) => ({ kayitId, miktar: 1 }));
+      expect(irsaliyeGovdesiHatasi({ kalemler: [], kayitIdler: idler(1, yari), kayitlar: kismi(yari) })).toBeNull();
+      expect(irsaliyeGovdesiHatasi({ kalemler: [], kayitIdler: idler(1, yari), kayitlar: kismi(yari + 1) }))
+        .toBe('GRID_SAHA.IRS_SEPET_SINIR');
     });
   });
 

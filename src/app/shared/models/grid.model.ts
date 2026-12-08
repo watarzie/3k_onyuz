@@ -83,6 +83,17 @@ export interface GridSahaUrunDto {
    * seçeneği bunları gövdenin `kayitIdler`'ine koyar; boş dizide seçenek sunulmaz.
    */
   irsaliyesizKayitIdler: number[];
+  /**
+   * Aynı irsaliyesiz kayıtlar miktarlarıyla (kimlik sırasıyla). İrsaliye isteğinin `kayitlar`'ında kayıttan en çok bu
+   * miktar seçilebilir; daha azı seçilirse gönderilmeyen kısmın sevki geri alınır ve Grid'de bekler (GN-43).
+   */
+  irsaliyesizKayitlar: GridIrsaliyesizKayit[];
+}
+
+/** Grid Sahası satırının yolda irsaliyesiz bir sevk kaydı: kimlik ve kaydın miktarı (sunucu `GridIrsaliyesizKayit`). */
+export interface GridIrsaliyesizKayit {
+  kayitId: number;
+  miktar: number;
 }
 
 /** GET api/grid/saha/irsaliyesiz-sevkler sorgusu (grid-saha-gorunumu R): sefersiz, etkin kayıtlar, en yeni önce. */

@@ -15,6 +15,7 @@ import {
   AmbalajIcSandikSablonDto,
   AmbalajUretimPlanDto,
 } from '../../../shared/models';
+import { AMBALAJ_YETKI } from '../../../core/constants/yetki-kodlari';
 
 /** Üretim planı penceresinde proje sandığının altına kayıtlı tipten iç sandık ekleme (S4, S7, S8, S9). */
 describe('Üretim planı > proje sandığı altına iç sandık', () => {
@@ -81,8 +82,7 @@ describe('Üretim planı > proje sandığı altına iç sandık', () => {
 
   beforeEach(() => {
     allowed.clear();
-    ['ambalaj-kayit-ekle', 'ambalaj-olcu-goruntule', 'ambalaj-plan-olustur', 'ambalaj-form-olustur']
-      .forEach((kod) => allowed.add(kod));
+    [AMBALAJ_YETKI.SekmeUretim, AMBALAJ_YETKI.SekmeOzelSandik].forEach((kod) => allowed.add(kod));
     api = jasmine.createSpyObj('AmbalajService', [
       'getProjeler',
       'getIcSandikSablonlari',
@@ -151,18 +151,15 @@ describe('Üretim planı > proje sandığı altına iç sandık', () => {
     return { fixture, component, drawer, satirlar, ekleDugmeleri, alt };
   }
 
-  it('düğme Normal sekmede, kayıt ekleme ve ölçü izniyle yalnız "Dahil" satırda görünür (S8)', () => {
+  it('düğme Normal sekmede, Özel Sandıklar yazma izniyle yalnız "Dahil" satırda görünür (S8)', () => {
     const { satirlar, ekleDugmeleri } = render();
     expect(ekleDugmeleri().length).toBe(1);
     expect(satirlar()[0].querySelector('.ic-sandik-ekle')!.textContent).toContain('İç sandık ekle');
     expect(satirlar()[1].querySelector('.ic-sandik-ekle')).toBeNull();
   });
 
-  it('ölçü izni (S4) veya kayıt ekleme yazma izni yoksa düğme gösterilmez', () => {
-    allowed.delete('ambalaj-olcu-goruntule');
-    expect(render().ekleDugmeleri().length).toBe(0);
-    allowed.add('ambalaj-olcu-goruntule');
-    allowed.delete('ambalaj-kayit-ekle');
+  it('Özel Sandıklar yazma izni yoksa düğme gösterilmez (Üretim W yetmez)', () => {
+    allowed.delete(AMBALAJ_YETKI.SekmeOzelSandik);
     expect(render().ekleDugmeleri().length).toBe(0);
   });
 

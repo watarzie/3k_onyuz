@@ -14,6 +14,7 @@ import {
   GridSevkPartiTuru,
 } from '../../../shared/models';
 import { IrsaliyePenceresiComponent } from '../irsaliye-penceresi/irsaliye-penceresi.component';
+import { irsaliyeGovdesi } from '../ortak/irsaliye-sepeti';
 import { IrsaliyesizSevklerComponent } from '../irsaliyesiz-sevkler/irsaliyesiz-sevkler.component';
 import { GridSahaComponent } from './grid-saha.component';
 
@@ -27,7 +28,8 @@ describe('Grid Sahası görünümü', () => {
     ucKGelenMiktar: 2, yoldakiMiktar: 4, griddeBekleyenMiktar: 4, gridDurumuId: 8, gridDurumuMetni: 'Tam Geldi',
     gridSevkDurumuId: 1, gridSevkDurumuMetni: 'Sevk Edildi', sonMalKabulTarihi: '2026-10-19T09:00:00',
     sonMalKabulPersoneli: 'Ayşe Grid', sahayaAktarildiMi: false, gridAciklama: null, irsaliyeyeGirebilirMiktar: 4,
-    irsaliyeEngeli: null, irsaliyesizYoldaMiktar: 0, aktifSevkSeferleri: [], irsaliyesizKayitIdler: [], ...ek,
+    irsaliyeEngeli: null, irsaliyesizYoldaMiktar: 0, aktifSevkSeferleri: [], irsaliyesizKayitIdler: [],
+    irsaliyesizKayitlar: [], ...ek,
   });
   const urunler: GridSahaUrunleriDto = {
     ozet: { bekleyenSatir: 2, bekleyenAdet: 7.5, projeSayisi: 2, eksikGelenSatir: 1, bugunMalKabul: 4, irsaliyesizSevkSayisi: 3 },
@@ -555,6 +557,33 @@ describe('Grid Sahası görünümü', () => {
       el.querySelector<HTMLButtonElement>('[data-yeni-irsaliyesiz-ekle]')!.click();
       expect(c.sepet().kalemler[0].irsaliyesizKayitIdler).toEqual([41, 42]);
       expect(c.sepet().kalemler[0].irsaliyesizMiktar).toBe(5);
+    });
+
+    it('çekmecede irsaliyesiz kayda yazılan miktar liste yenilenince korunur ve tekrar anahtarının parmak izine girer', () => {
+      const ilk = satir(4, 10, ProjeTipi.Normal, {
+        irsaliyeyeGirebilirMiktar: 0, irsaliyeEngeli: "Önceki sevk 3K'da işlemde", irsaliyesizYoldaMiktar: 5,
+        irsaliyesizKayitIdler: [41], irsaliyesizKayitlar: [{ kayitId: 41, miktar: 5 }],
+      });
+      const { c, fixture, el } = kurW([[ilk]]);
+      c.satirSecimDegisti(ilk, true);
+      c.cekmeceAcik.set(true);
+      fixture.detectChanges();
+      const kutu = el.querySelector<HTMLInputElement>('[data-sepet-kalemi] [data-kayit-miktar]')!;
+      kutu.value = '3';
+      kutu.dispatchEvent(new Event('input'));
+      expect(c.sepet().kayitMiktarlari).toEqual({ 41: '3' });
+      api.getSahaUrunleri.and.returnValue(of({ isSuccess: true, value: {
+        ozet: urunler.ozet, liste: { ...urunler.liste, items: [ilk] },
+      } }));
+      c.yukle();
+      fixture.detectChanges();
+      expect(c.sepet().kayitMiktarlari).withContext('tazeleme elle yazılanı korur').toEqual({ 41: '3' });
+      const govde = irsaliyeGovdesi(c.sepet(), 'tr')!;
+      expect(govde).toEqual({ kalemler: [], kayitIdler: [], kayitlar: [{ kayitId: 41, miktar: 3 }] });
+      const kismi = c.anahtarSaglayici('yeni', govde);
+      expect(c.anahtarSaglayici('yeni', govde)).toBe(kismi);
+      expect(c.anahtarSaglayici('yeni', { ...govde, kayitlar: [{ kayitId: 41, miktar: 2 }] }))
+        .withContext('farklı kısmi miktar yeni iştir').not.toBe(kismi);
     });
   });
 });

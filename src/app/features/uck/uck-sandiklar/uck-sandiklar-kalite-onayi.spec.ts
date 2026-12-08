@@ -14,6 +14,7 @@ import {
   ProjeTipi, SandikDurum, SandikKaliteDurumu, SandikKaliteMaddeSonucu,
 } from '../../../core/constants/enums';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
+import { GridService } from '../../../core/services/grid.service';
 import {
   ApiResult, SandikDto, SandikKaliteKontrolDto, SandikKaliteOnaySonucDto, SANDIK_KALITE_TOPLU_EN_FAZLA,
   hataSorunMetinleri, sandikKaliteOnayMetni, sandikKaliteOnayiBekliyorMu,
@@ -100,6 +101,8 @@ describe('3K sandık listesi: kalite onayı', () => {
           useValue: { snapshot: { paramMap: convertToParamMap({ projeId: '10' }), data: { menuKod, projeTipi } } },
         },
         { provide: SandikService, useValue: sandikApi },
+        // 3K bağlamında Grid uçları çağrılmaz; bileşen GridService'i inject() ile alır.
+        { provide: GridService, useValue: {} },
         { provide: ProjeService, useValue: { getProjeDropdownListesi: () => of({ isSuccess: true, value: [] }) } },
         { provide: LookupService, useValue: { getLookups: () => of({}) } },
         { provide: PdfService, useValue: {} },
