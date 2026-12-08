@@ -296,18 +296,8 @@
 
 // Kapanma zamanı ve eksik uyarısı: ortak kart stilinde (Grid kartıyla aynı).
 
-// Kalite satırı (Kalite Kontrol girişi, "x/N" ve "Düzeltme bekliyor" rozetleri): ortak kart stilinde
-// (Grid kartıyla aynı).
-@include kart.sandik-karti-kalite;
-
-// Rozetli kartta sağ üstteki tekil işlem düğmesi (sil, kilit aç, düzeltmeyi tamamla) rozetin soluna, üst boşluğa
-// alınır.
-.sandik-card.has-kalite-rozeti .card-top-actions {
-  position: absolute;
-  top: 5px;
-  right: 60px;
-  margin: 0;
-}
+// Kalite kutusu ("Kontrol edildi" / "Kalite kontrol bekliyor"): ortak bileşen
+// (shared/components/sandik-kalite-kutusu), Grid kartıyla aynı.
 
 // Meta (yazı ortak): ürün sayısı ve lokasyon solda, düğmeler sağda.
 .card-meta {

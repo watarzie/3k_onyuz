@@ -1693,9 +1693,11 @@
   "KALITE_KONTROL": {
     "BASLIK": "Kalite Kontrol",
     "SANDIK": "Sandık {no}",
-    "DUGME": "Kalite Kontrol",
     "DUGME_IPUCU": "Kalite kontrolü: kontrol maddeleri ve onay geçmişi",
     "KART_ROZETI": "Kalite kontrol: {n}/{toplam} madde uygun",
+    "KART_KONTROL_EDILDI": "Kontrol edildi",
+    "KART_BEKLIYOR": "Kalite kontrol bekliyor",
+    "KART_MADDE": "{n}/{toplam} madde uygun",
     "DURUM_ETIKETI": "Sandık durumu",
     "KAPANMA": "Kapanma",
     "URUN_SAYISI": "{n} ürün",

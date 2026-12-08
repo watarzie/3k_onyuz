@@ -1,6 +1,7 @@
 import { SandikDurum, SandikKaliteDurumu } from '../../core/constants/enums';
 import {
-  sandikEksikMetni, sandikEksikSayilari, sandikKaliteOnayiBekliyorMu, sandikOlcuMetni, sandikTarihMetni,
+  sandikEksikMetni, sandikEksikSayilari, sandikKaliteKutusu, sandikKaliteKutusuMetinleri, sandikKaliteOnayiBekliyorMu,
+  sandikOlcuMetni, sandikTarihMetni,
 } from './sandik-durum.model';
 
 describe('Sandık kapanma tarihi ve eksik uyarısı metinleri', () => {
@@ -58,5 +59,58 @@ describe('Sandık ölçü metni', () => {
     expect(sandikOlcuMetni({ boy: 1400, en: null, yukseklik: 0 })).toBe('1400 × — × — mm');
     expect(sandikOlcuMetni({})).toBeNull();
     expect(sandikOlcuMetni({ boy: 0, en: undefined, yukseklik: null })).toBeNull();
+  });
+});
+
+describe('Sandık kartı kalite kutusu', () => {
+  const M = {
+    onayli: 'Kontrol edildi', bekliyor: 'Kalite kontrol bekliyor', madde: '{n}/{toplam} madde uygun',
+    maddeIpucu: 'Kalite kontrol: {n}/{toplam} madde uygun', duzeltme: 'Düzeltme bekliyor',
+    duzeltmeIpucu: 'Kalite kontrol: {n} madde uygun değil; sandık düzeltme bekliyor', dugmeIpucu: 'Pencere',
+  };
+
+  it('metinler KALITE_KONTROL anahtarlarından gelir', () => {
+    expect(sandikKaliteKutusuMetinleri(a => a)).toEqual({
+      onayli: 'KALITE_KONTROL.KART_KONTROL_EDILDI', bekliyor: 'KALITE_KONTROL.KART_BEKLIYOR',
+      madde: 'KALITE_KONTROL.KART_MADDE', maddeIpucu: 'KALITE_KONTROL.KART_ROZETI',
+      duzeltme: 'KALITE_KONTROL.KART_DUZELTME', duzeltmeIpucu: 'KALITE_KONTROL.KART_DUZELTME_IPUCU',
+      dugmeIpucu: 'KALITE_KONTROL.DUGME_IPUCU',
+    });
+  });
+
+  it('onaylı sandıkta "Kontrol edildi" herkese; ipucu onaylayan ve tarih, düğmede pencere ipucu eklenir', () => {
+    const s = {
+      kaliteOnayliMi: true, kaliteOnaylayanAdi: 'Ayşe', kaliteOnayTarihi: '2026-11-20T09:15:00',
+      kaliteMaddeSayisi: 5, kaliteMaddeToplam: 5,
+    };
+    expect(sandikKaliteKutusu(s, false, M)).toEqual({
+      onayli: true, dugme: false, baslik: 'Kontrol edildi', madde: null, duzeltme: null,
+      ipucu: 'Kalite onayı: Ayşe · 20.11.2026 09:15',
+    });
+    expect(sandikKaliteKutusu(s, true, M)!.ipucu).toBe('Kalite onayı: Ayşe · 20.11.2026 09:15 · Pencere');
+  });
+
+  it('onaysız sandıkta yalnız düğmede ya da madde sonucu varken; ikinci satır sayı ve düzeltme', () => {
+    expect(sandikKaliteKutusu({ kaliteOnayliMi: false }, false, M)).toBeNull();
+    // Grid kartı (herZaman): açık sandıkta düğme ve madde yokken de "bekliyor" düz bilgi olarak görünür.
+    expect(sandikKaliteKutusu({ kaliteOnayliMi: false }, false, M, true)).toEqual(jasmine.objectContaining({
+      onayli: false, dugme: false, baslik: M.bekliyor, madde: null, duzeltme: null,
+    }));
+    expect(sandikKaliteKutusu({ kaliteOnayliMi: false, kaliteMaddeSayisi: 2, kaliteMaddeToplam: 0 }, false, M))
+      .withContext('toplam bilinmiyor').toBeNull();
+    expect(sandikKaliteKutusu({ kaliteOnayliMi: false }, true, M)).toEqual({
+      onayli: false, dugme: true, baslik: 'Kalite kontrol bekliyor', madde: null, duzeltme: null, ipucu: 'Pencere',
+    });
+    expect(sandikKaliteKutusu({ kaliteMaddeSayisi: 2, kaliteMaddeToplam: 5 }, false, M)).toEqual({
+      onayli: false, dugme: false, baslik: 'Kalite kontrol bekliyor', madde: '2/5 madde uygun', duzeltme: null,
+      ipucu: 'Kalite kontrol: 2/5 madde uygun',
+    });
+    const duzeltme = sandikKaliteKutusu({
+      kaliteMaddeSayisi: 3, kaliteMaddeToplam: 5, kaliteUygunsuzSayisi: 2,
+      kaliteDurumu: SandikKaliteDurumu.DuzeltmeBekliyor,
+    }, true, M)!;
+    expect([duzeltme.madde, duzeltme.duzeltme]).toEqual(['3/5 madde uygun', 'Düzeltme bekliyor']);
+    expect(duzeltme.ipucu).toBe(
+      'Kalite kontrol: 2 madde uygun değil; sandık düzeltme bekliyor · Kalite kontrol: 3/5 madde uygun · Pencere');
   });
 });

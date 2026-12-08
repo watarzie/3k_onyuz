@@ -101,7 +101,7 @@ describe('3K sandık listesi: sandık malzemeleri ve malzeme raporu', () => {
     const { el } = render();
     expect(el.querySelector('.card-malzeme-btn')).toBeNull();
     expect(el.querySelector('app-sandik-malzemeleri-penceresi')).toBeNull();
-    expect(kart(el, '4').querySelector('.card-kalite-rozeti app-kalite-rozeti')).not.toBeNull();
+    expect(kart(el, '4').querySelector('[data-kalite-kutu][data-kalite-onayli]')).not.toBeNull();
     expect(el.querySelector('.us-diger-malzeme-pdf')).not.toBeNull();
     expect(el.querySelector('.us-diger-malzeme-excel')).not.toBeNull();
   });

@@ -91,13 +91,21 @@ describe('Grid sandık görünümü kartları', () => {
     expect(kart('77').querySelector('[data-eksik]')).withContext('kayıtsız kartta sandık bilgisi yok').toBeNull();
   });
 
-  it('kalite onaylı sandıkta 3K köşe rozeti (app-kalite-rozeti) vardır, yeşil hap yoktur', () => {
-    const { kart } = kur();
-    const rozet = kart('5').querySelector('[data-kalite-onayli]')!;
-    expect(rozet.classList).toContain('card-kalite-rozeti');
-    expect(rozet.querySelector('app-kalite-rozeti')).not.toBeNull();
-    expect(kart('5').classList).toContain('has-kalite-rozeti');
-    expect(kart('4').querySelector('[data-kalite-onayli]')).toBeNull();
+  it('kalite onaylı sandıkta köşe rozeti yok; "Kontrol edildi" kutusu herkese, pencere izni yoksa düz bilgi', () => {
+    const { fixture, kart } = kur();
+    const secilen: string[] = [];
+    fixture.componentInstance.sandikSecildi.subscribe(no => secilen.push(no));
+    const kutu = kart('5').querySelector<HTMLElement>('[data-kalite-kutu]')!;
+    expect(kutu.hasAttribute('data-kalite-onayli')).toBeTrue();
+    expect(kutu.tagName).withContext('kalite bağlamı yok: düğme değil').toBe('DIV');
+    expect(kutu.textContent!.trim()).toBe('KALITE_KONTROL.KART_KONTROL_EDILDI');
+    expect(kutu.querySelector('.ri-checkbox-circle-line')!.getAttribute('aria-hidden')).toBe('true');
+    expect(kart('5').querySelector('.card-kalite-rozeti, app-kalite-rozeti')).toBeNull();
+    expect(kart('5').classList).not.toContain('has-kalite-rozeti');
+    expect(kart('4').querySelector('[data-kalite-kutu]')).withContext('onaysız, madde yok, düğme yok').toBeNull();
+    // Düz bilgi kutusuna tıklama karta düşer (liste o sandığa süzülür).
+    kutu.click();
+    expect(secilen).toEqual(['5']);
   });
 
   it('izin varken Grid satırı olan her açık sandıkta "Kapat" vardır; kartta kapatılamama nedeni yazılmaz', () => {
@@ -283,7 +291,13 @@ describe('Grid sandık kartı: kalite kontrol', () => {
     TestBed.configureTestingModule({
       imports: [GridSandiklarComponent],
       providers: [
-        { provide: TranslationService, useValue: { currentLang: signal('tr'), translate: (a: string) => a } },
+        {
+          provide: TranslationService,
+          useValue: {
+            currentLang: signal('tr'),
+            translate: (a: string) => (a === 'KALITE_KONTROL.KART_MADDE' ? '{n}/{toplam} madde uygun' : a),
+          },
+        },
         { provide: GridService, useValue: gridApi },
         { provide: SandikService, useValue: jasmine.createSpyObj('SandikService', ['kaliteKontrol']) },
         { provide: ConfirmService, useValue: jasmine.createSpyObj('ConfirmService', ['ask', 'askWithReason']) },
@@ -310,17 +324,39 @@ describe('Grid sandık kartı: kalite kontrol', () => {
     return { fixture, kok, kart, dugme };
   }
 
-  it('Kalite Kontrol düğmesi kapalı ve sevkli kayıtlı sandıkta; açık sandıkta yok, rozetler 3K kuralıyla', () => {
+  it('kalite kutusu kapalı ve sevkli kayıtlı sandıkta düğmedir; açık sandıkta düz bilgi, metinler 3K kuralıyla', () => {
     const { kart, dugme } = kur();
     expect(['1', '2', '3', '4'].map(no => dugme(no) !== null)).toEqual([true, true, true, false]);
+    expect(dugme('1')!.tagName).toBe('BUTTON');
     expect(dugme('1')!.disabled).toBeFalse();
+    expect(dugme('1')!.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(dugme('1')!.querySelector('.kk-baslik')!.textContent!.trim()).toBe('KALITE_KONTROL.KART_BEKLIYOR');
+    expect(dugme('1')!.querySelector('.ri-time-line')).not.toBeNull();
+    expect(dugme('1')!.title).toContain('KALITE_KONTROL.DUGME_IPUCU');
     expect(dugme('3')!.classList).toContain('is-onayli');
-    // "x/N" onaysız sandıkta (açık sandıkta da); onaylıda köşe rozeti.
-    expect(kart('1').querySelector('[data-kalite-madde]')!.textContent).toContain('2/5');
-    expect(kart('4').querySelector('[data-kalite-madde]')).not.toBeNull();
+    expect(dugme('3')!.textContent!.trim()).toBe('KALITE_KONTROL.KART_KONTROL_EDILDI');
+    // "x/N madde uygun" onaysız sandıkta (açık sandıkta da, düz bilgi kutusunda); onaylıda yok.
+    expect(kart('1').querySelector('[data-kalite-madde]')!.textContent!.trim()).toBe('2/5 madde uygun');
+    const acik = kart('4').querySelector<HTMLElement>('[data-kalite-kutu]')!;
+    expect(acik.tagName).toBe('DIV');
+    expect(acik.querySelector('[data-kalite-madde]')!.textContent!.trim()).toBe('1/5 madde uygun');
     expect(kart('3').querySelector('[data-kalite-madde]')).toBeNull();
-    expect(kart('2').querySelector('[data-kalite-duzeltme]')!.textContent).toContain('KALITE_KONTROL.KART_DUZELTME');
+    expect(kart('2').querySelector('[data-kalite-duzeltme]')!.textContent!.trim()).toBe('KALITE_KONTROL.KART_DUZELTME');
     expect(kart('1').querySelector('[data-kalite-duzeltme]')).toBeNull();
+    expect(kart('3').querySelector('.card-kalite-rozeti, app-kalite-rozeti')).toBeNull();
+  });
+
+  it('açık sandıkta madde sonucu yokken de "Kalite kontrol bekliyor" düz bilgi olarak görünür (pencere açmaz)', () => {
+    const { fixture, kart } = kur();
+    fixture.componentRef.setInput('sandiklar', KALITE_SANDIKLARI.map(s =>
+      s.id === 43 ? { ...s, kaliteMaddeSayisi: undefined, kaliteMaddeToplam: undefined } : s));
+    fixture.detectChanges();
+    const kutu = kart('4').querySelector<HTMLElement>('[data-kalite-kutu]')!;
+    expect(kutu.tagName).toBe('DIV');
+    expect(kutu.querySelector('.kk-baslik')!.textContent!.trim()).toBe('KALITE_KONTROL.KART_BEKLIYOR');
+    expect(kutu.querySelector('[data-kalite-madde]')).toBeNull();
+    kutu.click();
+    expect(gridApi.sandikKaliteKontrol).not.toHaveBeenCalled();
   });
 
   it('vurgu yalnız yazabilen kullanıcıda ve Grid\'in kapattığı onay bekleyen sandıkta', () => {
@@ -334,10 +370,12 @@ describe('Grid sandık kartı: kalite kontrol', () => {
     expect(dugme('1')!.classList.contains('is-vurgulu')).toBeFalse();
   });
 
-  it('tipin Grid R\'si yoksa (bağlam yok) düğme yok; rozetler kalır', () => {
+  it('tipin Grid R\'si yoksa (bağlam yok) düğme yok; kutu düz bilgi olarak kalır', () => {
     const { kart, dugme } = kur({ baglam: null });
     expect(dugme('1')).toBeNull();
+    expect(kart('1').querySelector('[data-kalite-kutu]')!.tagName).toBe('DIV');
     expect(kart('1').querySelector('[data-kalite-madde]')).not.toBeNull();
+    expect(kart('3').querySelector('[data-kalite-kutu][data-kalite-onayli]')).withContext('onaylı herkese').not.toBeNull();
   });
 
   it('düğme pencereyi Grid uçlarıyla açar; karta tıklama tetiklenmez; güncelleme bildirilir, Kapat kapatır', () => {
@@ -347,6 +385,8 @@ describe('Grid sandık kartı: kalite kontrol', () => {
     fixture.componentInstance.sandikSecildi.subscribe(no => secilen.push(no));
     fixture.componentInstance.kaliteGuncellendi.subscribe(s => guncellenen.push(s));
 
+    dugme('1')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(secilen).withContext('Enter karta düşmez').toEqual([]);
     dugme('1')!.click();
     fixture.detectChanges();
     const pencere = fixture.debugElement.query(By.directive(SandikKaliteKontrolPenceresiComponent));

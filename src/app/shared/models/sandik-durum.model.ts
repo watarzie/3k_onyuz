@@ -169,6 +169,95 @@ export function sandikKaliteOnayMetni(s: {
   return parcalar.length ? `Kalite onayı: ${parcalar.join(' · ')}` : 'Kalite onayı';
 }
 
+/** Kart kalite kutusunun okuduğu sunucu alanları (3K ve Grid sandık kartı aynı). */
+export interface SandikKaliteKutusuAlanlari extends SandikKaliteKartAlanlari {
+  kaliteUygunsuzSayisi?: number;
+  kaliteOnaylayanAdi?: string | null;
+  kaliteOnayTarihi?: string | null;
+}
+
+/** Kalite kutusunun seçili dildeki metinleri (`KALITE_KONTROL.*`); `{n}` ve `{toplam}` burada doldurulur. */
+export interface SandikKaliteKutusuMetinleri {
+  /** "Kontrol edildi" */
+  onayli: string;
+  /** "Kalite kontrol bekliyor" */
+  bekliyor: string;
+  /** "{n}/{toplam} madde uygun" */
+  madde: string;
+  /** "Kalite kontrol: {n}/{toplam} madde uygun" (ipucu) */
+  maddeIpucu: string;
+  /** "Düzeltme bekliyor" */
+  duzeltme: string;
+  /** "Kalite kontrol: {n} madde uygun değil; sandık düzeltme bekliyor" (ipucu) */
+  duzeltmeIpucu: string;
+  /** Pencereyi açan kutunun ipucu. */
+  dugmeIpucu: string;
+}
+
+/** Kalite kutusu metinleri `KALITE_KONTROL.*` anahtarlarından; çeviri işlevi çağırandan gelir (3K ve Grid aynı). */
+export function sandikKaliteKutusuMetinleri(ceviri: (anahtar: string) => string): SandikKaliteKutusuMetinleri {
+  const t = (anahtar: string) => ceviri(`KALITE_KONTROL.${anahtar}`);
+  return {
+    onayli: t('KART_KONTROL_EDILDI'), bekliyor: t('KART_BEKLIYOR'), madde: t('KART_MADDE'),
+    maddeIpucu: t('KART_ROZETI'), duzeltme: t('KART_DUZELTME'), duzeltmeIpucu: t('KART_DUZELTME_IPUCU'),
+    dugmeIpucu: t('DUGME_IPUCU'),
+  };
+}
+
+/** Kart kalite kutusunun hazır görünümü. */
+export interface SandikKaliteKutusu {
+  onayli: boolean;
+  /** Kutu kalite penceresini açan düğmedir; değilse yalnız durum bilgisidir (tıklama karta düşer). */
+  dugme: boolean;
+  /** "Kontrol edildi" ya da "Kalite kontrol bekliyor". */
+  baslik: string;
+  /** Onaysız sandıkta "x/N madde uygun" (en az bir madde Uygun); yoksa null. */
+  madde: string | null;
+  /** Onaysız sandıkta Uygun değil madde varsa "Düzeltme bekliyor"; yoksa null. */
+  duzeltme: string | null;
+  /** Kutunun ipucu: onaylayan ve tarih ya da madde ayrıntısı; düğmede pencerenin ipucu da eklenir. */
+  ipucu: string;
+}
+
+/**
+ * Sandık kartının kalite kutusu (3K ve Grid kartı aynı kural). Onaylı sandıkta "Kontrol edildi" herkese görünür;
+ * onaysız sandıkta "Kalite kontrol bekliyor" kalite penceresini açabilen kullanıcıda (`dugme`) ya da madde sonucu
+ * varken görünür; `herZaman` verilirse (Grid kartı: açık sandıkta da durum görünsün) düğme olmasa da görünür.
+ * Hiçbiri yoksa null (kutu çizilmez). Kural sunucu alanlarından okunur; istemci karar uydurmaz.
+ */
+export function sandikKaliteKutusu(
+  s: SandikKaliteKutusuAlanlari,
+  dugme: boolean,
+  m: SandikKaliteKutusuMetinleri,
+  herZaman = false,
+): SandikKaliteKutusu | null {
+  const dugmeIpucu = dugme ? [m.dugmeIpucu] : [];
+  if (s.kaliteOnayliMi === true) {
+    return {
+      onayli: true, dugme, baslik: m.onayli, madde: null, duzeltme: null,
+      ipucu: [sandikKaliteOnayMetni(s), ...dugmeIpucu].join(' · '),
+    };
+  }
+  const maddeVar = sandikKaliteMaddeRozetiVar(s);
+  const duzeltmeVar = sandikKaliteDuzeltmeBekliyorMu(s);
+  if (!herZaman && !dugme && !maddeVar && !duzeltmeVar) return null;
+  const doldur = (sablon: string) => sablon
+    .replace('{n}', String(s.kaliteMaddeSayisi ?? 0))
+    .replace('{toplam}', String(s.kaliteMaddeToplam ?? 0));
+  const duzeltmeIpucu = m.duzeltmeIpucu.replace('{n}', String(s.kaliteUygunsuzSayisi ?? 0));
+  const ipucu = [
+    ...(duzeltmeVar ? [duzeltmeIpucu] : []),
+    ...(maddeVar ? [doldur(m.maddeIpucu)] : []),
+    ...dugmeIpucu,
+  ];
+  return {
+    onayli: false, dugme, baslik: m.bekliyor,
+    madde: maddeVar ? doldur(m.madde) : null,
+    duzeltme: duzeltmeVar ? m.duzeltme : null,
+    ipucu: ipucu.length ? ipucu.join(' · ') : m.bekliyor,
+  };
+}
+
 /**
  * Hata yanıtındaki `issues` metin listesi (toplu kalite onayında kapalı olmayan sandık numaraları, doğal sırada);
  * `ApiResult` bu alanı tanımlamadığı için güvenli daraltılır. Yoksa boş.

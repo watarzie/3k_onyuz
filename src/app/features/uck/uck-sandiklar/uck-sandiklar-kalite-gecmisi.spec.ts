@@ -105,20 +105,25 @@ describe('3K sandık listesi: kalite onay geçmişi', () => {
     izinler = { [YETKI.SANDIK.UCK_MODULU]: 'R' };
   });
 
-  it('yalnız 3K görme izniyle her kartta (açık, onaysız kapalı, onaylı sevkli) Kalite Kontrol girişi; kalite W gerekmez', () => {
-    kur();
-    const { el } = render();
-    for (const no of ['1', '2', '4']) {
-      const dugme = kart(el, no).querySelector<HTMLButtonElement>('.card-kalite-satir .card-kalite-kontrol');
-      expect(dugme).withContext(`sandık ${no}`).not.toBeNull();
-      expect(dugme!.getAttribute('aria-haspopup')).toBe('dialog');
-      expect(dugme!.title).toBe('Kalite kontrolü: kontrol maddeleri ve onay geçmişi');
-      // Kalite W yokken onay vurgusu yok.
-      expect(dugme!.classList).not.toContain('is-vurgulu');
-    }
-    expect(el.querySelector('.card-kalite-btn, .card-kalite-kaldir, .card-kalite-gecmis')).toBeNull();
-    expect(kart(el, '4').querySelector('.card-kalite-rozeti app-kalite-rozeti')).not.toBeNull();
-  });
+  it('yalnız 3K görme izniyle her kartta (açık, onaysız kapalı, onaylı sevkli) kalite kutusu düğmedir; kalite W gerekmez',
+    () => {
+      kur();
+      const { el } = render();
+      for (const no of ['1', '2', '4']) {
+        const dugme = kart(el, no).querySelector<HTMLButtonElement>('button[data-kalite-kontrol]');
+        expect(dugme).withContext(`sandık ${no}`).not.toBeNull();
+        expect(dugme!.getAttribute('aria-haspopup')).toBe('dialog');
+        expect(dugme!.title).toContain('Kalite kontrolü: kontrol maddeleri ve onay geçmişi');
+        // Kalite W yokken onay vurgusu yok.
+        expect(dugme!.classList).not.toContain('is-vurgulu');
+      }
+      expect(kart(el, '2').querySelector('[data-kalite-kontrol]')!.textContent!.trim()).toBe('Kalite kontrol bekliyor');
+      const onayli = kart(el, '4').querySelector<HTMLButtonElement>('[data-kalite-kontrol]')!;
+      expect(onayli.textContent!.trim()).toBe('Kontrol edildi');
+      expect(onayli.title).toBe('Kalite onayı: Ayşe · Kalite kontrolü: kontrol maddeleri ve onay geçmişi');
+      expect(el.querySelector('.card-kalite-btn, .card-kalite-kaldir, .card-kalite-gecmis')).toBeNull();
+      expect(el.querySelector('.card-kalite-rozeti, .sandik-card app-kalite-rozeti')).toBeNull();
+    });
 
   it('kalite W ve malzeme izniyle satırda yalnız Kalite Kontrol düğmesi (malzeme Sandık Özellikleri penceresinden girilir)', () => {
     izinler = {
@@ -126,16 +131,17 @@ describe('3K sandık listesi: kalite onay geçmişi', () => {
     };
     kur();
     const { el } = render();
-    expect(kart(el, '2').querySelector('.card-kalite-kontrol')!.classList).toContain('is-vurgulu');
-    const sira = Array.from(kart(el, '4').querySelector('.card-kalite-satir')!.children).map(c => c.classList[0]);
-    expect(sira).toEqual(['card-kalite-kontrol']);
+    expect(kart(el, '2').querySelector('[data-kalite-kontrol]')!.classList).toContain('is-vurgulu');
+    expect(kart(el, '4').querySelectorAll('[data-kalite-kutu]').length).toBe(1);
+    const sira = Array.from(kart(el, '4').querySelector('[data-kalite-kutu]')!.children).map(c => c.classList[0]);
+    expect(sira).toEqual(['kk-metin', 'kk-ikon']);
   });
 
   it('ekranın tip izni yoksa geçmiş bölümü yok (sunucu 3K/Sandıklar R ister); onaycı yine girer', () => {
     izinler = { [YETKI.SANDIK.KALITE_ONAYI]: 'W' };
     kur();
     const { fixture, el } = render();
-    kart(el, '2').querySelector<HTMLButtonElement>('.card-kalite-kontrol')!.click();
+    kart(el, '2').querySelector<HTMLButtonElement>('[data-kalite-kontrol]')!.click();
     fixture.detectChanges();
     const secenekler = Array.from(
       el.querySelectorAll<HTMLButtonElement>('app-sandik-kalite-kontrol-penceresi .kk-madde .kk-sonuc__secenek'));
@@ -145,11 +151,17 @@ describe('3K sandık listesi: kalite onay geçmişi', () => {
     expect(sandikApi.kaliteOnayGecmisi).not.toHaveBeenCalled();
   });
 
-  it('ne kalite W ne de tip izni varsa giriş yok', () => {
+  it('ne kalite W ne de tip izni varsa giriş yok; onaylı sandıkta "Kontrol edildi" düz bilgi olarak kalır', () => {
     izinler = {};
     kur();
     const { el } = render();
-    expect(el.querySelector('.card-kalite-kontrol')).toBeNull();
+    expect(el.querySelector('[data-kalite-kontrol]')).toBeNull();
+    expect(kart(el, '1').querySelector('[data-kalite-kutu]')).toBeNull();
+    expect(kart(el, '2').querySelector('[data-kalite-kutu]')).toBeNull();
+    const onayli = kart(el, '4').querySelector<HTMLElement>('[data-kalite-kutu]')!;
+    expect(onayli.tagName).toBe('DIV');
+    expect(onayli.textContent!.trim()).toBe('Kontrol edildi');
+    expect(onayli.getAttribute('aria-haspopup')).toBeNull();
   });
 
   it('giriş sandık detayına gitmeden pencereyi açar, geçmişi (görüntüleyende açık) o sandık için yükler; Kapat kapatır',
@@ -157,7 +169,7 @@ describe('3K sandık listesi: kalite onay geçmişi', () => {
       kur();
       const { fixture, el } = render();
       const tikla = new MouseEvent('click', { cancelable: true, bubbles: true });
-      kart(el, '2').querySelector<HTMLButtonElement>('.card-kalite-kontrol')!.dispatchEvent(tikla);
+      kart(el, '2').querySelector<HTMLButtonElement>('[data-kalite-kontrol]')!.dispatchEvent(tikla);
       fixture.detectChanges();
 
       expect(tikla.defaultPrevented).toBeTrue();
@@ -178,12 +190,12 @@ describe('3K sandık listesi: kalite onay geçmişi', () => {
     izinler = { [YETKI.SAHA.UCK_MODULU]: 'R' };
     kur(ProjeTipi.Saha, YETKI.SAHA.UCK_MODULU);
     let { el } = render();
-    expect(kart(el, '1').querySelector('.card-kalite-kontrol')).not.toBeNull();
+    expect(kart(el, '1').querySelector('[data-kalite-kontrol]')).not.toBeNull();
 
     TestBed.resetTestingModule();
     izinler = { [YETKI.YEDEK.UCK_MODULU]: 'R' };
     kur(ProjeTipi.Yedek, YETKI.YEDEK.UCK_MODULU);
     ({ el } = render());
-    expect(kart(el, '1').querySelector('.card-kalite-kontrol')).not.toBeNull();
+    expect(kart(el, '1').querySelector('[data-kalite-kontrol]')).not.toBeNull();
   });
 });

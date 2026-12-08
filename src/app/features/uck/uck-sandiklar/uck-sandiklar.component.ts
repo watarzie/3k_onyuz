@@ -22,14 +22,17 @@ import { IslemlerMenusuComponent } from '../../../shared/components/islemler-men
 import { StatCardComponent } from '../../../shared/components/stat-card/stat-card.component';
 import {
   ApiResult, SandikDto, LookupResponse, ProjeDropdownDto, aktifSahaProjeleri, birNumaraliSandikMi, onayaAlindi, sandikEksikMetni,
-  sandikKaliteOnayMetni, sandikKaliteOnayiBekliyorMu, sandikTarihMetni, hataSorunMetinleri,
-  SANDIK_KALITE_TOPLU_EN_FAZLA, sandikKaliteDuzeltmeBekliyorMu, sandikKaliteMaddeRozetiVar, sandikKilitliMi,
+  sandikKaliteOnayiBekliyorMu, sandikTarihMetni, hataSorunMetinleri,
+  SANDIK_KALITE_TOPLU_EN_FAZLA, SandikKaliteKutusu, sandikKaliteKutusu, sandikKaliteKutusuMetinleri,
+  sandikKilitliMi,
 } from '../../../shared/models/index';
 import { SandikGeriAcComponent } from '../../../shared/components/sandik-geri-ac/sandik-geri-ac.component';
 import {
   KaliteKontrolSonucu, SandikKaliteKontrolPenceresiComponent,
 } from '../../../shared/components/sandik-kalite-kontrol-penceresi/sandik-kalite-kontrol-penceresi.component';
-import { KaliteRozetiComponent } from '../../../shared/components/kalite-rozeti/kalite-rozeti.component';
+import {
+  SandikKaliteKutusuComponent,
+} from '../../../shared/components/sandik-kalite-kutusu/sandik-kalite-kutusu.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
 import { dosyaAdiBasliktan, dosyayiKaydet } from '../../../core/services/dosya-kaydet';
@@ -45,8 +48,7 @@ type KaliteSuzgeci = 'onayli' | 'bekleyen';
   standalone: true,
   imports: [
     RouterLink, NgClass, FormsModule, TranslatePipe, BreadcrumbComponent, StatCardComponent, IslemlerMenusuComponent,
-    SandikGeriAcComponent, SandikKaliteKontrolPenceresiComponent,
-    KaliteRozetiComponent,
+    SandikGeriAcComponent, SandikKaliteKontrolPenceresiComponent, SandikKaliteKutusuComponent,
   ],
   templateUrl: './uck-sandiklar.component.html',
   styleUrl: './uck-sandiklar.component.scss',
@@ -117,10 +119,26 @@ export class UcKSandiklarComponent implements OnInit {
     return id === null ? null : this.sandiklar().find(s => s.id === id) ?? null;
   });
   /**
-   * Bu sayfada kalite onayı yeni verilen sandıklar: kart rozeti bir kez mühür animasyonuyla gelir. Animasyon bitince
-   * (ya da pencere yeniden açılınca) kimlik çıkarılır; rozet süzgeç/pencere yüzünden yeniden çizilince tekrar oynamaz.
+   * Bu sayfada kalite onayı yeni verilen sandıklar: kartın yeşil kalite kutusu pencere kapanınca bir kez giriş
+   * animasyonuyla gelir. Animasyon bitince (ya da pencere yeniden açılınca) kimlik çıkarılır; kutu süzgeç/pencere
+   * yüzünden yeniden çizilince tekrar oynamaz.
    */
   damgaliSandikIds = signal<ReadonlySet<number>>(new Set());
+  /**
+   * Kartların kalite kutusu (sandık kimliğiyle; Grid kartıyla aynı ortak kural): onaylıda "Kontrol edildi" herkese;
+   * onaysızda "Kalite kontrol bekliyor" pencereyi açabilende (kutu düğmedir) ya da madde sonucu varken. Kutusu
+   * olmayan sandık haritada yoktur.
+   */
+  kaliteKutulari = computed(() => {
+    const dugme = this.canSeeKaliteKontrol();
+    const metinler = sandikKaliteKutusuMetinleri(anahtar => this.ts.translate(anahtar));
+    const kutular = new Map<number, SandikKaliteKutusu>();
+    for (const s of this.sandiklar()) {
+      const kutu = sandikKaliteKutusu(s, dugme, metinler);
+      if (kutu) kutular.set(s.id, kutu);
+    }
+    return kutular;
+  });
   malzemeRaporuIndiriliyor = signal<'pdf' | 'excel' | null>(null);
   /** Sebep penceresi açık olan (geri alınacak) kapalı sandık. */
   geriAcilacakSandik = signal<SandikDto | null>(null);
@@ -128,7 +146,6 @@ export class UcKSandiklarComponent implements OnInit {
   readonly sandikEksikMetni = sandikEksikMetni;
   /** Kartın durum sınıfı için (Hazırlanıyor turuncu; renk ortak kart stilinde, Grid'le aynı). */
   readonly sandikDurum = SandikDurum;
-  readonly sandikKaliteOnayMetni = sandikKaliteOnayMetni;
 
   projeId = signal(0);
   mevcutProje = signal<ProjeDropdownDto | null>(null);
@@ -537,28 +554,7 @@ export class UcKSandiklarComponent implements OnInit {
     this.kaliteKontrolSandikId.set(sandik.id);
   }
 
-  /** "x/N" rozeti (ortak kural; Grid kartıyla aynı). */
-  kaliteMaddeRozetiVar(sandik: SandikDto): boolean {
-    return sandikKaliteMaddeRozetiVar(sandik);
-  }
-
-  kaliteMaddeRozetMetni(sandik: SandikDto): string {
-    return this.ts.translate('KALITE_KONTROL.KART_ROZETI')
-      .replace('{n}', String(sandik.kaliteMaddeSayisi ?? 0))
-      .replace('{toplam}', String(sandik.kaliteMaddeToplam ?? 0));
-  }
-
-  /** "Düzeltme bekliyor" rozeti (ortak kural; Grid kartıyla aynı). */
-  kaliteDuzeltmeBekliyor(sandik: SandikDto): boolean {
-    return sandikKaliteDuzeltmeBekliyorMu(sandik);
-  }
-
-  kaliteDuzeltmeIpucu(sandik: SandikDto): string {
-    return this.ts.translate('KALITE_KONTROL.KART_DUZELTME_IPUCU')
-      .replace('{n}', String(sandik.kaliteUygunsuzSayisi ?? 0));
-  }
-
-  /** Kart rozetinin mühür animasyonu gösterildi: kimlik setten çıkar (bir kez oynar). */
+  /** Kart kalite kutusunun giriş animasyonu gösterildi: kimlik setten çıkar (bir kez oynar). */
   kaliteDamgasiBitti(sandikId: number) {
     this.damgaliSandikIds.update(ids => {
       if (!ids.has(sandikId)) return ids;

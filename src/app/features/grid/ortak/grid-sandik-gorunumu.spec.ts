@@ -165,8 +165,7 @@ describe('Grid sandık görünümü yardımcıları', () => {
       ]);
       expect(kartlar[0].ad).toBe('Pano');
       expect(kartlar[0].kaliteOnayli).toBeTrue();
-      expect(kartlar[0].kaliteEtiketi).toBe('Kalite onayı: Ayşe K.');
-      expect(kartlar[1].kaliteEtiketi).toBeNull();
+      expect(kartlar[1].kaliteOnayli).toBeFalse();
     });
 
     it('sandık listesi yoksa kapanış yanıtındaki sandıklar kart olur', () => {

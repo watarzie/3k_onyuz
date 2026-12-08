@@ -2,11 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, si
 import { SandikDurum } from '../../../core/constants/enums';
 import { TranslationService } from '../../../core/services/translation.service';
 import {
-  GridSandikKapanisDurumuDto, GridUrunDto, SandikDto, SandikKaliteBaglami, sandikEksikMetni,
-  sandikKaliteDuzeltmeBekliyorMu, sandikKaliteMaddeRozetiVar, sandikKaliteOnayiBekliyorMu, sandikKilitliMi,
-  sandikSevkEdildiMi, sandikTarihMetni,
+  GridSandikKapanisDurumuDto, GridUrunDto, SandikDto, SandikKaliteBaglami, SandikKaliteKutusu,
+  SandikKaliteKutusuMetinleri, sandikEksikMetni, sandikKaliteKutusu, sandikKaliteKutusuMetinleri,
+  sandikKaliteOnayiBekliyorMu, sandikKilitliMi, sandikSevkEdildiMi, sandikTarihMetni,
 } from '../../../shared/models/index';
-import { KaliteRozetiComponent } from '../../../shared/components/kalite-rozeti/kalite-rozeti.component';
+import {
+  SandikKaliteKutusuComponent,
+} from '../../../shared/components/sandik-kalite-kutusu/sandik-kalite-kutusu.component';
 import {
   KaliteKontrolSonucu, SandikKaliteKontrolPenceresiComponent,
 } from '../../../shared/components/sandik-kalite-kontrol-penceresi/sandik-kalite-kontrol-penceresi.component';
@@ -61,19 +63,18 @@ interface SandikKartGorunumu {
   /** Bu sandık kapatılıyor ya da karar yükleniyor: döner simge. */
   kapatSuruyor: boolean;
   kapatIpucu: string;
-  /** Kalite satırı (3K kartındaki `.card-kalite-satir`): düğme ya da rozetlerden biri varsa. */
-  kaliteSatiri: boolean;
-  /** "Kalite Kontrol" düğmesi: kayıtlı, kapalı ya da sevkli sandıkta ve tipin Grid R'si varken (okuma). */
+  /**
+   * Kalite kutusu (3K kartıyla aynı ortak kural): onaylıda "Kontrol edildi", onaysızda "Kalite kontrol bekliyor";
+   * yoksa null.
+   */
+  kalite: SandikKaliteKutusu | null;
+  /** Kalite kutusu pencereyi açar: kayıtlı, kapalı ya da sevkli sandıkta ve tipin Grid R'si varken (okuma). */
   kaliteDugmesi: boolean;
   /**
    * Onay bekliyor vurgusu (3K kartıyla aynı): yazabilen kullanıcıda, sandığı Grid kapatmış, kilitsiz, Kapandı ve
    * onaysız.
    */
   kaliteVurgulu: boolean;
-  /** "x/N" rozeti (ortak kural); yoksa null. */
-  kaliteMadde: { sayi: number; toplam: number; ozet: string } | null;
-  /** "Düzeltme bekliyor" rozetinin ipucu (ortak kural); yoksa null. */
-  kaliteDuzeltmeIpucu: string | null;
 }
 
 /** Kalite penceresinin sandığı ve girdileri; sandık güncel listeden okunur (yenilenince pencere de güncellenir). */
@@ -97,15 +98,16 @@ interface SuzgecSecenegi {
  * sandıkta görünür; izin yoksa soluk ve tıklanamaz. Kapatılamama nedeni kartta yazılmaz, tıklanınca
  * uyarı olur. Toplu kapatma yoktur.
  *
- * Kalite (C-23): kapalı ve sevkli sandıkta "Kalite Kontrol" düğmesi ortak kalite penceresini Grid bağlamında açar
- * (tipin Grid R'siyle okuma). Sonuç verme ve onay yalnız Grid'in kapattığı sandıkta ve grid-sandik-kalite-onayi W ile
- * açıktır; aksi hâlde pencere salt okunurdur ve nedenini yazar. "x/N" ve "Düzeltme bekliyor" rozetleri 3K kartının
- * kuralıyla gösterilir. Pencerede bir şey değişince sayfa sandık listesini yeniler (`kaliteGuncellendi`).
+ * Kalite (C-23): kapalı ve sevkli sandıkta kalite kutusu ortak kalite penceresini Grid bağlamında açar (tipin Grid
+ * R'siyle okuma). Sonuç verme ve onay yalnız Grid'in kapattığı sandıkta ve grid-sandik-kalite-onayi W ile açıktır;
+ * aksi hâlde pencere salt okunurdur ve nedenini yazar. Kutunun metni ("Kontrol edildi", "Kalite kontrol bekliyor",
+ * "x/N madde uygun", "Düzeltme bekliyor") 3K kartının kuralıyla gösterilir. Pencerede bir şey değişince sayfa sandık
+ * listesini yeniler (`kaliteGuncellendi`).
  */
 @Component({
   selector: 'app-grid-sandiklar',
   standalone: true,
-  imports: [KaliteRozetiComponent, SandikKaliteKontrolPenceresiComponent, TranslatePipe],
+  imports: [SandikKaliteKontrolPenceresiComponent, SandikKaliteKutusuComponent, TranslatePipe],
   templateUrl: './grid-sandiklar.component.html',
   styleUrl: './grid-sandiklar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -154,8 +156,11 @@ export class GridSandiklarComponent {
     return secenekler;
   });
 
-  readonly gorunenler = computed<SandikKartGorunumu[]>(() =>
-    sandikKartlariniSuz(this.kartlar(), this.suzgec(), this.arama()).map(k => this.gorunum(k)));
+  readonly gorunenler = computed<SandikKartGorunumu[]>(() => {
+    const kaliteMetinleri = sandikKaliteKutusuMetinleri(anahtar => this.ts.translate(anahtar));
+    return sandikKartlariniSuz(this.kartlar(), this.suzgec(), this.arama())
+      .map(k => this.gorunum(k, kaliteMetinleri));
+  });
 
   readonly baslik = computed(() => this.t('SANDIKLAR_BASLIK').replace('{n}', String(this.gorunenler().length)));
 
@@ -210,41 +215,25 @@ export class GridSandiklarComponent {
       .toLocaleUpperCase(this.yerel());
   }
 
-  /** Kalite satırı: düğme (kapalı/sevkli kayıtlı sandık, tipin Grid R'si), vurgu ve 3K kartının rozetleri. */
-  private kaliteGorunumu(s: SandikDto | null): Pick<SandikKartGorunumu,
-    'kaliteSatiri' | 'kaliteDugmesi' | 'kaliteVurgulu' | 'kaliteMadde' | 'kaliteDuzeltmeIpucu'> {
-    if (!s) {
-      return {
-        kaliteSatiri: false, kaliteDugmesi: false, kaliteVurgulu: false, kaliteMadde: null,
-        kaliteDuzeltmeIpucu: null,
-      };
-    }
-    const kaliteDugmesi = this.kaliteBaglami() !== null &&
-      (s.durumId === SandikDurum.Hazir || sandikSevkEdildiMi(s));
-    const kaliteMadde = sandikKaliteMaddeRozetiVar(s)
-      ? {
-        sayi: s.kaliteMaddeSayisi ?? 0,
-        toplam: s.kaliteMaddeToplam ?? 0,
-        ozet: this.ts.translate('KALITE_KONTROL.KART_ROZETI')
-          .replace('{n}', String(s.kaliteMaddeSayisi ?? 0))
-          .replace('{toplam}', String(s.kaliteMaddeToplam ?? 0)),
-      }
-      : null;
-    const kaliteDuzeltmeIpucu = sandikKaliteDuzeltmeBekliyorMu(s)
-      ? this.ts.translate('KALITE_KONTROL.KART_DUZELTME_IPUCU')
-        .replace('{n}', String(s.kaliteUygunsuzSayisi ?? 0))
-      : null;
+  /**
+   * Kalite kutusu: Grid bağlamı varken kayıtlı her sandıkta görünür (açık sandıkta da "Kalite kontrol bekliyor").
+   * Pencereyi açan düğme yalnız kapalı/sevkli sandıkta (tipin Grid R'si); açık sandıkta kutu düz durum bilgisidir.
+   */
+  private kaliteGorunumu(s: SandikDto | null, metinler: SandikKaliteKutusuMetinleri):
+    Pick<SandikKartGorunumu, 'kalite' | 'kaliteDugmesi' | 'kaliteVurgulu'> {
+    if (!s) return { kalite: null, kaliteDugmesi: false, kaliteVurgulu: false };
+    const baglamVar = this.kaliteBaglami() !== null;
+    const kaliteDugmesi = baglamVar && (s.durumId === SandikDurum.Hazir || sandikSevkEdildiMi(s));
     return {
-      kaliteSatiri: kaliteDugmesi || kaliteMadde !== null || kaliteDuzeltmeIpucu !== null,
+      kalite: sandikKaliteKutusu(s, kaliteDugmesi, metinler, baglamVar),
       kaliteDugmesi,
       kaliteVurgulu: kaliteDugmesi && this.kaliteYazabilir() && s.gridKapattiMi === true && !sandikKilitliMi(s) &&
         sandikKaliteOnayiBekliyorMu(s),
-      kaliteMadde,
-      kaliteDuzeltmeIpucu,
     };
   }
 
-  private gorunum(kart: GridSandikKarti): SandikKartGorunumu {
+
+  private gorunum(kart: GridSandikKarti, kaliteMetinleri: SandikKaliteKutusuMetinleri): SandikKartGorunumu {
     const numara = kart.tur === 'numarasiz' ? this.t('NUMARASIZ') : kart.sandikNo;
     const yerel = this.yerel();
     const durumMetni = this.durumMetni(kart);
@@ -288,7 +277,7 @@ export class GridSandiklarComponent {
         (kapatilan !== null && kapatilan === kart.sandikId) || (kapatGorunur && kararYukleniyor)),
       kapatIpucu: kapatYetkisiz ? this.ts.translate('COMMON.YETKI_YOK_ISLEM')
         : this.t(kararYok ? 'KAPAT_YUKLENIYOR' : 'KAPAT_IPUCU'),
-      ...this.kaliteGorunumu(kart.sandik),
+      ...this.kaliteGorunumu(kart.sandik, kaliteMetinleri),
     };
   }
 }

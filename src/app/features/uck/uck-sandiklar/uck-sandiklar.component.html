@@ -195,18 +195,8 @@
           [ngClass]="'s-' + s.durumMetni.toLowerCase()" [class.is-closed]="isSandikKapandi(s)" [class.is-shipped]="isSandikSevkEdildi(s)"
           [class.is-shipment-correction]="isSandikDuzeltmeyeAcik(s)" [class.is-field-transferred]="isSandikSahayaAktarildi(s)"
           [class.is-preparing]="s.durumId === sandikDurum.Hazirlaniyor"
-          [class.has-kalite-rozeti]="s.kaliteOnayliMi"
           [attr.aria-disabled]="isSandikKilitli(s)" (click)="onSandikCardClick($event, s)"
           style="padding-top: 1.5rem;" role="link" [attr.tabindex]="isSandikKilitli(s) ? -1 : 0">
-          <!-- Kalite onayı rozeti: kartın sağ üst köşesinde, kenardan taşar; kilitli/sevkli kartta da görünür. Pencere
-               açıkken arkada gizlenir; onay bu sayfada yeni verildiyse pencere kapanınca bir kez mühür animasyonuyla
-               gelir (animasyon bitince damga kalkar). -->
-          @if (s.kaliteOnayliMi && kaliteKontrolSandikId() !== s.id) {
-          <span class="card-kalite-rozeti" [title]="sandikKaliteOnayMetni(s)">
-            <app-kalite-rozeti boyut="kucuk" [etiket]="sandikKaliteOnayMetni(s)" [damga]="damgaliSandikIds().has(s.id)"
-              (damgaBitti)="kaliteDamgasiBitti(s.id)" />
-          </span>
-          }
           <!-- Üst — Numara + Ok -->
           <div class="card-top">
             <div class="d-flex align-items-center">
@@ -289,46 +279,26 @@
             <span class="status-dot"></span>
             <span class="status-text">{{ getCardDurumLabel(s) }}</span>
           </div>
-          <!-- Kapanma zamanı (kapalı ve sevkli sandıkta) ve eksik uyarısı (sandık detayındaki satır eksiğiyle aynı hesap). -->
+          <!-- Kapanma zamanı (kapalı ve sevkli sandıkta), kalite kutusu ve eksik uyarısı (sandık detayındaki satır
+               eksiğiyle aynı hesap). -->
           @if (sandikTarihMetni(s.kapanmaTarihi); as kapanma) {
           <div class="card-kapanma" [title]="'Kapanma: ' + kapanma">
             <i class="ri-lock-2-line" aria-hidden="true"></i>{{ kapanma }}
           </div>
           }
+          <!-- Kalite kutusu (Grid kartıyla aynı ortak bileşen): onaylıda "Kontrol edildi" herkese (kilitli/sevkli kartta
+               da); onaysızda "Kalite kontrol bekliyor" pencereyi açabilene ya da madde sonucu varken. Pencereyi
+               açabilende kutu düğmedir (kontrol maddeleri, onay ve geçmiş; onay bekleyen sandıkta onaycıya vurgulu),
+               sandık detayına gitmez. Onay bu sayfada yeni verildiyse pencere kapanınca yeşil kutu bir kez giriş
+               animasyonuyla gelir. Malzeme kartta yok: Sandık Özellikleri penceresinden girilir. -->
+          @if (kaliteKutulari().get(s.id); as kalite) {
+          <app-sandik-kalite-kutusu [kutu]="kalite" [vurgulu]="canKaliteOnayla() && isKaliteOnaylanabilir(s)"
+            [damga]="damgaliSandikIds().has(s.id) && kaliteKontrolSandikId() !== s.id"
+            (ac)="kaliteKontrolunuAc($event, s)" (damgaBitti)="kaliteDamgasiBitti(s.id)" />
+          }
           @if (sandikEksikMetni(s); as eksik) {
           <div class="card-eksik" role="status" [title]="eksik + ' — ayrıntı sandık detayında'">
             <i class="ri-error-warning-fill" aria-hidden="true"></i>{{ eksik }}
-          </div>
-          }
-          <!-- Kalite Kontrol: kontrol maddeleri, onay ve geçmiş tek pencerede (onay bekleyen sandıkta onaycıya vurgulu).
-               Onaysız sandıkta Uygun madde varsa yanında "x/N" rozeti, Uygun değil madde varsa "Düzeltme bekliyor"
-               rozeti (onaylıda köşe rozeti gösterilir). Malzeme kartta yok: Sandık Özellikleri penceresinden
-               girilir. -->
-          @if (canSeeKaliteKontrol() || kaliteMaddeRozetiVar(s) || kaliteDuzeltmeBekliyor(s)) {
-          <div class="card-kalite-satir">
-          @if (canSeeKaliteKontrol()) {
-          <button type="button" class="card-kalite-kontrol" [class.is-vurgulu]="canKaliteOnayla() && isKaliteOnaylanabilir(s)"
-            [class.is-onayli]="s.kaliteOnayliMi"
-            (click)="kaliteKontrolunuAc($event, s)" [title]="'KALITE_KONTROL.DUGME_IPUCU' | translate" aria-haspopup="dialog">
-            <span class="ckk-madalyon" aria-hidden="true"><i
-                [class]="s.kaliteOnayliMi ? 'ri-shield-check-fill' : 'ri-shield-check-line'"></i></span>{{ 'KALITE_KONTROL.DUGME' | translate }}
-          </button>
-          }
-          @if (kaliteMaddeRozetiVar(s)) {
-          @let rozetMetni = kaliteMaddeRozetMetni(s);
-          <span class="card-kalite-madde" [title]="rozetMetni">
-            <i class="ri-shield-line" aria-hidden="true"></i>
-            <span aria-hidden="true">{{ s.kaliteMaddeSayisi }}/{{ s.kaliteMaddeToplam }}</span>
-            <span class="visually-hidden">{{ rozetMetni }}</span>
-          </span>
-          }
-          @if (kaliteDuzeltmeBekliyor(s)) {
-          <span class="card-kalite-duzeltme" [title]="kaliteDuzeltmeIpucu(s)">
-            <i class="ri-error-warning-line" aria-hidden="true"></i>
-            <span aria-hidden="true">{{ 'KALITE_KONTROL.KART_DUZELTME' | translate }}</span>
-            <span class="visually-hidden">{{ kaliteDuzeltmeIpucu(s) }}</span>
-          </span>
-          }
           </div>
           }
           <!-- Meta -->

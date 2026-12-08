@@ -170,8 +170,7 @@ h5 {
 
 @include kart.sandik-karti-ogeleri;
 
-// Kalite satırı (Kalite Kontrol girişi ve rozetleri): 3K kartıyla aynı ortak stil.
-@include kart.sandik-karti-kalite;
+// Kalite kutusu: ortak bileşen (shared/components/sandik-kalite-kutusu), 3K kartıyla aynı.
 
 // Grid'e özgü: uzun numara kısalır; Kapat kararı yokken (yükleniyor) pasif. İzin yokken pasif hâl
 // (`is-yetkisiz`, soluk ve tıklanamaz) ortak kart stilindedir.

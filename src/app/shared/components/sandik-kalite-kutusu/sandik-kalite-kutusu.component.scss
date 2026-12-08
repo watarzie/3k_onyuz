@@ -1,0 +1,152 @@
+// Sandık kartının kalite kutusu. Bekleyen kutu kartın eksik uyarısıyla aynı kırmızıdır (ortak kart değişkenleri);
+// onaylı kutu panelin çam yeşili token'larıdır (--brand*). Renk tek işaret değil: saat / onay simgesi ve metin de
+// hâli anlatır.
+@use '../../styles/sandik-karti' as kart;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.kk-kutu {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid kart.$uyari-kenar;
+  border-radius: 6px;
+  background: kart.$uyari-zemin;
+  color: kart.$uyari-yazi;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.kk-ikon {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  border-radius: 50%;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.kk-metin {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kk-baslik { overflow-wrap: anywhere; }
+
+// İkinci satır: "x/N madde uygun · Düzeltme bekliyor" (satır içi metin; ayraç boşluklarıyla okunur).
+.kk-alt {
+  display: block;
+  color: color-mix(in srgb, kart.$uyari-yazi 82%, var(--blackColor));
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.kk-duzeltme { font-weight: 700; }
+
+// Onaylı: "Kontrol edildi" solda, onay simgesi sağda.
+.is-onayli {
+  justify-content: space-between;
+  border-color: var(--brandColorLine);
+  background: var(--brandColorSoft);
+  color: var(--brandColorHover);
+
+  .kk-ikon {
+    color: var(--brandColor);
+    font-size: 20px;
+  }
+}
+
+// Pencereyi açan kutu (kartın tıklamasına düşmez).
+.is-dugme {
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
+
+  &:hover {
+    border-color: color-mix(in srgb, kart.$uyari-yazi 40%, kart.$uyari-kenar);
+    background: color-mix(in srgb, kart.$uyari-kenar 35%, kart.$uyari-zemin);
+  }
+
+  &:active { transform: translateY(1px); }
+
+  &:focus-visible {
+    outline: 2px solid kart.$uyari-yazi;
+    outline-offset: 2px;
+  }
+
+  &.is-onayli:hover {
+    border-color: color-mix(in srgb, var(--brandColor) 45%, var(--brandColorLine));
+    background: color-mix(in srgb, var(--brandColorLine) 45%, var(--brandColorSoft));
+  }
+
+  &.is-onayli:focus-visible { outline-color: var(--brandColor); }
+}
+
+// Onay bekliyor (onaycı): koyu kenar ve saat simgesinde yavaş nabız halkası; metni oynatmaz.
+.is-vurgulu {
+  border-color: color-mix(in srgb, kart.$uyari-yazi 40%, kart.$uyari-kenar);
+  box-shadow: 0 1px 3px color-mix(in srgb, kart.$uyari-yazi 14%, transparent);
+
+  .kk-ikon::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border: 2px solid color-mix(in srgb, kart.$uyari-yazi 45%, transparent);
+    border-radius: 50%;
+    animation: kk-nabiz 2.2s ease-out infinite;
+    pointer-events: none;
+  }
+}
+
+// Onay bu sayfada yeni verildi: yeşil kutu bir kez gelir, onay simgesi yerine oturur.
+.is-damga {
+  animation: kk-damga .55s cubic-bezier(.2, .8, .25, 1) both;
+
+  .kk-ikon { animation: kk-damga-ikon .45s .1s cubic-bezier(.2, .8, .25, 1) both; }
+}
+
+@keyframes kk-nabiz {
+  0% { opacity: .9; transform: scale(.85); }
+  70% { opacity: 0; transform: scale(1.45); }
+  100% { opacity: 0; transform: scale(1.45); }
+}
+
+@keyframes kk-damga {
+  0% { opacity: 0; transform: scale(.94); }
+  60% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes kk-damga-ikon {
+  0% { opacity: 0; transform: scale(.4) rotate(-30deg); }
+  70% { opacity: 1; transform: scale(1.15) rotate(0); }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-vurgulu .kk-ikon::after {
+    animation: none;
+    opacity: .6;
+    transform: none;
+  }
+
+  .is-damga,
+  .is-damga .kk-ikon { animation: none; }
+
+  .is-dugme { transition: none; }
+}

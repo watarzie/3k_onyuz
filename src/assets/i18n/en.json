@@ -1693,9 +1693,11 @@
   "KALITE_KONTROL": {
     "BASLIK": "Quality Control",
     "SANDIK": "Crate {no}",
-    "DUGME": "Quality Control",
     "DUGME_IPUCU": "Quality control: checklist items and approval history",
     "KART_ROZETI": "Quality control: {n}/{toplam} items conforming",
+    "KART_KONTROL_EDILDI": "Checked",
+    "KART_BEKLIYOR": "Quality check pending",
+    "KART_MADDE": "{n}/{toplam} items conforming",
     "DURUM_ETIKETI": "Crate status",
     "KAPANMA": "Closed",
     "URUN_SAYISI": "{n} products",

@@ -21,14 +21,18 @@
 
 $_gri: #94A3B8;
 
-/// Kart ızgarası. `$hucre`: kartı saran hücre seçicisi (hover'da üste çıkar, rozet komşu karta
-/// binmez).
+/// Kartın uyarı kırmızısı: eksik uyarısı ve kalite kontrol bekleyen sandığın kalite kutusu
+/// (`shared/components/sandik-kalite-kutusu`) aynı tonu kullanır.
+$uyari-kenar: #FECACA;
+$uyari-zemin: #FEF2F2;
+$uyari-yazi: #B91C1C;
+
+/// Kart ızgarası. `$hucre`: kartı saran hücre seçicisi (hover'da üste çıkar; kart adının açılır
+/// kutusu komşu kartın altında kalmaz).
 @mixin sandik-grid($hucre) {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
-  // Satır arası, köşeden taşan kalite rozetine yer bırakır (üstteki kartın alt düğmelerine binmez).
-  gap: 24px 12px;
-  padding-top: 12px;
+  gap: 12px;
 
   > #{$hucre} {
     position: relative;
@@ -168,7 +172,7 @@ $_gri: #94A3B8;
   }
 }
 
-/// Kartın içindeki ortak öğeler (numara, Kapat çipi, ad, durum, köşe rozeti, alt bilgi yazısı); kök
+/// Kartın içindeki ortak öğeler (numara, Kapat çipi, ad, durum, alt bilgi yazısı); kök
 /// düzeyde kullanılır.
 @mixin sandik-karti-ogeleri {
   .card-top {
@@ -270,27 +274,6 @@ $_gri: #94A3B8;
     text-transform: uppercase;
   }
 
-  // Kalite onayı rozeti: sağ üst köşede, kart kenarından taşan, hafif eğik madalyon.
-  .card-kalite-rozeti {
-    position: absolute;
-    top: -27px;
-    right: -11px;
-    z-index: 3;
-    display: block;
-    line-height: 0;
-    transform: rotate(-10deg);
-    transform-origin: 50% 45%;
-    filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--brandInk) 22%, transparent));
-    cursor: help;
-  }
-
-  // Rozetli kartta numara satırı rozetin altına girmez.
-  .sandik-card.has-kalite-rozeti .card-top > .d-flex {
-    flex-wrap: wrap;
-    row-gap: 6px;
-    padding-right: 30px;
-  }
-
   // Kapanma zamanı (kapalı ve sevkli sandıkta) ve eksik uyarısı (sandık detayındaki satır eksiği).
   .card-kapanma {
     display: flex;
@@ -315,10 +298,10 @@ $_gri: #94A3B8;
     margin-top: 6px;
     padding: 2px 8px;
     overflow: hidden;
-    border: 1px solid #FECACA;
+    border: 1px solid $uyari-kenar;
     border-radius: 4px;
-    background: #FEF2F2;
-    color: #B91C1C;
+    background: $uyari-zemin;
+    color: $uyari-yazi;
     font-size: 10.5px;
     font-weight: 700;
     text-overflow: ellipsis;
@@ -349,152 +332,10 @@ $_gri: #94A3B8;
   @media (max-width: 576px) {
     .sandik-grid {
       grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-      gap: 22px 8px;
-    }
-
-    .card-kalite-rozeti {
-      top: -25px;
-      right: -7px;
+      gap: 8px;
     }
 
     .sandik-card { padding: 1.5rem 12px 10px; }
     .sandik-no { font-size: 20px; }
-  }
-}
-
-/// Kartın kalite satırı: Kalite Kontrol girişi (düğme), "x/N" madde rozeti ve "Düzeltme bekliyor" rozeti;
-/// kök düzeyde kullanılır (3K ve Grid kartı aynı). Düğme kartın tıklamasına düşmez (z-index + stopPropagation).
-@mixin sandik-karti-kalite {
-  // Kalite satırı: Kalite Kontrol girişi ve madde rozetleri; düğme kartın routerLink'ine düşmez (z-index +
-  // stopPropagation).
-  .card-kalite-satir {
-    margin-top: 2px; align-self: flex-start; max-width: 100%;
-    display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0;
-  }
-  .card-kalite-kontrol {
-    position: relative; z-index: 2; cursor: pointer;
-    display: inline-flex; align-items: center; justify-content: center;
-    border: 1px solid var(--borderColor); background: var(--whiteColor);
-    transition: background .15s ease, border-color .15s ease, color .15s ease;
-  }
-
-  // Kalite Kontrol: köşedeki kalite rozetinin (app-kalite-rozeti) çam yeşili tonlarını kullanır (--brand*).
-  //  - Sade (onaysız, onay bekleyen değil): beyaz zemin, açık yeşil kenar, yeşil yazı, açık yeşil madalyon.
-  //  - Onay bekliyor (onaycı, kapalı ve onaysız sandık; `is-vurgulu`): kehribar mühür — sıcak zemin, dolu madalyon ve
-  //    madalyonda yavaş nabız halkası. "Burada senin işin var" der.
-  //  - Onaylı (`is-onayli`): rozet gibi koyu yeşil dolu madalyon, dolu kalkan ve açık yeşil zemin.
-  // Renk tek işaret değil: madalyonun dolu/boş ikonu ve nabız da hâli anlatır.
-  .card-kalite-kontrol {
-    --ckk-madalyon-zemin: var(--brandColorSoft);
-    --ckk-madalyon-ikon: var(--brandColor);
-    gap: 5px; height: 24px; padding: 0 9px 0 3px; border-radius: 4px;
-    border-color: var(--brandColorLine);
-    background: var(--whiteColor);
-    color: var(--brandColorHover); font-size: 11px; font-weight: 700; letter-spacing: .01em; white-space: nowrap;
-    box-shadow: 0 1px 2px color-mix(in srgb, var(--brandColorHover) 10%, transparent);
-    transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, transform .15s ease;
-
-    .ckk-madalyon {
-      position: relative;
-      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-      width: 18px; height: 18px; border-radius: 3px;
-      background: var(--ckk-madalyon-zemin);
-      i { font-size: 11px; line-height: 1; color: var(--ckk-madalyon-ikon); }
-    }
-
-    &:hover,
-    &:focus-visible {
-      border-color: color-mix(in srgb, var(--brandColor) 45%, var(--brandColorLine));
-      background: var(--brandColorSoft);
-      color: color-mix(in srgb, var(--brandColorHover) 80%, black);
-      box-shadow: 0 2px 6px color-mix(in srgb, var(--brandColor) 18%, transparent);
-      --ckk-madalyon-zemin: var(--brandColorLine);
-      --ckk-madalyon-ikon: var(--brandColorHover);
-    }
-    &:active { transform: translateY(1px); box-shadow: none; }
-    &:focus-visible { outline: 2px solid var(--brandColor); outline-offset: 2px; }
-
-    // Onaylı: rozetin koyu yeşil dolu madalyonu (onayı köşedeki rozet ayrıca gösterir).
-    &.is-onayli {
-      --ckk-madalyon-zemin: linear-gradient(180deg, var(--brandColor) 0%, var(--brandColorHover) 100%);
-      --ckk-madalyon-ikon: var(--whiteColor);
-      border-color: var(--brandColorLine);
-      background: linear-gradient(180deg, var(--whiteColor) 0%, var(--brandColorSoft) 100%);
-      color: var(--brandColorHover);
-      .ckk-madalyon {
-        box-shadow: 0 1px 2px color-mix(in srgb, var(--brandColorHover) 45%, transparent), inset 0 1px 0 rgba(255, 255, 255, .3);
-      }
-      &:hover,
-      &:focus-visible {
-        --ckk-madalyon-zemin: linear-gradient(180deg, var(--brandColorHover) 0%, color-mix(in srgb, var(--brandColorHover) 70%, black) 100%);
-        --ckk-madalyon-ikon: var(--whiteColor);
-        border-color: color-mix(in srgb, var(--brandColor) 45%, var(--brandColorLine));
-        background: var(--brandColorSoft);
-      }
-    }
-
-    // Onay bekliyor: kehribar mühür (onaycıya görünür eylem çağrısı).
-    &.is-vurgulu {
-      --ckk-madalyon-zemin: linear-gradient(180deg, #FBBF24 0%, #D97706 100%);
-      --ckk-madalyon-ikon: #FFFFFF;
-      border-color: #F59E0B;
-      background: linear-gradient(180deg, #FFFBEB 0%, #FEF3C7 100%);
-      color: #92400E;
-      box-shadow: 0 1px 2px rgba(146, 64, 14, .12), inset 0 1px 0 rgba(255, 255, 255, .7);
-
-      .ckk-madalyon {
-        box-shadow: 0 1px 2px rgba(146, 64, 14, .35), inset 0 1px 0 rgba(255, 255, 255, .35);
-        // Nabız halkası: dikkat çeker ama metni oynatmaz.
-        &::after {
-          content: '';
-          position: absolute; inset: -3px; border-radius: 5px;
-          border: 2px solid rgba(245, 158, 11, .55);
-          animation: ckk-nabiz 2.2s ease-out infinite;
-          pointer-events: none;
-        }
-      }
-
-      &:hover,
-      &:focus-visible {
-        --ckk-madalyon-zemin: linear-gradient(180deg, #F59E0B 0%, #B45309 100%);
-        --ckk-madalyon-ikon: #FFFFFF;
-        border-color: #D97706;
-        background: linear-gradient(180deg, #FEF3C7 0%, #FDE68A 100%);
-        color: #78350F;
-        box-shadow: 0 3px 8px rgba(180, 83, 9, .22), inset 0 1px 0 rgba(255, 255, 255, .6);
-      }
-      &:focus-visible { outline-color: #F59E0B; }
-    }
-  }
-
-  @keyframes ckk-nabiz {
-    0%   { transform: scale(.85); opacity: .9; }
-    70%  { transform: scale(1.45); opacity: 0; }
-    100% { transform: scale(1.45); opacity: 0; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .card-kalite-kontrol.is-vurgulu .ckk-madalyon::after { animation: none; opacity: .6; transform: none; }
-    .card-kalite-kontrol { transition: none; }
-  }
-
-  // Kalite kontrol maddesi rozeti ("x/5"): onaysız sandıkta en az bir madde işaretliyse; bilgi, düğme değil (tıklama
-  // karta düşer). Tam onayda yerini köşedeki kalite rozetine bırakır.
-  .card-kalite-madde {
-    display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 7px; border-radius: 4px;
-    border: 1px solid var(--brandColorLine); background: var(--brandColorSoft);
-    color: var(--brandColor); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
-    white-space: nowrap; cursor: help;
-    i { font-size: 12px; }
-  }
-
-  // Uygun değil madde: sandık düzeltme bekliyor (onay verilemez).
-  .card-kalite-duzeltme {
-    display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 7px; border-radius: 4px;
-    border: 1px solid color-mix(in srgb, var(--dangerColor) 35%, var(--borderColor));
-    background: color-mix(in srgb, var(--dangerColor) 7%, var(--whiteColor));
-    color: color-mix(in srgb, var(--dangerColor) 80%, var(--blackColor)); font-size: 11px; font-weight: 700;
-    white-space: nowrap; cursor: help;
-    i { font-size: 12px; }
   }
 }
