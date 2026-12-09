@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import {
   AfterViewInit,
@@ -51,7 +51,14 @@ import {
   irsaliyeGovdesi,
   irsaliyeKayitAlanlari,
   irsaliyeOzeti,
+  sepetSayisi,
 } from '../ortak/irsaliye-sepeti';
+import {
+  IrsaliyeKalemSatiri,
+  IrsaliyeKayitSatiri,
+  irsaliyeKalemSatirlari,
+  irsaliyeKayitSatirlari,
+} from '../ortak/irsaliye-satirlari';
 
 /** Pencerenin işi: yeni irsaliye (= sefer) ya da yola çıkmış seferin irsaliyesine ek. */
 export type IrsaliyeKipi = 'yeni' | 'ek';
@@ -82,6 +89,12 @@ function sonucBilinmiyor(r: ApiResult<unknown>): boolean {
  * yenilenince (engel ya da sonucu bilinmeyen istekten sonra) tazelenen sepet gönderilir. Kalem özeti proje proje, toplam
  * miktar birim bazındadır.
  *
+ * "İrsaliyedeki ürünler" bölümü (iki kipte de) irsaliyeye girecek her kalemi ve irsaliyesiz kaydı gönderilecek adet
+ * kutusuyla gösterir (parçalı sevk): varsayılan tamamıdır, azı yazılırsa kalan Grid'de bekler. Adet pencerede tutulmaz;
+ * değişiklik `miktarDegisti`/`kayitMiktarDegisti` ile üst ekranın sepetine yazılır (Seçilenler çekmecesiyle aynı sepet,
+ * aynı doğrulama). Satır hatası varken gövde kurulmaz ve gönder kapalıdır. İstek sürerken ya da üst ekran listeyi
+ * tazelerken kutular salt okunurdur.
+ *
  * - Yeni: araç ve şoför (`GET api/grid-seferleri/secenekler`, aramalı seçim), açıklama; `POST api/grid-seferleri/irsaliye`.
  *   Pencerenin kendisi onay adımıdır (ayrı onay yok); "oluşturulduktan sonra geri alınamaz" notu gösterilir.
  * - Ek: çıkışı son 30 gün içindeki Yolda seferler (`GET api/grid-seferleri/eklenebilir`); gönderimden önce "geri
@@ -101,9 +114,9 @@ function sonucBilinmiyor(r: ApiResult<unknown>): boolean {
   selector: 'app-irsaliye-penceresi',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink, TranslatePipe, TanimPenceresiDirective, AracSoforSeciciComponent],
+  imports: [DatePipe, NgTemplateOutlet, RouterLink, TranslatePipe, TanimPenceresiDirective, AracSoforSeciciComponent],
   templateUrl: './irsaliye-penceresi.component.html',
-  styleUrl: './irsaliye-penceresi.component.scss',
+  styleUrls: ['./irsaliye-penceresi.component.scss', '../ortak/irsaliye-miktar.scss'],
 })
 export class IrsaliyePenceresiComponent implements OnInit, AfterViewInit {
   private readonly api = inject(GridSeferService);
@@ -119,6 +132,12 @@ export class IrsaliyePenceresiComponent implements OnInit, AfterViewInit {
   readonly anahtarSaglayici = input.required<IrsaliyeAnahtarSaglayici>();
   /** Üst ekran listeyi yenileyip sepeti tazeleyene kadar gönderim kapalıdır. */
   readonly kilitli = input(false);
+  /** Son gönderimin satır engelleri (`s<cekiSatiriId>` / `k<kayitId>` → mesaj; çekmeceyle aynı harita). */
+  readonly satirEngelleri = input<ReadonlyMap<string, string>>(new Map());
+  /** Bölümde kalemin gönderilecek adedi değişti (üst ekran sepete yazar). */
+  readonly miktarDegisti = output<{ cekiSatiriId: number; metin: string }>();
+  /** Bölümde irsaliyesiz kayıttan gönderilecek miktar değişti (üst ekran sepete yazar). */
+  readonly kayitMiktarDegisti = output<{ kayitId: number; metin: string }>();
   /** İrsaliye oluştu ya da ek yapıldı (202 değil): üst ekran sepeti boşaltır ve listeyi yeniler. */
   readonly tamamlandi = output<GridSeferDetayi>();
   /** 400/409 satır/kayıt bazında engel: üst ekran sepette işaretler ve listeyi yeniler. */
@@ -174,6 +193,18 @@ export class IrsaliyePenceresiComponent implements OnInit, AfterViewInit {
       })),
     };
   });
+
+  private readonly cevir = (anahtar: string) => this.translation.translate(anahtar);
+
+  /** "İrsaliyedeki ürünler": Seçilenler çekmecesiyle aynı satır modeli ve doğrulama. */
+  readonly kalemSatirlari = computed<IrsaliyeKalemSatiri[]>(() =>
+    irsaliyeKalemSatirlari(this.sepet(), this.satirEngelleri(), this.translation.currentLang(), this.cevir));
+  readonly kayitSatirlari = computed<IrsaliyeKayitSatiri[]>(() =>
+    irsaliyeKayitSatirlari(this.sepet(), this.satirEngelleri(), this.translation.currentLang(), this.cevir));
+  /** Bölümdeki satır sayısı (ürün satırı + listeden eklenen kayıt). */
+  readonly urunSayisi = computed(() => sepetSayisi(this.sepet()));
+  /** İstek sürerken ya da üst ekran listeyi tazelerken adetler değiştirilemez. */
+  readonly miktarKilitli = computed(() => this.gonderiliyor() || this.kilitli());
 
   readonly seferSatirlari = computed(() =>
     secenekSuz(this.eklenebilir() ?? [], this.seferArama(), (s) => `${s.seferNo} ${s.irsaliyeNo} ${s.aracPlaka} ${s.soforAdSoyad}`));
@@ -244,6 +275,14 @@ export class IrsaliyePenceresiComponent implements OnInit, AfterViewInit {
     this.seferArama.set(metin);
     const secili = this.seciliSeferId();
     if (secili !== null && !this.seferSatirlari().some((s) => s.id === secili)) this.seciliSeferId.set(null);
+  }
+
+  miktarYaz(cekiSatiriId: number, metin: string): void {
+    if (!this.miktarKilitli()) this.miktarDegisti.emit({ cekiSatiriId, metin });
+  }
+
+  kayitMiktarYaz(kayitId: number, metin: string): void {
+    if (!this.miktarKilitli()) this.kayitMiktarDegisti.emit({ kayitId, metin });
   }
 
   async gonder(): Promise<void> {

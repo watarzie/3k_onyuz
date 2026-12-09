@@ -5,7 +5,10 @@ import { PaginatedList } from './common.model';
 
 // ===== 3K Sahası (GET api/uck/saha/urunler, GET api/uck/saha/karsilama; uck-saha-gorunumu R, salt okunur) =====
 
-/** Ürün listesi kapsamı: 3K'daki bütün ürünler (varsayılan) ya da yalnız sandık dışında miktarı olanlar. */
+/**
+ * Ürün listesi kapsamı. Liste artık yalnız sandık dışı miktarı olan satırlardır; 'sandik-disi' sunucuda 'tumu' ile
+ * aynı sonucu verir (uyumluluk için kabul edilir). 3K Sahası ekranı kapsam göndermez.
+ */
 export type UcKSahaKapsam = 'tumu' | 'sandik-disi';
 /** Ürün listesinin sıralama alanı; 'son-karsilama' tarihi olmayan satırlar iki yönde de sondadır. */
 export type UcKSahaSiralama = 'proje' | 'sandik' | 'miktar' | 'son-karsilama';
@@ -30,11 +33,15 @@ export interface UcKSahaUrunleriParams {
 
 /** Süzgeç ve aramadan bağımsız özet. */
 export interface UcKSahaOzetDto {
-  /** 3K Sahası'nda bulunan (Kapandı sandığa konan düşüldükten sonra miktarı pozitif, sevk edilmemiş) satır sayısı. */
+  /**
+   * 3K Sahası'nda sandığa konmamış (açık ve Kapandı sandıklar düşüldükten sonra) miktarı pozitif, sevk edilmemiş
+   * satır sayısı.
+   */
   satirSayisi: number;
-  /** Bu satırların 3K Sahası'ndaki miktar toplamı (ucKMevcutMiktar toplamı; kapalı sandıklar hariç). */
+  /** Bu satırların sandık dışı miktar toplamı (ucKMevcutMiktar toplamı). */
   toplamMiktar: number;
   projeSayisi: number;
+  /** Uyumluluk için kalır; artık satirSayisi ile aynıdır. */
   sandikDisiSatir: number;
   bugunKarsilama: number;
 }
@@ -58,17 +65,19 @@ export interface UcKSahaUrunDto {
   tedarikciKarsilanan: number;
   projeGonderilen: number;
   /**
-   * 3K Sahası'ndaki miktar (adı korunur, ham 3K'daki miktar değildir): 3K'daki kümülatif miktar (gelen + stok + proje +
-   * tedarikçi karşılanan − projeye gönderilen) − Kapandı sandıklara konan, en az 0. Sunucu hesaplar.
+   * 3K Sahası'ndaki sandık dışı miktar (adı korunur, ham 3K'daki miktar değildir): 3K'daki kümülatif miktar (gelen +
+   * stok + proje + tedarikçi karşılanan − projeye gönderilen) − Kapandı sandıklardaki − açık sandıklara konan, en az 0.
+   * Sunucu hesaplar.
    */
   ucKMevcutMiktar: number;
   /** Açık (Boş, Hazırlanıyor) ya da sevkiyat düzeltmesi açık sandıklara konan adet toplamı; Kapandı sandık girmez. */
   sandigaKonanMiktar: number;
-  /** max(3K Sahası'ndaki − sandığa konan, 0). */
+  /** Uyumluluk için kalır; artık ucKMevcutMiktar ile aynıdır (yeni kodda ucKMevcutMiktar kullanılır). */
   sandikDisiMiktar: number;
   /**
    * Satırın Kapandı sandıklara konan miktarı (KonulanAdet toplamı; bölünmüş satırda yalnız Kapandı sandıktaki kısım).
-   * Kaynak dökümü (gelen + stok + proje + tedarikçi − gönderilen) bununla ucKMevcutMiktar'a bağlanır.
+   * Kaynak dökümü (gelen + stok + proje + tedarikçi − gönderilen) bununla ve sandigaKonanMiktar ile ucKMevcutMiktar'a
+   * bağlanır.
    */
   kapaliSandiktakiMiktar: number;
   kalanMiktar: number;

@@ -482,6 +482,7 @@
 
 @if (pencereKipi(); as kip) {
   <app-irsaliye-penceresi [kip]="kip" [sepet]="sepet()" [anahtarSaglayici]="anahtarSaglayici" [kilitli]="gonderimKilitli()"
+    [satirEngelleri]="engeller()" (miktarDegisti)="miktarDegisti($event)" (kayitMiktarDegisti)="kayitMiktarDegisti($event)"
     (tamamlandi)="irsaliyeTamamlandi($event)" (engellendi)="irsaliyeEngellendi($event)" (cakisma)="yukle()"
     (yasaklandi)="irsaliyeYasaklandi()" (sonucuBilinmiyor)="irsaliyeSonucuBilinmiyor()" (kapandi)="pencereKipi.set(null)" />
 }

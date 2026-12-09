@@ -113,7 +113,7 @@
   .us-azalan { min-height: 42px; padding-inline: 10px; }
   .us-azalan.active { border-color: var(--primaryColor); color: var(--primaryColor); }
 }
-.us-kapsam, .us-k-tur { flex-wrap: nowrap; }
+.us-k-tur { flex-wrap: nowrap; }
 
 .us-state {
   display: flex;
@@ -182,8 +182,6 @@
 .us-satir:hover, .us-hareket:hover { background: color-mix(in srgb, var(--primaryColor) 3%, var(--whiteColor)); }
 .us-th-mevcut, .us-mevcut { background: color-mix(in srgb, var(--us-ton) 6%, var(--whiteColor)); }
 .us-mevcut strong { color: var(--us-ton); font-size: 14px; }
-.us-th-disarida, .us-disarida { background: color-mix(in srgb, var(--orangeColor) 6%, var(--whiteColor)); }
-.us-disarida strong { color: color-mix(in srgb, var(--orangeColor) 80%, var(--blackColor)); font-size: 14px; }
 .us-kaynaklar {
   span { display: block; white-space: nowrap; }
 }

@@ -223,13 +223,14 @@ export interface SandikKaliteKutusu {
  * Sandık kartının kalite kutusu (3K ve Grid kartı aynı kural). Onaylı sandıkta "Kontrol edildi" herkese görünür;
  * onaysız sandıkta "Kalite kontrol bekliyor" kalite penceresini açabilen kullanıcıda (`dugme`) ya da madde sonucu
  * varken görünür; `herZaman` verilirse (Grid kartı: açık sandıkta da durum görünsün) düğme olmasa da görünür.
+ * Sevk edilmiş sandıkta (`sevkEdildi`) yalnız onaylıysa görünür: sevkten sonra "bekliyor" bilgisi işe yaramaz.
  * Hiçbiri yoksa null (kutu çizilmez). Kural sunucu alanlarından okunur; istemci karar uydurmaz.
  */
 export function sandikKaliteKutusu(
   s: SandikKaliteKutusuAlanlari,
   dugme: boolean,
   m: SandikKaliteKutusuMetinleri,
-  herZaman = false,
+  secenek: { herZaman?: boolean; sevkEdildi?: boolean } = {},
 ): SandikKaliteKutusu | null {
   const dugmeIpucu = dugme ? [m.dugmeIpucu] : [];
   if (s.kaliteOnayliMi === true) {
@@ -238,6 +239,8 @@ export function sandikKaliteKutusu(
       ipucu: [sandikKaliteOnayMetni(s), ...dugmeIpucu].join(' · '),
     };
   }
+  if (secenek.sevkEdildi) return null;
+  const herZaman = secenek.herZaman === true;
   const maddeVar = sandikKaliteMaddeRozetiVar(s);
   const duzeltmeVar = sandikKaliteDuzeltmeBekliyorMu(s);
   if (!herZaman && !dugme && !maddeVar && !duzeltmeVar) return null;

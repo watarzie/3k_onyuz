@@ -159,6 +159,136 @@
         }
 
         @let o = ozet();
+        <!--
+          İrsaliyedeki ürünler (parçalı sevk): her kalem ve irsaliyesiz kayıt gönderilecek adet kutusuyla. Adet üst ekranın
+          sepetine yazılır (Seçilenler çekmecesiyle tek kaynak); hata girdinin aria-describedby'ındadır (role="alert" yok).
+        -->
+        <section class="ip-urunler" data-irsaliye-urunleri aria-labelledby="ip-urunler-baslik">
+          <h6 class="tz-section" id="ip-urunler-baslik">
+            <i class="ri-box-3-line" aria-hidden="true"></i>{{ 'GRID_SAHA.IRS_URUNLER' | translate }}
+            <small>({{ urunSayisi() }})</small>
+          </h6>
+          <p class="ip-urunler__aciklama">{{ 'GRID_SAHA.IRS_URUNLER_ACIKLAMA' | translate }}</p>
+          <ul class="ip-urunler__liste">
+            @for (k of kalemSatirlari(); track k.cekiSatiriId) {
+              <li class="ip-urun" [class.ip-urun--hata]="k.hata || k.engel" data-pencere-kalemi [attr.data-ceki-satiri]="k.cekiSatiriId">
+                <div class="ip-urun__satir">
+                  <div class="ip-urun__kimlik" [id]="'ip-urun-s' + k.cekiSatiriId">
+                    <strong>{{ k.projeNo }}</strong><span class="ics-tip">{{ k.tipAdi }}</span>
+                    <small>{{ 'GRID_SAHA.COL_CRATE' | translate }} {{ k.sandikNo || '—' }} · {{ 'GRID_SAHA.COL_ROW' | translate }} {{ k.siraNo }}</small>
+                    <span class="ics-oge__urun"><code>{{ k.barkodNo || '—' }}</code> {{ k.urun }}</span>
+                  </div>
+                  @if (k.yeniSevk) {
+                    <div class="ics-oge__miktar ip-urun__miktar" data-pencere-miktar-alani>
+                      <label class="tz-field">
+                        <span class="ics-oge__miktar-etiket">
+                          <i class="ri-edit-2-line" aria-hidden="true"></i>{{ 'GRID_SAHA.IRS_MIKTAR' | translate }}
+                        </span>
+                        <span class="tz-input-unit">
+                          <input #miktarKutu type="text" inputmode="decimal" class="form-control" data-pencere-miktar autocomplete="off"
+                                 [value]="k.miktarMetni" [readOnly]="miktarKilitli()" [attr.aria-invalid]="k.miktarHatasi ? 'true' : null"
+                                 [attr.aria-describedby]="'ip-urun-s' + k.cekiSatiriId + ' ip-miktar-bilgi-s' + k.cekiSatiriId
+                                   + (k.hata ? ' ip-hata-s' + k.cekiSatiriId : '')"
+                                 (input)="miktarYaz(k.cekiSatiriId, miktarKutu.value)" />
+                          <em>{{ k.birim }}</em>
+                        </span>
+                      </label>
+                      <div class="ics-oge__miktar-bilgi" [id]="'ip-miktar-bilgi-s' + k.cekiSatiriId">
+                        <small class="ics-oge__girebilir">{{ 'GRID_SAHA.IRS_GIREBILIR' | translate }}: <b>{{ k.girebilirMetni }}</b></small>
+                        @if (k.kalanMetni; as kalan) {
+                          <small class="ics-oge__kalan" data-pencere-kalan><i class="ri-time-line" aria-hidden="true"></i>{{ kalan }}</small>
+                        }
+                      </div>
+                    </div>
+                  } @else if (k.irsaliyesizEkle) {
+                    <!-- Yeni sevk yok: satır yalnız irsaliyesiz kayıtlarıyla girer. -->
+                    <p class="ics-oge__bilgi ip-urun__yalniz" data-pencere-yalniz-irsaliyesiz>
+                      <i class="ri-links-line" aria-hidden="true"></i>{{ k.irsaliyesizMetni }}
+                    </p>
+                  }
+                </div>
+                @if (k.yeniSevk && k.irsaliyesizEkle && !k.kayitKutulari.length) {
+                  <!-- Kayıt miktarları bilinmiyor: irsaliyesiz kayıtların tamamı gider. -->
+                  <p class="ics-oge__bilgi" data-pencere-irsaliyesiz-bilgi><i class="ri-links-line" aria-hidden="true"></i>{{ k.irsaliyesizMetni }}</p>
+                }
+                @for (kutu of k.kayitKutulari; track kutu.kayitId) {
+                  <ng-container *ngTemplateOutlet="kayitKutusuSablonu; context: {
+                    $implicit: kutu, yer: 's' + k.cekiSatiriId, hataId: k.hata ? 'ip-hata-s' + k.cekiSatiriId : null
+                  }" />
+                }
+                @if (k.hata; as anahtar) {
+                  <small class="ics-oge__hata" [id]="'ip-hata-s' + k.cekiSatiriId" data-pencere-satir-hatasi>{{ anahtar | translate }}</small>
+                }
+                @if (k.engel; as mesaj) {
+                  <small class="ics-oge__engel" data-pencere-satir-engeli><i class="ri-error-warning-line" aria-hidden="true"></i>{{ mesaj }}</small>
+                }
+              </li>
+            }
+            @for (k of kayitSatirlari(); track k.kayitId) {
+              <li class="ip-urun ip-urun--kayit" [class.ip-urun--hata]="k.hata || k.engel" data-pencere-kaydi [attr.data-kayit]="k.kayitId">
+                <div class="ip-urun__satir">
+                  <div class="ip-urun__kimlik" [id]="'ip-urun-k' + k.kayitId">
+                    <strong>{{ k.projeNo }}</strong><span class="ics-tip">{{ k.tipAdi }}</span>
+                    <small>{{ 'GRID_SAHA.COL_CRATE' | translate }} {{ k.sandikNo || '—' }} · {{ 'GRID_SAHA.IRS_IRSALIYESIZ_KAYIT' | translate }}</small>
+                    <span class="ics-oge__urun"><code>{{ k.barkodNo || '—' }}</code> {{ k.urun }}</span>
+                  </div>
+                  <ng-container *ngTemplateOutlet="kayitMiktarSablonu; context: {
+                    $implicit: k.kutu, yer: 'k', kimlikId: 'ip-urun-k' + k.kayitId, hataId: k.hata ? 'ip-hata-k' + k.kayitId : null
+                  }" />
+                </div>
+                @if (k.hata; as anahtar) {
+                  <small class="ics-oge__hata" [id]="'ip-hata-k' + k.kayitId" data-pencere-satir-hatasi>{{ anahtar | translate }}</small>
+                }
+                @if (k.engel; as mesaj) {
+                  <small class="ics-oge__engel" data-pencere-satir-engeli><i class="ri-error-warning-line" aria-hidden="true"></i>{{ mesaj }}</small>
+                }
+              </li>
+            }
+          </ul>
+          <p class="ip-urunler__toplam" data-gonderilecek-toplam>
+            <span>{{ 'GRID_SAHA.IRS_GONDERILECEK_TOPLAM' | translate }}</span>
+            <strong>{{ o.genel || '—' }}</strong>
+          </p>
+        </section>
+
+        <!-- Ürün satırıyla gelen irsaliyesiz kayıt: satırın altında, kaydın kimliği ve miktar kutusu. -->
+        <ng-template #kayitKutusuSablonu let-kutu let-yer="yer" let-hataId="hataId">
+          <div class="ip-urun__satir ip-urun__satir--alt" data-pencere-kayit-kutusu [attr.data-kayit-kutusu]="kutu.kayitId">
+            <div class="ip-urun__kimlik" [id]="'ip-urun-' + yer + '-' + kutu.kayitId">
+              <small class="ics-oge__kayit-no">
+                <i class="ri-links-line" aria-hidden="true"></i>{{ kutu.etiket ?? ('GRID_SAHA.IRS_URUN_IRSALIYESIZ' | translate) }}
+              </small>
+            </div>
+            <ng-container *ngTemplateOutlet="kayitMiktarSablonu; context: {
+              $implicit: kutu, yer: yer, kimlikId: 'ip-urun-' + yer + '-' + kutu.kayitId, hataId: hataId
+            }" />
+          </div>
+        </ng-template>
+
+        <!-- İrsaliyesiz kayıttan gönderilecek miktar: varsayılan kaydın tamamı; azı yazılırsa kalan sevkten geri alınır. -->
+        <ng-template #kayitMiktarSablonu let-kutu let-yer="yer" let-kimlikId="kimlikId" let-hataId="hataId">
+          <div class="ics-oge__miktar ip-urun__miktar" data-pencere-kayit-alani>
+            <label class="tz-field">
+              <span class="ics-oge__miktar-etiket">
+                <i class="ri-edit-2-line" aria-hidden="true"></i>{{ 'GRID_SAHA.IRS_MIKTAR' | translate }}
+              </span>
+              <span class="tz-input-unit">
+                <input #kayitKutu type="text" inputmode="decimal" class="form-control" data-pencere-kayit-miktar autocomplete="off"
+                       [value]="kutu.metin" [readOnly]="miktarKilitli()" [attr.aria-invalid]="kutu.hata ? 'true' : null"
+                       [attr.aria-describedby]="kimlikId + ' ip-kayit-bilgi-' + yer + '-' + kutu.kayitId + (hataId ? ' ' + hataId : '')"
+                       (input)="kayitMiktarYaz(kutu.kayitId, kayitKutu.value)" />
+                <em>{{ kutu.birim }}</em>
+              </span>
+            </label>
+            <div class="ics-oge__miktar-bilgi" [id]="'ip-kayit-bilgi-' + yer + '-' + kutu.kayitId">
+              <small class="ics-oge__girebilir">{{ 'GRID_SAHA.IRS_KAYIT_MIKTARI' | translate }}: <b>{{ kutu.tamamiMetni }}</b></small>
+              @if (kutu.kalanMetni; as kalan) {
+                <small class="ics-oge__kalan" data-pencere-kayit-kalan><i class="ri-arrow-go-back-line" aria-hidden="true"></i>{{ kalan }}</small>
+              }
+            </div>
+          </div>
+        </ng-template>
+
           <section class="ip-ozet" data-irsaliye-ozeti>
             <h6 class="tz-section"><i class="ri-list-check-2" aria-hidden="true"></i>{{ 'GRID_SAHA.IRS_OZET' | translate }}</h6>
             <table class="ip-ozet__tablo">

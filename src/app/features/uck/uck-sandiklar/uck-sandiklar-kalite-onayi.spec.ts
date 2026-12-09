@@ -211,6 +211,14 @@ describe('3K sandık listesi: kalite onayı', () => {
       expect(el.querySelector('.card-kalite-rozet, .card-kalite')).toBeNull();
     });
 
+    it('sevk edilmiş onaysız sandıkta "Kalite kontrol bekliyor" kutusu yok (sevkte yalnız onaylı görünür)', () => {
+      sandiklar = [...sandiklar, sandik(5, SandikDurum.Sevkedildi, { kaliteOnayliMi: false, kaliteMaddeSayisi: 2,
+        kaliteMaddeToplam: 5 })];
+      const { el } = render();
+      expect(kutu(el, '5')).toBeNull();
+      expect(metin(kutu(el, '4'))).toBe('Kontrol edildi');
+    });
+
     it('onaylı kartın sağ üst işlem düğmesi yerinde kalır (köşe rozeti için kaydırılmaz)', () => {
       sandiklar[2] = { ...sandiklar[2], silinebilirMi: true };
       tumYazma = true;

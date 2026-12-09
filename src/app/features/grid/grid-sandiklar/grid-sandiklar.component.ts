@@ -225,7 +225,7 @@ export class GridSandiklarComponent {
     const baglamVar = this.kaliteBaglami() !== null;
     const kaliteDugmesi = baglamVar && (s.durumId === SandikDurum.Hazir || sandikSevkEdildiMi(s));
     return {
-      kalite: sandikKaliteKutusu(s, kaliteDugmesi, metinler, baglamVar),
+      kalite: sandikKaliteKutusu(s, kaliteDugmesi, metinler, { herZaman: baglamVar, sevkEdildi: sandikSevkEdildiMi(s) }),
       kaliteDugmesi,
       kaliteVurgulu: kaliteDugmesi && this.kaliteYazabilir() && s.gridKapattiMi === true && !sandikKilitliMi(s) &&
         sandikKaliteOnayiBekliyorMu(s),

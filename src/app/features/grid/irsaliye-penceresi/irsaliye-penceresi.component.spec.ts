@@ -459,4 +459,185 @@ describe('IrsaliyePenceresiComponent', () => {
       expect([cakisma, api.eklenebilirSeferler.calls.count()]).toEqual([1, 2]);
     }));
   });
+
+  describe('İrsaliyedeki ürünler (parçalı sevk)', () => {
+    /** Üst ekran gibi davranır: pencerenin adet olaylarını sepete yazar ve sepeti pencereye geri verir. */
+    function sepeteBagla(baslangic: IrsaliyeSepeti): () => IrsaliyeSepeti {
+      let guncel = baslangic;
+      const c = fixture.componentInstance;
+      c.miktarDegisti.subscribe((o) => {
+        guncel = sepetMiktariYaz(guncel, o.cekiSatiriId, o.metin);
+        fixture.componentRef.setInput('sepet', guncel);
+      });
+      c.kayitMiktarDegisti.subscribe((o) => {
+        guncel = sepetKayitMiktariYaz(guncel, o.kayitId, o.metin);
+        fixture.componentRef.setInput('sepet', guncel);
+      });
+      return () => guncel;
+    }
+    const kutu = (secici: string) => kok().querySelector<HTMLInputElement>(secici)!;
+    const yaz = (girdi: HTMLInputElement, metin: string) => {
+      girdi.value = metin;
+      girdi.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const kalemKutusu = (id: number) => kutu(`[data-pencere-kalemi][data-ceki-satiri="${id}"] [data-pencere-miktar]`);
+
+    it('her kalem ve kayıt bir satırdır: kimlik, girebilir/kaydın tamamı, düzenlenebilir adet ve gönderilecek toplam', () => {
+      kur('yeni', kismiSepet());
+      const bolum = kok().querySelector<HTMLElement>('[data-irsaliye-urunleri]')!;
+      expect(bolum.querySelector('h6')?.textContent).toContain('GRID_SAHA.IRS_URUNLER');
+      expect(bolum.querySelector('h6')?.textContent).toContain('(2)');
+      const kalem = bolum.querySelector<HTMLElement>('[data-pencere-kalemi][data-ceki-satiri="1"]')!;
+      expect(kalem.textContent).toContain('PA-10');
+      expect(kalem.textContent).toContain('GRID_SAHA.COL_CRATE 4');
+      expect(kalem.textContent).toContain('B-1');
+      expect(kalem.textContent).toContain('Ürün 1');
+      expect(kalem.querySelector('[data-pencere-miktar-alani]')?.textContent).toContain('10 Adet');
+      expect(kalemKutusu(1).value).toBe('2,5');
+      expect(kalem.querySelector('[data-pencere-miktar-alani] em')?.textContent).toBe('Adet');
+      expect(kalem.querySelector('[data-pencere-kalan]')?.textContent?.trim()).withContext('azı yazıldı').toBe('GRID_SAHA.IRS_KALAN_BEKLER');
+      // Ürün satırıyla gelen irsaliyesiz kayıt 7 satırın altında kendi kutusuyla.
+      const altKutu = kalem.querySelector<HTMLElement>('[data-pencere-kayit-kutusu][data-kayit-kutusu="7"]')!;
+      expect(altKutu.querySelector<HTMLInputElement>('[data-pencere-kayit-miktar]')!.value).toBe('1,5');
+      expect(altKutu.querySelector('[data-pencere-kayit-kalan]')?.textContent?.trim()).toBe('GRID_SAHA.IRS_KAYIT_GERI_ALINIR');
+      const kayit = bolum.querySelector<HTMLElement>('[data-pencere-kaydi][data-kayit="12"]')!;
+      expect(kayit.textContent).toContain('K-12');
+      expect(kayit.textContent).toContain('GRID_SAHA.IRS_KAYIT_MIKTARI: 2 Set');
+      expect(kayit.querySelector<HTMLInputElement>('[data-pencere-kayit-miktar]')!.value).withContext('varsayılan tamamı').toBe('2');
+      expect(bolum.querySelector('[data-gonderilecek-toplam] strong')?.textContent?.trim()).toBe('4 Adet · 2 Set');
+      // Girdinin açıklaması ürün kimliği ve girebilir bilgisidir.
+      const aciklama = kalemKutusu(1).getAttribute('aria-describedby')!.split(' ');
+      expect(aciklama).toEqual(['ip-urun-s1', 'ip-miktar-bilgi-s1']);
+      aciklama.forEach((id) => expect(kok().querySelector(`#${id}`)).not.toBeNull());
+    });
+
+    it('kalemin adedi değişince sepete yazılır ve istek gövdesinde o miktar gider', () => {
+      kur('yeni');
+      const sepetiOku = sepeteBagla(sepet());
+      api.irsaliyeOlustur.and.returnValue(of({ isSuccess: true, value: DETAY }));
+      yaz(kalemKutusu(2), '3');
+      expect(sepetiOku().kalemler.find((k) => k.cekiSatiriId === 2)?.miktarMetni).withContext('tek kaynak: sepet').toBe('3');
+      expect(kalemKutusu(2).value).toBe('3');
+      expect(kok().querySelector('[data-pencere-kalemi][data-ceki-satiri="2"] [data-pencere-kalan]')?.textContent?.trim())
+        .toBe('GRID_SAHA.IRS_KALAN_BEKLER');
+      expect(kok().querySelector('[data-gonderilecek-toplam] strong')?.textContent?.trim()).toBe('5,5 Adet · 3 Set');
+      tikla('[data-arac-secenek]');
+      tikla('[data-sofor-secenek]');
+      tikla('[data-gonder]');
+      expect(api.irsaliyeOlustur).toHaveBeenCalledOnceWith({
+        islemAnahtari: 'anahtar-1', aracId: 3, soforId: 7, aciklama: null,
+        kalemler: [{ cekiSatiriId: 1, miktar: 2.5 }, { cekiSatiriId: 2, miktar: 3 }], kayitIdler: [7],
+      });
+    });
+
+    it('kaydın miktarı değişince bir kısmı `kayitlar` ile gider', () => {
+      kur('yeni', kismiSepet());
+      sepeteBagla(kismiSepet());
+      api.irsaliyeOlustur.and.returnValue(of({ isSuccess: true, value: DETAY }));
+      yaz(kutu('[data-pencere-kaydi][data-kayit="12"] [data-pencere-kayit-miktar]'), '0,5');
+      expect(kok().querySelector('[data-pencere-kaydi] [data-pencere-kayit-kalan]')?.textContent?.trim())
+        .toBe('GRID_SAHA.IRS_KAYIT_GERI_ALINIR');
+      tikla('[data-arac-secenek]');
+      tikla('[data-sofor-secenek]');
+      tikla('[data-gonder]');
+      expect(api.irsaliyeOlustur.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
+        kalemler: [{ cekiSatiriId: 1, miktar: 2.5 }], kayitIdler: [],
+        kayitlar: [{ kayitId: 7, miktar: 1.5 }, { kayitId: 12, miktar: 0.5 }],
+      }));
+    });
+
+    it('sepette (çekmecede) değişen adet pencerede de görünür', () => {
+      kur('yeni');
+      fixture.componentRef.setInput('sepet', sepetMiktariYaz(sepet(), 1, '1'));
+      fixture.detectChanges();
+      expect(kalemKutusu(1).value).toBe('1');
+      expect(kok().querySelector('[data-gonderilecek-toplam] strong')?.textContent?.trim()).toBe('4 Adet · 4 Set');
+    });
+
+    it('aşan, sıfır ya da geçersiz adette satırda hata (aria-describedby ile bağlı) çıkar ve gönder kapanır', () => {
+      kur('yeni');
+      sepeteBagla(sepet());
+      tikla('[data-arac-secenek]');
+      tikla('[data-sofor-secenek]');
+      const satirHatasi = () => kok().querySelector<HTMLElement>('[data-pencere-kalemi][data-ceki-satiri="2"] [data-pencere-satir-hatasi]');
+      for (const [metin, anahtar] of [
+        ['5', 'GRID_SAHA.IRS_MIKTAR_FAZLA'], ['0', 'GRID_SAHA.IRS_MIKTAR_SIFIR'], ['-1', 'GRID_SAHA.IRS_MIKTAR_GECERSIZ'],
+        ['1,23456', 'GRID_SAHA.IRS_MIKTAR_GECERSIZ'], ['', 'GRID_SAHA.IRS_MIKTAR_ZORUNLU'],
+      ]) {
+        yaz(kalemKutusu(2), metin);
+        expect(satirHatasi()?.textContent?.trim()).withContext(metin).toBe(anahtar);
+        expect(satirHatasi()!.getAttribute('role')).withContext('role="alert" yok').toBeNull();
+        expect(kalemKutusu(2).getAttribute('aria-invalid')).toBe('true');
+        expect(kalemKutusu(2).getAttribute('aria-describedby')!.split(' ')).toContain(satirHatasi()!.id);
+        expect(kok().querySelector<HTMLButtonElement>('[data-gonder]')!.disabled).withContext(metin).toBeTrue();
+      }
+      expect(kok().querySelector('[data-pencere-kalemi][data-ceki-satiri="2"]')!.classList).toContain('ip-urun--hata');
+      void fixture.componentInstance.gonder();
+      expect(api.irsaliyeOlustur).not.toHaveBeenCalled();
+      yaz(kalemKutusu(2), '4');
+      expect(satirHatasi()).toBeNull();
+      expect(kalemKutusu(2).getAttribute('aria-invalid')).toBeNull();
+      expect(kok().querySelector<HTMLButtonElement>('[data-gonder]')!.disabled).toBeFalse();
+    });
+
+    it('kaydın tamamını aşan miktar kayda özgü hata verir', () => {
+      kur('yeni', kismiSepet());
+      sepeteBagla(kismiSepet());
+      const girdi = kutu('[data-pencere-kaydi][data-kayit="12"] [data-pencere-kayit-miktar]');
+      yaz(girdi, '3');
+      const hata = kok().querySelector<HTMLElement>('[data-pencere-kaydi] [data-pencere-satir-hatasi]')!;
+      expect(hata.textContent?.trim()).toBe('GRID_SAHA.IRS_KAYIT_MIKTAR_FAZLA');
+      expect(kutu('[data-pencere-kaydi] [data-pencere-kayit-miktar]').getAttribute('aria-describedby')!.split(' ')).toContain(hata.id);
+      expect(kok().querySelector<HTMLButtonElement>('[data-gonder]')!.disabled).toBeTrue();
+    });
+
+    it('son gönderimin engeli ilgili satırda işaretlenir; üstteki engel listesi kalır', () => {
+      kur('yeni');
+      api.irsaliyeOlustur.and.returnValue(of({
+        isSuccess: false, statusCode: 409, error: 'Bazı satırlar irsaliyeye eklenemedi.',
+        issues: [{ cekiSatiriId: 2, mesaj: 'Tadilatta' }],
+      } as ApiResult<GridSeferDetayi>));
+      tikla('[data-arac-secenek]');
+      tikla('[data-sofor-secenek]');
+      tikla('[data-gonder]');
+      // Üst ekran engel haritasını çekmeceyle aynı kaynaktan verir.
+      fixture.componentRef.setInput('satirEngelleri', new Map([['s2', 'Tadilatta']]));
+      fixture.detectChanges();
+      expect(metinler('[data-engel-listesi] li span')).toEqual(['Tadilatta']);
+      const satir2 = kok().querySelector('[data-pencere-kalemi][data-ceki-satiri="2"]')!;
+      expect(satir2.classList).toContain('ip-urun--hata');
+      expect(satir2.querySelector('[data-pencere-satir-engeli]')?.textContent).toContain('Tadilatta');
+      expect(kok().querySelector('[data-pencere-kalemi][data-ceki-satiri="1"] [data-pencere-satir-engeli]')).toBeNull();
+    });
+
+    it('üst ekran listeyi tazelerken (kilitli) adetler salt okunurdur ve olay gitmez', () => {
+      kur('yeni', sepet(), true);
+      const olaylar: string[] = [];
+      fixture.componentInstance.miktarDegisti.subscribe((o) => olaylar.push(o.metin));
+      expect(kalemKutusu(1).readOnly).toBeTrue();
+      fixture.componentInstance.miktarYaz(1, '1');
+      expect(olaylar).toEqual([]);
+      fixture.componentRef.setInput('kilitli', false);
+      fixture.detectChanges();
+      expect(kalemKutusu(1).readOnly).toBeFalse();
+    });
+
+    it('mevcut irsaliyeye ek kipinde de bölüm vardır ve değişen adet gider', fakeAsync(() => {
+      kur('ek');
+      sepeteBagla(sepet());
+      api.irsaliyeyeEkle.and.returnValue(of({ isSuccess: true, value: { ...DETAY, id: 40, irsaliyeRevizyonNo: 2, ekRevizyonlari: [2] } }));
+      expect(kok().querySelectorAll('[data-irsaliye-urunleri] [data-pencere-kalemi]').length).toBe(2);
+      yaz(kalemKutusu(1), '1,25');
+      kok().querySelector<HTMLInputElement>('[data-eklenebilir-sefer] input')!.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      tikla('[data-gonder]');
+      flushMicrotasks();
+      expect(api.irsaliyeyeEkle).toHaveBeenCalledOnceWith(40, {
+        islemAnahtari: 'anahtar-1', kalemler: [{ cekiSatiriId: 1, miktar: 1.25 }, { cekiSatiriId: 2, miktar: 4 }], kayitIdler: [7], version: 9,
+      });
+      fixture.detectChanges();
+      expect(kok().querySelector('[data-irsaliye-urunleri]')).withContext('başarı görünümünde bölüm yok').toBeNull();
+    }));
+  });
 });

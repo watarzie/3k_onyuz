@@ -93,9 +93,13 @@ describe('Sandık kartı kalite kutusu', () => {
   it('onaysız sandıkta yalnız düğmede ya da madde sonucu varken; ikinci satır sayı ve düzeltme', () => {
     expect(sandikKaliteKutusu({ kaliteOnayliMi: false }, false, M)).toBeNull();
     // Grid kartı (herZaman): açık sandıkta düğme ve madde yokken de "bekliyor" düz bilgi olarak görünür.
-    expect(sandikKaliteKutusu({ kaliteOnayliMi: false }, false, M, true)).toEqual(jasmine.objectContaining({
+    expect(sandikKaliteKutusu({ kaliteOnayliMi: false }, false, M, { herZaman: true })).toEqual(jasmine.objectContaining({
       onayli: false, dugme: false, baslik: M.bekliyor, madde: null, duzeltme: null,
     }));
+    // Sevk edilmiş sandıkta "bekliyor" hiç görünmez (düğme, madde ya da herZaman olsa da); onaylı görünür.
+    const maddeli = { kaliteOnayliMi: false, kaliteMaddeSayisi: 2, kaliteMaddeToplam: 5, kaliteUygunsuzSayisi: 1 };
+    expect(sandikKaliteKutusu(maddeli, true, M, { herZaman: true, sevkEdildi: true })).toBeNull();
+    expect(sandikKaliteKutusu({ kaliteOnayliMi: true }, true, M, { sevkEdildi: true })!.baslik).toBe('Kontrol edildi');
     expect(sandikKaliteKutusu({ kaliteOnayliMi: false, kaliteMaddeSayisi: 2, kaliteMaddeToplam: 0 }, false, M))
       .withContext('toplam bilinmiyor').toBeNull();
     expect(sandikKaliteKutusu({ kaliteOnayliMi: false }, true, M)).toEqual({

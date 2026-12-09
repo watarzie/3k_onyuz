@@ -28,7 +28,6 @@ import {
   UcKKarsilamaHareketDto,
   UcKKarsilamaParams,
   UcKKarsilamaTuru,
-  UcKSahaKapsam,
   UcKSahaSiralama,
   UcKSahaUrunDto,
   UcKSahaUrunleriDto,
@@ -38,11 +37,11 @@ import {
 export type UcKSahaSekmesi = 'urunler' | 'karsilama';
 export type UcKSahaTonu = 'success' | 'warning' | 'info' | 'primary' | 'danger' | 'secondary';
 
-/** 3K Sahası'ndaki miktarın sıfır olmayan kaynakları (sunucunun alanları; yalnız gösterim). */
+/** 3K Sahası'ndaki (sandık dışı) miktarın sıfır olmayan kaynakları (sunucunun alanları; yalnız gösterim). */
 export interface UcKMiktarKaynagi {
   readonly anahtar: string;
   readonly deger: number;
-  /** Projeye gönderilen ve Kapandı sandıklara konan miktar düşer. */
+  /** Projeye gönderilen, Kapandı sandıklardaki ve açık sandıklara konan miktar düşer. */
   readonly eksi: boolean;
 }
 
@@ -120,9 +119,9 @@ export function ucKDurumTonu(ucKDurumuId: number | null | undefined): UcKSahaTon
 }
 
 /**
- * 3K Sahası'ndaki miktarın sıfır olmayan bileşenleri; sıra sunucu formülündeki sıradır: 3K'daki kümülatif miktar
- * (gelen + stok + proje + tedarikçi − gönderilen) − Kapandı sandıklara konan. Böylece döküm gösterilen sayıya eşittir
- * (sunucu sonucu en az 0'a çeker).
+ * 3K Sahası'ndaki (sandığa konmamış) miktarın sıfır olmayan bileşenleri; sıra sunucu formülündeki sıradır: 3K'daki
+ * kümülatif miktar (gelen + stok + proje + tedarikçi − gönderilen) − Kapandı sandıklardaki − açık sandıklara konan.
+ * Böylece döküm gösterilen sayıya eşittir (sunucu sonucu en az 0'a çeker).
  */
 export function ucKMiktarKaynaklari(satir: UcKSahaUrunDto): UcKMiktarKaynagi[] {
   const adaylar: UcKMiktarKaynagi[] = [
@@ -132,6 +131,7 @@ export function ucKMiktarKaynaklari(satir: UcKSahaUrunDto): UcKMiktarKaynagi[] {
     { anahtar: 'UCK_SAHA.SRC_SUPPLIER', deger: satir.tedarikciKarsilanan, eksi: false },
     { anahtar: 'UCK_SAHA.SRC_SENT', deger: satir.projeGonderilen, eksi: true },
     { anahtar: 'UCK_SAHA.SRC_CLOSED_CRATES', deger: satir.kapaliSandiktakiMiktar, eksi: true },
+    { anahtar: 'UCK_SAHA.SRC_OPEN_CRATES', deger: satir.sandigaKonanMiktar, eksi: true },
   ];
   return adaylar.filter(k => !!k.deger);
 }
@@ -162,10 +162,11 @@ function basHarf(ad: string | null | undefined): string {
 }
 
 /**
- * 3K Sahası (uck-saha-gorunumu R, salt okunur): 3K'da bulunan (3K'daki miktarı > 0, sevk
- * edilmemiş) çeki satırları proje tipinden bağımsız tek listede; ikinci sekmede 3K karşılama
- * hareketleri (canlı + arşiv), günlere göre ve personel özetiyle. Miktarlar ve kapsam sunucudan
- * gelir; istemci yeniden hesaplamaz. "3K'ya git" bağlantısı satırın proje tipinin 3K modülü R
+ * 3K Sahası (uck-saha-gorunumu R, salt okunur): 3K Sahası'nda sandığa konmamış (açıkta duran,
+ * sevk edilmemiş) miktarı olan çeki satırları proje tipinden bağımsız tek listede; açık ya da
+ * kapalı sandıklardaki miktar sunucuda düşülür. İkinci sekmede 3K karşılama hareketleri (canlı +
+ * arşiv), günlere göre ve personel özetiyle. Miktarlar sunucudan gelir; istemci yeniden
+ * hesaplamaz. "3K'ya git" bağlantısı satırın proje tipinin 3K modülü R
  * iznini ister, izin yoksa proje numarası düz metin kalır.
  */
 @Component({
@@ -233,7 +234,6 @@ export class UcKSahaComponent implements OnInit {
   readonly urunler = signal<UcKSahaUrunleriDto | null>(null);
   readonly urunYukleniyor = signal(true);
   readonly urunHata = signal('');
-  readonly kapsam = signal<UcKSahaKapsam>('tumu');
   readonly arama = signal('');
   readonly projeTipiId = signal<number | null>(null);
   readonly ucKDurumuId = signal<number | null>(null);
@@ -399,7 +399,6 @@ export class UcKSahaComponent implements OnInit {
     return {
       pageNumber: this.sayfa(),
       pageSize: this.sayfaBoyutu(),
-      kapsam: this.kapsam(),
       arama: this.arama().trim() || undefined,
       projeTipiId: this.projeTipiId(),
       ucKDurumuId: this.ucKDurumuId(),
@@ -419,12 +418,6 @@ export class UcKSahaComponent implements OnInit {
   yenile(): void {
     this.sayfa.set(1);
     this.yukle();
-  }
-
-  kapsamDegisti(kapsam: UcKSahaKapsam): void {
-    if (this.kapsam() === kapsam) return;
-    this.kapsam.set(kapsam);
-    this.yenile();
   }
 
   aramaDegisti(deger: string): void {

@@ -25,8 +25,6 @@
       [label]="t('UCK_SAHA.KPI_QTY')" [hint]="t('UCK_SAHA.KPI_QTY_HINT')" icon="ri-stack-line" color="info" />
     <app-stat-card [loading]="urunYukleniyor()" [value]="ozet()?.projeSayisi ?? '—'" [label]="t('UCK_SAHA.KPI_PROJECTS')"
       icon="ri-folder-3-line" color="secondary" />
-    <app-stat-card [loading]="urunYukleniyor()" [value]="ozet()?.sandikDisiSatir ?? '—'" [label]="t('UCK_SAHA.KPI_OUTSIDE')"
-      [hint]="t('UCK_SAHA.KPI_OUTSIDE_HINT')" icon="ri-inbox-unarchive-line" color="warning" />
     <app-stat-card [loading]="urunYukleniyor()" [value]="ozet()?.bugunKarsilama ?? '—'" [label]="t('UCK_SAHA.KPI_TODAY')"
       [hint]="t('UCK_SAHA.KPI_TODAY_HINT')" icon="ri-calendar-check-line" color="success" />
   </div>
@@ -59,16 +57,6 @@
     @switch (sekme()) {
       @case ('urunler') {
         <div class="us-filtreler">
-          <div class="tz-field">
-            <span>{{ t('UCK_SAHA.SCOPE') }}</span>
-            <div class="tz-segmented us-kapsam" role="group" [attr.aria-label]="t('UCK_SAHA.SCOPE')">
-              <button type="button" class="us-kapsam-tumu" [class.active]="kapsam() === 'tumu'" [attr.aria-pressed]="kapsam() === 'tumu'"
-                [title]="t('UCK_SAHA.SCOPE_ALL_HINT')" (click)="kapsamDegisti('tumu')">{{ t('UCK_SAHA.SCOPE_ALL') }}</button>
-              <button type="button" class="us-kapsam-sandik-disi" [class.active]="kapsam() === 'sandik-disi'"
-                [attr.aria-pressed]="kapsam() === 'sandik-disi'" [title]="t('UCK_SAHA.SCOPE_OUTSIDE_HINT')"
-                (click)="kapsamDegisti('sandik-disi')">{{ t('UCK_SAHA.SCOPE_OUTSIDE') }}</button>
-            </div>
-          </div>
           <label class="search-box us-arama">
             <i class="ri-search-line" aria-hidden="true"></i>
             <input #aramaGirdi type="search" [placeholder]="t('UCK_SAHA.SEARCH')" [attr.aria-label]="t('UCK_SAHA.SEARCH')" [value]="arama()"
@@ -134,7 +122,7 @@
           <div class="us-empty">
             <span class="us-empty__icon" aria-hidden="true"><i class="ri-inbox-line"></i></span>
             <h4>{{ t('UCK_SAHA.EMPTY_TITLE') }}</h4>
-            <p>{{ t(filtreVar() ? 'UCK_SAHA.EMPTY_FILTERED' : kapsam() === 'sandik-disi' ? 'UCK_SAHA.EMPTY_OUTSIDE' : 'UCK_SAHA.EMPTY') }}</p>
+            <p>{{ t(filtreVar() ? 'UCK_SAHA.EMPTY_FILTERED' : 'UCK_SAHA.EMPTY') }}</p>
           </div>
         } @else {
           <div class="table-responsive">
@@ -149,8 +137,6 @@
                   <th scope="col">{{ t('UCK_SAHA.COL_PRODUCT') }}</th>
                   <th scope="col" class="text-end">{{ t('UCK_SAHA.COL_REQUESTED') }}</th>
                   <th scope="col" class="text-end us-th-mevcut" [title]="t('UCK_SAHA.COL_IN_3K_HINT')">{{ t('UCK_SAHA.COL_IN_3K') }}</th>
-                  <th scope="col" class="text-end" [title]="t('UCK_SAHA.COL_IN_CRATE_HINT')">{{ t('UCK_SAHA.COL_IN_CRATE') }}</th>
-                  <th scope="col" class="text-end us-th-disarida" [title]="t('UCK_SAHA.COL_OUTSIDE_HINT')">{{ t('UCK_SAHA.COL_OUTSIDE') }}</th>
                   <th scope="col" class="text-end">{{ t('UCK_SAHA.COL_REMAINING') }}</th>
                   <th scope="col">{{ t('UCK_SAHA.COL_STATUS') }}</th>
                   <th scope="col">{{ t('UCK_SAHA.COL_GRID_STATUS') }}</th>
@@ -196,11 +182,6 @@
                           }
                         </small>
                       }
-                    </td>
-                    <td class="text-end">{{ g.satir.sandigaKonanMiktar | number: '1.0-4' }}</td>
-                    <td class="text-end us-disarida">
-                      @if (g.satir.sandikDisiMiktar > 0) { <strong>{{ g.satir.sandikDisiMiktar | number: '1.0-4' }}</strong> }
-                      @else { <span class="us-yok">0</span> }
                     </td>
                     <td class="text-end">{{ g.satir.kalanMiktar | number: '1.0-4' }}</td>
                     <td>

@@ -520,11 +520,12 @@ export class GridSahaComponent implements OnInit {
     });
   }
 
+  /** Kalemin gönderilecek adedi: çekmeceden ya da İrsaliye penceresinden (tek sepet). */
   miktarDegisti(olay: { cekiSatiriId: number; metin: string }): void {
     this.sepet.update(s => sepetMiktariYaz(s, olay.cekiSatiriId, olay.metin));
   }
 
-  /** İrsaliyesiz kayıttan gönderilecek miktar (ürün satırıyla gelen ya da listeden eklenen kayıt). */
+  /** İrsaliyesiz kayıttan gönderilecek miktar (satırla ya da listeden gelen kayıt); çekmeceden ya da pencereden. */
   kayitMiktarDegisti(olay: { kayitId: number; metin: string }): void {
     this.sepet.update(s => sepetKayitMiktariYaz(s, olay.kayitId, olay.metin));
   }

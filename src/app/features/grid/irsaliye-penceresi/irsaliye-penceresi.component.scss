@@ -211,3 +211,111 @@
 }
 
 .ip-geri-alinamaz { margin-top: 0; }
+
+// İrsaliyedeki ürünler (parçalı sevk): solda ürün kimliği, sağda gönderilecek adet kutusu (ortak miktar stili,
+// ../ortak/irsaliye-miktar.scss). Uzun listede bölüm kendi içinde kayar; dar ekranda satırlar kart olarak alt alta.
+.ip-urunler .tz-section { margin: 6px 0 4px; }
+
+.ip-urunler__aciklama {
+  margin: 0 0 8px;
+  color: var(--bodyColor);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ip-urunler__liste {
+  max-height: min(360px, 45vh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--borderColor);
+  border-radius: 10px;
+  list-style: none;
+}
+
+.ip-urun {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--borderColor);
+  background: var(--whiteColor);
+
+  &:last-child { border-bottom: 0; }
+  &--kayit { background: color-mix(in srgb, var(--borderColor) 18%, var(--whiteColor)); }
+  &--hata { box-shadow: inset 3px 0 0 var(--dangerColor); }
+}
+
+.ip-urun__satir {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 250px);
+  gap: 8px 14px;
+  align-items: start;
+
+  // Ürün satırıyla gelen irsaliyesiz kayıt: satırın altında girintili.
+  &--alt {
+    padding-left: 12px;
+    border-left: 2px dashed color-mix(in srgb, var(--primaryColor) 30%, var(--borderColor));
+  }
+}
+
+.ip-urun__kimlik {
+  min-width: 0;
+
+  strong { color: var(--blackColor); font-size: 13px; }
+  small { display: block; margin-top: 2px; color: var(--bodyColor); font-size: 11.5px; }
+  .ics-oge__urun { display: block; margin-top: 2px; }
+  .ics-oge__kayit-no { display: inline-flex; margin-top: 10px; }
+}
+
+// Sağ sütunda kutu ve bilgi alt alta (ortak .ics-oge__miktar yerleşimini daraltır; o dosya sonra yüklenir).
+.ics-oge__miktar.ip-urun__miktar {
+  padding: 8px 10px;
+
+  .tz-field { flex: 1 1 100%; }
+  .ics-oge__miktar-bilgi { flex: 1 1 100%; padding-bottom: 0; }
+  .form-control[readonly] { background: color-mix(in srgb, var(--borderColor) 30%, var(--whiteColor)); }
+}
+
+.ip-urun__yalniz { align-self: center; }
+
+.ip-urunler__toplam {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 4px 10px;
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--primaryColor) 6%, var(--whiteColor));
+  color: var(--bodyColor);
+  font-size: 12.5px;
+  font-weight: 600;
+
+  strong { color: var(--blackColor); font-size: 14px; font-variant-numeric: tabular-nums; }
+}
+
+@media (max-width: 575.98px) {
+  .ip-urunler__liste {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 55vh;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .ip-urun {
+    border: 1px solid var(--borderColor);
+    border-radius: 10px;
+
+    &:last-child { border-bottom: 1px solid var(--borderColor); }
+    &--kayit { border-style: dashed; }
+    &--hata { border-color: color-mix(in srgb, var(--dangerColor) 40%, var(--borderColor)); }
+  }
+
+  .ip-urun__satir { grid-template-columns: minmax(0, 1fr); }
+  .ip-urun__kimlik .ics-oge__kayit-no { margin-top: 0; }
+}

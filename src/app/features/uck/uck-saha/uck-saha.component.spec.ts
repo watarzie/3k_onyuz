@@ -21,7 +21,7 @@ describe('3K Sahası görünümü', () => {
   const satir = (id: number, projeId: number, tip: ProjeTipi, ek: Partial<UcKSahaUrunDto> = {}): UcKSahaUrunDto => ({
     cekiSatiriId: id, projeId, projeNo: `PA-${projeId}`, projeTipiId: tip, musteri: 'Müşteri', sandikNo: `S-${id}`, siraNo: id,
     barkodNo: `B-${id}`, olcuResmiPozNo: null, aciklama: `Ürün ${id}`, birim: 'Adet', istenenAdet: 10, gelenMiktar: 6,
-    stokKarsilanan: 2, projeKarsilanan: 0, tedarikciKarsilanan: 0, projeGonderilen: 1, ucKMevcutMiktar: 7,
+    stokKarsilanan: 2, projeKarsilanan: 0, tedarikciKarsilanan: 0, projeGonderilen: 1, ucKMevcutMiktar: 3,
     sandigaKonanMiktar: 4, sandikDisiMiktar: 3, kapaliSandiktakiMiktar: 0, kalanMiktar: 3, gridDurumuId: 8,
     gridDurumuMetni: 'Tam Geldi',
     ucKDurumuId: UcKDurum.EksikGeldi, ucKDurumuMetni: 'Eksik Geldi', ucKKarsilamaTipiId: null, ucKKarsilamaTipiMetni: null,
@@ -29,12 +29,13 @@ describe('3K Sahası görünümü', () => {
     ...ek,
   });
   const urunler: UcKSahaUrunleriDto = {
-    ozet: { satirSayisi: 3, toplamMiktar: 12.5, projeSayisi: 2, sandikDisiSatir: 1, bugunKarsilama: 4 },
+    ozet: { satirSayisi: 3, toplamMiktar: 12.5, projeSayisi: 2, sandikDisiSatir: 3, bugunKarsilama: 4 },
     liste: {
       items: [
         satir(1, 10, ProjeTipi.Normal, { sahayaAktarildiMi: true }),
         satir(2, 11, ProjeTipi.Saha, {
-          sonKarsilamaTarihi: null, sonKarsilamaPersoneli: null, sandikDisiMiktar: 0, ucKDurumuId: UcKDurum.TamGeldi,
+          sonKarsilamaTarihi: null, sonKarsilamaPersoneli: null, sandigaKonanMiktar: 0, ucKMevcutMiktar: 7,
+          sandikDisiMiktar: 7, ucKDurumuId: UcKDurum.TamGeldi,
           ucKDurumuMetni: 'Tam Geldi', gridDurumuId: 12, gridDurumuMetni: 'Grid İptal',
         }),
         satir(3, 10, ProjeTipi.Normal, { sandikNo: '' }),
@@ -99,29 +100,41 @@ describe('3K Sahası görünümü', () => {
     return { fixture, c: fixture.componentInstance, el: fixture.nativeElement as HTMLElement };
   }
 
-  it('varsayılan "Tümü" kapsamıyla yükler; KPI özeti, satırlar, miktarlar, rozet ve "Kayıt yok" görünür', () => {
+  it('kapsamsız yükler; KPI özeti, satırlar, sandık dışı miktar ve dökümü, rozet ve "Kayıt yok" görünür', () => {
     const { el } = setup();
     expect(api.getSahaUrunleri).toHaveBeenCalledOnceWith(jasmine.objectContaining({
-      pageNumber: 1, pageSize: 25, kapsam: 'tumu', arama: undefined, projeTipiId: null, ucKDurumuId: null, siralama: 'proje',
+      pageNumber: 1, pageSize: 25, arama: undefined, projeTipiId: null, ucKDurumuId: null, siralama: 'proje',
       azalan: false, karsilamaBaslangic: undefined, karsilamaBitis: undefined,
     }));
+    // Liste artık yalnız sandık dışıdır: kapsam süzgeci yok, istekte kapsam gönderilmez (sunucu varsayılanı).
+    expect('kapsam' in api.getSahaUrunleri.calls.mostRecent().args[0]!).toBeFalse();
+    expect(el.querySelector('.us-kapsam, .us-kapsam-tumu, .us-kapsam-sandik-disi')).toBeNull();
     expect(api.getKarsilamaKayitlari).not.toHaveBeenCalled();
     const kpi = el.querySelector('.us-kpi')!;
-    expect(kpi.querySelectorAll('app-stat-card').length).toBe(5);
+    expect(kpi.querySelectorAll('app-stat-card').length).toBe(4);
     expect(kpi.textContent).toMatch(/12[.,]5/);
-    expect(kpi.textContent).toContain('Sandık dışında ürün');
+    expect(kpi.textContent).toContain('Sahadaki ürün');
+    expect(kpi.textContent).not.toContain('Sandık dışında');
     expect(kpi.textContent).toContain('Bugünkü karşılama');
-    expect(el.querySelector('.us-kapsam-tumu')?.classList).toContain('active');
+    // "Sandığa konan" ve "Sandık dışında" sütunları kalktı; açık sandıklardaki miktar dökümde görünür.
+    const basliklar = Array.from(el.querySelectorAll('.us-urunler thead th')).map(th => th.textContent?.trim());
+    expect(basliklar).toContain('Sahada');
+    expect(basliklar).not.toContain('Sandığa konan');
+    expect(basliklar).not.toContain('Sandık dışında');
+    expect(el.querySelector('.us-disarida, .us-th-disarida')).toBeNull();
     const satirlar = el.querySelectorAll('.us-urunler tbody tr.us-satir');
     expect(satirlar.length).toBe(3);
-    expect(satirlar[0].querySelector('.us-mevcut strong')?.textContent?.trim()).toBe('7');
-    // 3K'daki miktarın sıfır olmayan kaynakları (gelen, stok, gönderilen eksi) altta görünür.
-    expect(satirlar[0].querySelector('.us-kaynaklar')?.textContent).toContain('Stok');
-    expect(satirlar[0].querySelector('.us-kaynaklar')?.textContent).toContain('−1');
-    expect(satirlar[0].querySelector('.us-kaynaklar')?.textContent).withContext('Kapandı sandıkta 0: satır yok')
-      .not.toContain('Kapandı sandıklarda');
-    expect(satirlar[0].querySelector('.us-disarida strong')?.textContent?.trim()).toBe('3');
-    expect(satirlar[1].querySelector('.us-disarida strong')).toBeNull();
+    expect(satirlar[0].querySelectorAll('td').length).toBe(basliklar.length);
+    expect(satirlar[0].querySelector('.us-mevcut strong')?.textContent?.trim()).toBe('3');
+    // Sahadaki miktarın sıfır olmayan kaynakları (gelen, stok; gönderilen ve açık sandıklar eksi) altta görünür.
+    const dokum = satirlar[0].querySelector('.us-kaynaklar')?.textContent ?? '';
+    expect(dokum).toContain('Stok');
+    expect(dokum).toContain('Gönderilen −1');
+    expect(dokum).toContain('Açık sandıklarda −4');
+    expect(dokum).withContext('Kapandı sandıkta 0: satır yok').not.toContain('Kapandı sandıklarda');
+    // Açık sandıkta 0 olan satırda "Açık sandıklarda" satırı yok.
+    expect(satirlar[1].querySelector('.us-mevcut strong')?.textContent?.trim()).toBe('7');
+    expect(satirlar[1].querySelector('.us-kaynaklar')?.textContent).not.toContain('Açık sandıklarda');
     expect(satirlar[0].querySelector('.us-rozet--saha')?.textContent).toContain('Sahaya aktarıldı');
     expect(satirlar[1].querySelector('.us-rozet--saha')).toBeNull();
     expect(satirlar[0].textContent).toContain('Ayşe 3K');
@@ -170,22 +183,18 @@ describe('3K Sahası görünümü', () => {
     expect(satirlar.length).toBe(3);
   });
 
-  it('kapsam ve süzgeçler parametrelere eşlenir, ilk sayfaya döner; arama beklemeyle gider', fakeAsync(() => {
+  it('süzgeçler parametrelere eşlenir, ilk sayfaya döner; arama beklemeyle gider', fakeAsync(() => {
     const { c } = setup();
     const son = () => api.getSahaUrunleri.calls.mostRecent().args[0]!;
     c.sayfaDegisti(3);
     expect(son().pageNumber).toBe(3);
-
-    c.kapsamDegisti('sandik-disi');
-    expect(son()).toEqual(jasmine.objectContaining({ kapsam: 'sandik-disi', pageNumber: 1 }));
-    c.kapsamDegisti('sandik-disi');
-    expect(api.getSahaUrunleri).toHaveBeenCalledTimes(3);
+    expect(api.getSahaUrunleri).toHaveBeenCalledTimes(2);
 
     c.aramaDegisti('ab');
     c.aramaDegisti('abc ');
-    expect(api.getSahaUrunleri).toHaveBeenCalledTimes(3);
+    expect(api.getSahaUrunleri).toHaveBeenCalledTimes(2);
     tick(400);
-    expect(api.getSahaUrunleri).toHaveBeenCalledTimes(4);
+    expect(api.getSahaUrunleri).toHaveBeenCalledTimes(3);
     expect(son()).toEqual(jasmine.objectContaining({ arama: 'abc', pageNumber: 1 }));
 
     c.projeTipiDegisti(String(ProjeTipi.Yedek));
@@ -220,11 +229,11 @@ describe('3K Sahası görünümü', () => {
 
     c.filtreleriTemizle();
     expect(c.filtreVar()).toBeFalse();
-    // Kapsam süzgeç değildir: temizleme "Sandık dışında" seçimini korur.
     expect(son()).toEqual(jasmine.objectContaining({
       arama: undefined, projeTipiId: null, ucKDurumuId: null, karsilamaBaslangic: undefined, karsilamaBitis: undefined,
-      kapsam: 'sandik-disi', pageNumber: 1,
+      pageNumber: 1,
     }));
+    expect('kapsam' in son()).toBeFalse();
   }));
 
   it('sunucu sayfalayıcısı sunucunun sayfa bilgisini gösterir; sayfa ve sayfa boyutu isteğe gider', () => {
@@ -493,14 +502,30 @@ describe('3K Sahası görünümü', () => {
     expect(el.querySelector('.us-state--hata')?.textContent).toContain('366 gün olabilir. · Takip: k-9');
     expect(el.querySelector('.us-karsilama')).toBeNull();
   });
-  it('Kapandı sandıklardaki miktar satırın kaynak dökümünde "Kapandı sandıklarda −N" olarak görünür', () => {
-    const kapaliSatir = satir(1, 10, ProjeTipi.Normal, {
-      gelenMiktar: 8, stokKarsilanan: 2, projeGonderilen: 1, kapaliSandiktakiMiktar: 4, ucKMevcutMiktar: 5,
+  it('Kapandı ve açık sandıklardaki miktar dökümde "Kapandı sandıklarda −N", "Açık sandıklarda −N" olarak sonda görünür', () => {
+    const sandikliSatir = satir(1, 10, ProjeTipi.Normal, {
+      gelenMiktar: 8, stokKarsilanan: 2, projeGonderilen: 1, kapaliSandiktakiMiktar: 4, sandigaKonanMiktar: 2,
+      ucKMevcutMiktar: 3, sandikDisiMiktar: 3,
     });
-    const { el } = setup({ urunDegeri: { ...urunler, liste: { ...urunler.liste, items: [kapaliSatir], totalCount: 1 } } });
+    const { el } = setup({ urunDegeri: { ...urunler, liste: { ...urunler.liste, items: [sandikliSatir], totalCount: 1 } } });
     const hucre = el.querySelector('.us-urunler tbody tr.us-satir .us-mevcut')!;
-    expect(hucre.querySelector('strong')?.textContent?.trim()).toBe('5');
-    expect(hucre.querySelector('.us-kaynaklar')?.textContent).toContain('Kapandı sandıklarda −4');
+    expect(hucre.querySelector('strong')?.textContent?.trim()).toBe('3');
+    const satirlar = Array.from(hucre.querySelectorAll('.us-kaynaklar span')).map(e => e.textContent?.trim());
+    expect(satirlar).toEqual(['Gelen 8', 'Stok 2', 'Gönderilen −1', 'Kapandı sandıklarda −4', 'Açık sandıklarda −2']);
+  });
+
+  it('döküm satırları EN sözlükte İngilizce çıkar ("In open crates")', () => {
+    const { fixture, el } = setup();
+    const ts = TestBed.inject(TranslationService);
+    try {
+      ts.switchLanguage('en');
+      fixture.detectChanges();
+      expect(el.querySelector('.us-urunler tr.us-satir .us-kaynaklar')?.textContent).toContain('In open crates −4');
+      expect(el.querySelector('.us-kpi')?.textContent).toContain('Products on site');
+    } finally {
+      ts.switchLanguage('tr');
+      TestBed.tick();
+    }
   });
 });
 
@@ -528,15 +553,39 @@ describe('3K Sahası görünüm yardımcıları', () => {
     ]);
   });
 
-  it('Kapandı sandıklardaki miktar dökümde eksi satır olur; döküm gösterilen sahadaki miktara eşittir', () => {
+  const dokumToplami = (kaynaklar: ReadonlyArray<{ deger: number; eksi: boolean }>) =>
+    kaynaklar.reduce((t, k) => t + (k.eksi ? -k.deger : k.deger), 0);
+
+  it('Kapandı ve açık sandıklardaki miktar dökümde sonda eksi satır olur; döküm sandık dışı miktara eşittir', () => {
     const satir = {
       gelenMiktar: 8, stokKarsilanan: 2, projeKarsilanan: 0, tedarikciKarsilanan: 0, projeGonderilen: 1,
-      kapaliSandiktakiMiktar: 4, ucKMevcutMiktar: 5,
+      kapaliSandiktakiMiktar: 4, sandigaKonanMiktar: 2.5, ucKMevcutMiktar: 2.5,
     } as UcKSahaUrunDto;
     const kaynaklar = ucKMiktarKaynaklari(satir);
-    expect(kaynaklar[kaynaklar.length - 1]).toEqual({ anahtar: 'UCK_SAHA.SRC_CLOSED_CRATES', deger: 4, eksi: true });
-    const toplam = kaynaklar.reduce((t, k) => t + (k.eksi ? -k.deger : k.deger), 0);
-    expect(toplam).withContext('8 + 2 − 1 − 4').toBe(satir.ucKMevcutMiktar);
+    expect(kaynaklar.slice(-2)).toEqual([
+      { anahtar: 'UCK_SAHA.SRC_CLOSED_CRATES', deger: 4, eksi: true },
+      { anahtar: 'UCK_SAHA.SRC_OPEN_CRATES', deger: 2.5, eksi: true },
+    ]);
+    expect(dokumToplami(kaynaklar)).withContext('8 + 2 − 1 − 4 − 2,5').toBe(satir.ucKMevcutMiktar);
+  });
+
+  it('açık sandıkta miktar yoksa dökümde "Açık sandıklarda" satırı yok; toplam yine eşittir', () => {
+    const satir = {
+      gelenMiktar: 5, stokKarsilanan: 0, projeKarsilanan: 0, tedarikciKarsilanan: 1, projeGonderilen: 0,
+      kapaliSandiktakiMiktar: 2, sandigaKonanMiktar: 0, ucKMevcutMiktar: 4,
+    } as UcKSahaUrunDto;
+    const kaynaklar = ucKMiktarKaynaklari(satir);
+    expect(kaynaklar.map(k => k.anahtar)).not.toContain('UCK_SAHA.SRC_OPEN_CRATES');
+    expect(dokumToplami(kaynaklar)).toBe(satir.ucKMevcutMiktar);
+  });
+
+  it('sunucu sonucu en az 0\'a çektiğinde döküm toplamı negatif kalabilir (uç durum; gösterilen 0)', () => {
+    const satir = {
+      gelenMiktar: 3, stokKarsilanan: 0, projeKarsilanan: 0, tedarikciKarsilanan: 0, projeGonderilen: 0,
+      kapaliSandiktakiMiktar: 2, sandigaKonanMiktar: 2, ucKMevcutMiktar: 0,
+    } as UcKSahaUrunDto;
+    expect(dokumToplami(ucKMiktarKaynaklari(satir))).toBe(-1);
+    expect(Math.max(dokumToplami(ucKMiktarKaynaklari(satir)), 0)).toBe(satir.ucKMevcutMiktar);
   });
 
   it('3K ürün rotası sandık numarasıyla ürün listesine, numarasız projenin sandıklarına gider', () => {

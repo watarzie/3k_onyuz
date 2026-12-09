@@ -126,15 +126,15 @@ export class UcKSandiklarComponent implements OnInit {
   damgaliSandikIds = signal<ReadonlySet<number>>(new Set());
   /**
    * Kartların kalite kutusu (sandık kimliğiyle; Grid kartıyla aynı ortak kural): onaylıda "Kontrol edildi" herkese;
-   * onaysızda "Kalite kontrol bekliyor" pencereyi açabilende (kutu düğmedir) ya da madde sonucu varken. Kutusu
-   * olmayan sandık haritada yoktur.
+   * onaysızda "Kalite kontrol bekliyor" pencereyi açabilende (kutu düğmedir) ya da madde sonucu varken; sevk edilmiş
+   * sandıkta yalnız onaylıysa. Kutusu olmayan sandık haritada yoktur.
    */
   kaliteKutulari = computed(() => {
     const dugme = this.canSeeKaliteKontrol();
     const metinler = sandikKaliteKutusuMetinleri(anahtar => this.ts.translate(anahtar));
     const kutular = new Map<number, SandikKaliteKutusu>();
     for (const s of this.sandiklar()) {
-      const kutu = sandikKaliteKutusu(s, dugme, metinler);
+      const kutu = sandikKaliteKutusu(s, dugme, metinler, { sevkEdildi: this.isSandikSevkEdildi(s) });
       if (kutu) kutular.set(s.id, kutu);
     }
     return kutular;

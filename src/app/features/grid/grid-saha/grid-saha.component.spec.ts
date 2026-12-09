@@ -413,6 +413,44 @@ describe('Grid Sahası görünümü', () => {
       expect(el.querySelector('[data-sepet-engeli]')?.textContent).toContain('Tadilatta');
     });
 
+    it('pencerede değişen adet sepete yazılır ve çekmecede aynı görünür; çekmecede değişen pencerede görünür', () => {
+      const { c, fixture, el } = kurW();
+      c.satirSecimDegisti(urunler.liste.items[0], true);
+      c.pencereAc('yeni');
+      fixture.detectChanges();
+      const pencereKutusu = () => el.querySelector<HTMLInputElement>('app-irsaliye-penceresi [data-pencere-miktar]')!;
+      expect(pencereKutusu().value).withContext('varsayılan: girebilirin tamamı').toBe('4');
+      pencereKutusu().value = '3';
+      pencereKutusu().dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(c.sepet().kalemler[0].miktarMetni).withContext('tek kaynak: sepet').toBe('3');
+      expect(el.querySelector('app-irsaliye-penceresi [data-pencere-kalan]')).not.toBeNull();
+      c.pencereKipi.set(null);
+      c.cekmeceAcik.set(true);
+      fixture.detectChanges();
+      const sepetKutusu = el.querySelector<HTMLInputElement>('[data-sepet-miktar]')!;
+      expect(sepetKutusu.value).toBe('3');
+      sepetKutusu.value = '2';
+      sepetKutusu.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      el.querySelector<HTMLButtonElement>('app-irsaliye-sepeti [data-irsaliye-olustur]')!.click();
+      fixture.detectChanges();
+      expect(pencereKutusu().value).toBe('2');
+      expect(irsaliyeGovdesi(c.sepet(), 'tr')!.kalemler).toEqual([{ cekiSatiriId: 1, miktar: 2 }]);
+    });
+
+    it('engel dönünce ilgili satır pencerenin ürünler bölümünde de işaretlenir', () => {
+      const { c, fixture, el } = kurW();
+      c.satirSecimDegisti(urunler.liste.items[0], true);
+      c.pencereAc('yeni');
+      fixture.detectChanges();
+      const pencere = fixture.debugElement.query(By.directive(IrsaliyePenceresiComponent)).componentInstance as IrsaliyePenceresiComponent;
+      pencere.engellendi.emit([{ cekiSatiriId: 1, mesaj: 'Tadilatta' }]);
+      fixture.detectChanges();
+      expect(pencere.satirEngelleri().get('s1')).toBe('Tadilatta');
+      expect(el.querySelector('[data-pencere-kalemi][data-ceki-satiri="1"] [data-pencere-satir-engeli]')?.textContent).toContain('Tadilatta');
+    });
+
     it('sepeti temizle onay ister; vazgeçilirse sepet kalır', fakeAsync(() => {
       const { c } = kurW();
       c.satirSecimDegisti(urunler.liste.items[0], true);
