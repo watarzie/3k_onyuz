@@ -1,0 +1,38 @@
+<section class="trezo-card border-0 gg-secim" aria-labelledby="gg-secim-baslik" data-gorunum-secimi>
+  <div class="gg-secim__baslik">
+    <h5 id="gg-secim-baslik">{{ 'GRID_GORUNUM.SECIM_BASLIK' | translate }}</h5>
+    <p>{{ 'GRID_GORUNUM.SECIM_ACIKLAMA' | translate }}</p>
+  </div>
+  <div class="gg-secenekler">
+    <button type="button" class="gg-secenek" data-gorunum-sec="liste" (click)="sec('liste')">
+      <span class="gg-secenek__ikon" aria-hidden="true"><i class="ri-list-check-2"></i></span>
+      <span class="gg-secenek__metin">
+        <strong>{{ 'GRID_GORUNUM.LISTE' | translate }}</strong>
+        <span>{{ 'GRID_GORUNUM.LISTE_ACIKLAMA' | translate }}</span>
+      </span>
+      <span class="gg-secenek__sayi">
+        @if (yukleniyor()) {
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        } @else {
+        {{ urunMetni() }}
+        }
+      </span>
+      <i class="ri-arrow-right-line gg-secenek__ok" aria-hidden="true"></i>
+    </button>
+    <button type="button" class="gg-secenek" data-gorunum-sec="sandik" (click)="sec('sandik')">
+      <span class="gg-secenek__ikon" aria-hidden="true"><i class="ri-archive-stack-line"></i></span>
+      <span class="gg-secenek__metin">
+        <strong>{{ 'GRID_GORUNUM.SANDIK' | translate }}</strong>
+        <span>{{ 'GRID_GORUNUM.SANDIK_ACIKLAMA' | translate }}</span>
+      </span>
+      <span class="gg-secenek__sayi">
+        @if (yukleniyor()) {
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        } @else {
+        {{ sandikMetni() }}
+        }
+      </span>
+      <i class="ri-arrow-right-line gg-secenek__ok" aria-hidden="true"></i>
+    </button>
+  </div>
+</section>

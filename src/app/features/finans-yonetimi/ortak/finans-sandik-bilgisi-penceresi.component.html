@@ -1,0 +1,147 @@
+<div class="tz-modal-backdrop" (click)="kapat()"></div>
+<div
+  class="tz-modal tz-modal--lg sandik-bilgisi-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="sandik-bilgisi-baslik"
+>
+  <header class="tz-modal__header">
+    <span class="tz-modal__icon"><i class="ri-ruler-2-line" aria-hidden="true"></i></span>
+    <div class="tz-modal__title">
+      <h5 id="sandik-bilgisi-baslik">{{ t('CRATE_INFO_EDIT') }}</h5>
+      <p>{{ t('CRATE_INFO_EDIT_NOTE') }}</p>
+    </div>
+    <button type="button" class="tz-modal__close" (click)="kapat()" [attr.aria-label]="t('CLOSE')">
+      <i class="ri-close-line" aria-hidden="true"></i>
+    </button>
+  </header>
+  <div class="tz-modal__body">
+    @if (isAdi()) {
+      <div class="tz-summary">
+        <i class="ri-briefcase-4-line" aria-hidden="true"></i>
+        <div>
+          <strong>{{ isAdi() }}</strong>
+          @if (altBaslik()) {
+            <span>{{ altBaslik() }}</span>
+          }
+        </div>
+      </div>
+    }
+    <!-- Erişilebilir ad birimi de taşır ("Boy (mm)", "Net kg"); görünen etiket aria-hidden. -->
+    <div class="tz-form">
+      <div class="tz-field-grid tz-field-grid--3">
+        <label class="tz-field">
+          <span aria-hidden="true">{{ t('CRATE_INFO_LENGTH') }}</span>
+          <span class="tz-input-unit"
+            ><input
+              #boyGiris
+              class="form-control sandik-bilgisi-boy"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              step="any"
+              [attr.aria-label]="t('CRATE_INFO_LENGTH') + ' (mm)'"
+              [ngModel]="boy()"
+              (ngModelChange)="boy.set($event)" /><em aria-hidden="true">mm</em></span
+          >
+        </label>
+        <label class="tz-field">
+          <span aria-hidden="true">{{ t('CRATE_INFO_WIDTH') }}</span>
+          <span class="tz-input-unit"
+            ><input
+              #enGiris
+              class="form-control sandik-bilgisi-en"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              step="any"
+              [attr.aria-label]="t('CRATE_INFO_WIDTH') + ' (mm)'"
+              [ngModel]="en()"
+              (ngModelChange)="en.set($event)" /><em aria-hidden="true">mm</em></span
+          >
+        </label>
+        <label class="tz-field">
+          <span aria-hidden="true">{{ t('CRATE_INFO_HEIGHT') }}</span>
+          <span class="tz-input-unit"
+            ><input
+              #yukseklikGiris
+              class="form-control sandik-bilgisi-yukseklik"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              step="any"
+              [attr.aria-label]="t('CRATE_INFO_HEIGHT') + ' (mm)'"
+              [ngModel]="yukseklik()"
+              (ngModelChange)="yukseklik.set($event)" /><em aria-hidden="true">mm</em></span
+          >
+        </label>
+      </div>
+      <!-- Sandıktaki gibi iki ayrı, isteğe bağlı ağırlık; brüt ≥ net denetimi yoktur. -->
+      <div class="tz-field-grid">
+        <label class="tz-field">
+          <span aria-hidden="true">{{ t('CRATE_INFO_NET_KG') }}</span>
+          <span class="tz-input-unit"
+            ><input
+              #netKgGiris
+              class="form-control sandik-bilgisi-net-kg"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              step="any"
+              [attr.aria-label]="t('CRATE_INFO_NET_KG')"
+              [ngModel]="netKg()"
+              (ngModelChange)="netKg.set($event)" /><em aria-hidden="true">kg</em></span
+          >
+        </label>
+        <label class="tz-field">
+          <span aria-hidden="true">{{ t('CRATE_INFO_GROSS_KG') }}</span>
+          <span class="tz-input-unit"
+            ><input
+              #grossKgGiris
+              class="form-control sandik-bilgisi-gross-kg"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              step="any"
+              [attr.aria-label]="t('CRATE_INFO_GROSS_KG')"
+              [ngModel]="grossKg()"
+              (ngModelChange)="grossKg.set($event)" /><em aria-hidden="true">kg</em></span
+          >
+        </label>
+      </div>
+      <label class="tz-field">
+        <span>{{ t('DESCRIPTION') }}</span>
+        <textarea
+          class="form-control sandik-bilgisi-aciklama"
+          rows="3"
+          [attr.maxlength]="aciklamaEnFazla"
+          [ngModel]="aciklama()"
+          (ngModelChange)="aciklama.set($event ?? '')"
+        ></textarea>
+      </label>
+    </div>
+    <p class="tz-note">
+      <i class="ri-information-line" aria-hidden="true"></i>{{ t('CRATE_INFO_HINT') }}
+    </p>
+    @if (hata()) {
+      <p class="sandik-bilgisi-hata" role="alert">{{ hata() }}</p>
+    }
+  </div>
+  <footer class="tz-modal__footer">
+    <button type="button" class="tz-btn" (click)="kapat()" [disabled]="kaydediliyor()">
+      {{ t('CANCEL') }}
+    </button>
+    <button
+      type="button"
+      class="tz-btn tz-btn--primary sandik-bilgisi-kaydet"
+      (click)="kaydet()"
+      [disabled]="kaydediliyor()"
+    >
+      <i
+        [class]="kaydediliyor() ? 'ri-loader-4-line tz-spin' : 'ri-save-3-line'"
+        aria-hidden="true"
+      ></i
+      >{{ t('SAVE') }}
+    </button>
+  </footer>
+</div>

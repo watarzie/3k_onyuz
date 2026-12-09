@@ -13,12 +13,15 @@ import {
 } from '../../shared/models';
 import { ApiResult } from '../../shared/models/common.model';
 import { BaseApiService } from './base-api.service';
+import { BildirimSesiService } from './bildirim-sesi.service';
 
 @Injectable({ providedIn: 'root' })
 export class BildirimService {
   private readonly api = inject(BaseApiService);
   private readonly auth = inject(AuthService);
+  private readonly bildirimSesi = inject(BildirimSesiService);
   private readonly approvalUpdateSource = new Subject<void>();
+  private readonly reconnectSource = new Subject<void>();
   private readonly notificationUpdateSource = new Subject<void>();
   private readonly permissionUpdateSource = new Subject<void>();
 
@@ -29,6 +32,12 @@ export class BildirimService {
   private hasConnectedOnce = false;
   private initialUnreadFallbackLoaded = false;
   private readonly maxSseRetries = 10;
+  /**
+   * Görülen en büyük okunmamış bildirim kimliği; `null` iken sıradaki liste sessiz tabandır.
+   * Liste en yeniden eskiye ilk 20 kayıttır: okundu işaretlenince alttan kayan eski bildirim
+   * yeni sayılmasın diye "görülmemiş" kimlik, bu değerden büyük kimliktir.
+   */
+  private enBuyukGorulenBildirimId: number | null = null;
 
   readonly bildirimler = signal<BildirimDto[]>([]);
   readonly toplamOkunmamis = signal(0);
@@ -36,17 +45,33 @@ export class BildirimService {
   readonly onayGuncellendi$ = this.approvalUpdateSource.asObservable();
   readonly bildirimGuncellendi$ = this.notificationUpdateSource.asObservable();
   readonly yetkiGuncellendi$ = this.permissionUpdateSource.asObservable();
+  /** SSE yeniden bağlandı; sonraki ilk görüntü (ör. onay sayısı) sessiz taban sayılır. */
+  readonly yenidenBaglandi$ = this.reconnectSource.asObservable();
   readonly bildirimVarMi = computed(() => this.toplamOkunmamis() > 0);
 
   loadUnread(limit = 20): void {
+    this.okunmamislariYukle(limit, false);
+  }
+
+  private okunmamislariYukle(limit: number, sseOlayindan: boolean): void {
     this.loading.set(true);
     this.api.get<BildirimOzetDto>(`${API.BILDIRIM.OKUNMAMIS}?limit=${limit}`).subscribe(res => {
       this.loading.set(false);
       if (!res.isSuccess || !res.value) return;
 
-      this.bildirimler.set(res.value.bildirimler ?? []);
+      const bildirimler = res.value.bildirimler ?? [];
+      this.yeniBildirimSesiniDegerlendir(bildirimler, sseOlayindan);
+      this.bildirimler.set(bildirimler);
       this.toplamOkunmamis.set(res.value.toplamOkunmamis ?? 0);
     });
+  }
+
+  /** Yalnız SSE bildirim olayından sonra, daha önce görülmemiş bir bildirim belirince çan çalar. */
+  private yeniBildirimSesiniDegerlendir(bildirimler: BildirimDto[], sseOlayindan: boolean): void {
+    const enBuyuk = bildirimler.reduce((deger, bildirim) => Math.max(deger, bildirim.id), 0);
+    const onceki = this.enBuyukGorulenBildirimId;
+    this.enBuyukGorulenBildirimId = Math.max(onceki ?? 0, enBuyuk);
+    if (onceki !== null && sseOlayindan && enBuyuk > onceki) this.bildirimSesi.cal();
   }
 
   markAsRead(bildirimId: number): Observable<ApiResult<unknown>> {
@@ -124,28 +149,9 @@ export class BildirimService {
           this.sseConnecting = false;
           if (!response.ok) throw new Error(`SSE connection failed: ${response.status}`);
 
-          const isReconnect = this.hasConnectedOnce;
-          this.hasConnectedOnce = true;
-          this.sseRetryCount = 0;
-          this.loadUnread();
-
-          if (isReconnect) {
-            // SSE bağlantısı kapalıyken kaçmış olabilecek olayları sunucudaki
-            // güncel snapshot üzerinden ilgili ekranlara yeniden sorgulatır.
-            this.notificationUpdateSource.next();
-            this.approvalUpdateSource.next();
-            this.permissionUpdateSource.next();
-          }
+          this.baglantiAcildi();
         },
-        onmessage: event => {
-          this.sseRetryCount = 0;
-          if (event.event === 'notification_update') {
-            this.loadUnread();
-            this.notificationUpdateSource.next();
-          }
-          if (event.event === 'approval_update') this.approvalUpdateSource.next();
-          if (event.event === 'permission_update') this.permissionUpdateSource.next();
-        },
+        onmessage: event => this.sseOlayiniIsle(event.event),
         onclose: () => {
           if (connectionId === this.sseConnectionId && this.sseController) {
             throw new Error('SSE connection closed unexpectedly');
@@ -186,6 +192,43 @@ export class BildirimService {
     });
   }
 
+  /**
+   * SSE bağlantısı açıldı (ilk kez ya da yeniden); bağlantı istemcisinden çağrılır.
+   * @internal Yalnız bu servis ve spec'i içindir; ekranlar çağırmaz.
+   */
+  baglantiAcildi(): void {
+    const isReconnect = this.hasConnectedOnce;
+    this.hasConnectedOnce = true;
+    this.sseRetryCount = 0;
+    // Bağlantı sonrası ilk liste sessiz tabandır: kapalıyken gelenler için çan çalmaz.
+    this.enBuyukGorulenBildirimId = null;
+    this.loadUnread();
+
+    if (isReconnect) {
+      this.reconnectSource.next();
+      // SSE bağlantısı kapalıyken kaçmış olabilecek olayları sunucudaki
+      // güncel snapshot üzerinden ilgili ekranlara yeniden sorgulatır.
+      this.notificationUpdateSource.next();
+      this.approvalUpdateSource.next();
+      this.permissionUpdateSource.next();
+    }
+  }
+
+  /**
+   * SSE olayını işler; bağlantı istemcisinden çağrılır.
+   * @internal Yalnız bu servis ve spec'i içindir; ekranlar çağırmaz.
+   */
+  sseOlayiniIsle(olay: string): void {
+    this.sseRetryCount = 0;
+    if (olay === 'notification_update') {
+      // Okundu işaretleme de bu olayı üretir; çanı yalnız yeni kimlik çaldırır.
+      this.okunmamislariYukle(20, true);
+      this.notificationUpdateSource.next();
+    }
+    if (olay === 'approval_update') this.approvalUpdateSource.next();
+    if (olay === 'permission_update') this.permissionUpdateSource.next();
+  }
+
   private loadInitialUnreadFallback(): void {
     if (this.hasConnectedOnce || this.initialUnreadFallbackLoaded) return;
 
@@ -200,6 +243,7 @@ export class BildirimService {
     this.sseRetryCount = 0;
     this.hasConnectedOnce = false;
     this.initialUnreadFallbackLoaded = false;
+    this.enBuyukGorulenBildirimId = null;
     this.sseController?.abort();
     this.sseController = null;
   }

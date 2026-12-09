@@ -17,8 +17,11 @@ import {
   AmbalajProjeListelemeRequest,
   AmbalajProjeUretimDurumuApiResult,
   AmbalajProjeUretimDurumuSonucDto,
+  AmbalajProjeUretimiGeriAlRequest,
   AmbalajPlanlamaProjeleriSayfasiDto,
   AmbalajSandikSecenegiDto,
+  AmbalajTamamlananOlcuGuncelleRequest,
+  AmbalajTamamlananOlcuGuncellemeSonucDto,
   AmbalajUretimKalemDto,
   AmbalajUretimPlanDto,
   ApiResult,
@@ -56,6 +59,34 @@ export class AmbalajService {
       tamamla,
       ...(aciklama?.trim() ? { aciklama: aciklama.trim() } : {}),
     });
+  }
+
+  /**
+   * A7: projenin üretimdeki plan sandıklarını Planlandı'ya geri alır (Üretim W + kritik işlem W, gerekçe zorunlu).
+   * 409 reddinde engelleyen sandıklar (Tamamlandi, PoGecmisi) sonucun issues alanında gelir.
+   */
+  projeUretiminiGeriAl(projeId: number, aciklama: string): Observable<AmbalajProjeUretimDurumuApiResult> {
+    const govde: AmbalajProjeUretimiGeriAlRequest = { aciklama: aciklama.trim() };
+    return this.api.post<AmbalajProjeUretimDurumuSonucDto>(API.AMBALAJ.PROJE_URETIMI_GERI_AL(projeId), govde);
+  }
+
+  /**
+   * A8: tamamlanan kayıtların ölçülerini güncel sandıktan alır ve finansa yansıtır (Üretim W + kritik işlem W,
+   * gerekçe zorunlu). Kayıt seçimi boşsa gövdeye yazılmaz; sunucu projedeki bütün tamamlanmış kaynaklı kayıtlara bakar.
+   */
+  tamamlananOlculeriGuncelle(
+    projeId: number,
+    gerekce: string,
+    kayitIdleri: number[] = [],
+  ): Observable<ApiResult<AmbalajTamamlananOlcuGuncellemeSonucDto>> {
+    const govde: AmbalajTamamlananOlcuGuncelleRequest = {
+      gerekce: gerekce.trim(),
+      ...(kayitIdleri.length ? { kayitIdleri } : {}),
+    };
+    return this.api.put<AmbalajTamamlananOlcuGuncellemeSonucDto>(
+      API.AMBALAJ.PROJE_TAMAMLANAN_OLCULER(projeId),
+      govde,
+    );
   }
 
   getPlan(projeId: number, kaynakProjeTipiId?: number, grup?: AmbalajGrup): Observable<ApiResult<AmbalajUretimPlanDto>> {

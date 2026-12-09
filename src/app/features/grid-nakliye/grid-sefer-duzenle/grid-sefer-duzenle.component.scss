@@ -1,0 +1,16 @@
+// Sefer düzenleme penceresinin notları; aramalı araç/şoför seçimi paylaşılan app-arac-sofor-secici bileşenidir.
+.gsd-not {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warningColor) 30%, var(--borderColor));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warningColor) 7%, var(--whiteColor));
+  color: color-mix(in srgb, var(--warningColor) 70%, var(--blackColor));
+  font-size: 12.5px;
+  line-height: 1.5;
+
+  i { font-size: 15px; }
+}

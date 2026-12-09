@@ -210,6 +210,8 @@
               <span class="durum-badge-sm" [style.color]="getSevkDurumColor(u.gridSevkDurumuMetni)">
                 {{ getSevkDurumLabel(u.gridSevkDurumuMetni) }}
               </span>
+              <!-- Aktif Grid sevk partisinin hangi sefer(ler)le geldiği; yalnız gösterim. -->
+              <app-grid-sefer-rozeti [seferler]="u.aktifSevkSeferleri" />
             </td>
             <!-- Grid gelen/Trafo satır toplamıdır; çok sandıklı üründe "satır" işaretiyle gösterilir. -->
             <td class="text-center">{{ u.gridGelenAdet }}

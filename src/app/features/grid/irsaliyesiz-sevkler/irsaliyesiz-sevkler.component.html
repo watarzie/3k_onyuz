@@ -1,0 +1,75 @@
+<div class="isv-arac">
+  <p class="isv-not"><i class="ri-information-line" aria-hidden="true"></i>{{ 'GRID_SAHA.IRS_LISTE_ACIKLAMA' | translate }}</p>
+  <label class="search-box isv-arama">
+    <i class="ri-search-line" aria-hidden="true"></i>
+    <input #aramaKutu type="search" maxlength="100" data-irsaliyesiz-ara [placeholder]="'GRID_SAHA.IRS_LISTE_ARA' | translate"
+           [attr.aria-label]="'GRID_SAHA.IRS_LISTE_ARA' | translate" [value]="arama()" (input)="aramaYazildi(aramaKutu.value)" />
+  </label>
+  <button type="button" class="tz-btn isv-yenile" [disabled]="yukleniyor()" (click)="yukle()">
+    <i class="ri-refresh-line tz-ico-primary" [class.tz-spin]="yukleniyor()" aria-hidden="true"></i>{{ 'GRID_SAHA.REFRESH' | translate }}
+  </button>
+</div>
+
+@if (hata() !== null) {
+  <div class="isv-durum isv-durum--hata" role="alert">
+    <i class="ri-error-warning-line" aria-hidden="true"></i><span data-irsaliyesiz-hata>{{ hata() || ('GRID_SAHA.ERROR' | translate) }}</span>
+    <button type="button" class="tz-btn tz-btn--sm" (click)="yukle()">{{ 'GRID_SAHA.RETRY' | translate }}</button>
+  </div>
+} @else if (sonuc(); as s) {
+  @if (s.items.length === 0) {
+    <div class="isv-bos">
+      <span aria-hidden="true"><i class="ri-links-line"></i></span>
+      <h4>{{ 'GRID_SAHA.IRS_LISTE_BOS_BASLIK' | translate }}</h4>
+      <p>{{ (arama().trim() ? 'GRID_SAHA.EMPTY_FILTERED' : 'GRID_SAHA.IRS_LISTE_BOS') | translate }}</p>
+    </div>
+  } @else {
+    <div class="table-responsive" [attr.aria-busy]="yukleniyor()">
+      <table class="isv-tablo">
+        <thead>
+          <tr>
+            @if (secimAcik()) { <th class="isv-sec" scope="col"><span class="visually-hidden">{{ 'GRID_SAHA.IRS_SEC' | translate }}</span></th> }
+            <th>{{ 'GRID_SAHA.COL_PROJECT' | translate }}</th>
+            <th>{{ 'GRID_SAHA.COL_BARCODE' | translate }}</th>
+            <th>{{ 'GRID_SAHA.COL_PRODUCT' | translate }}</th>
+            <th class="text-end">{{ 'GRID_SEFER.KOLON_MIKTAR' | translate }}</th>
+            <th>{{ 'GRID_SEFER.KOLON_SEVK_EDEN' | translate }}</th>
+            <th>{{ 'GRID_SEFER.KOLON_TARIH' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (satir of satirlar(); track satir.kayit.id) {
+            <tr [class.isv-satir--secili]="satir.sepette" data-irsaliyesiz-kayit>
+              @if (secimAcik()) {
+                <td class="isv-sec">
+                  <input #kutu type="checkbox" class="form-check-input" data-kayit-sec [checked]="satir.sepette"
+                         [disabled]="!satir.secilebilir"
+                         [title]="satir.secilebilir ? ('GRID_SAHA.IRS_SEC' | translate) : ('GRID_SAHA.IRS_SEC_IZIN_YOK' | translate)"
+                         [attr.aria-label]="('GRID_SAHA.IRS_SEC' | translate) + ': ' + satir.kayit.barkodNo"
+                         (change)="secimDegisti(satir, kutu.checked, kutu)" />
+                </td>
+              }
+              <td>
+                <strong>{{ satir.kayit.projeNo }}</strong> <span class="isv-tip">{{ satir.tipAdi }}</span>
+              </td>
+              <td><code>{{ satir.kayit.barkodNo || '—' }}</code></td>
+              <td class="isv-urun">
+                <div>{{ satir.kayit.urunAciklama }}</div>
+                <small>{{ 'GRID_SAHA.COL_CRATE' | translate }} {{ satir.kayit.sandikNo || '—' }}</small>
+              </td>
+              <td class="text-end"><strong>{{ satir.miktarMetni }}</strong></td>
+              <td>{{ satir.kayit.sevkEden || '—' }}</td>
+              <td class="isv-tarih">{{ satir.kayit.sevkTarihi | date: 'dd.MM.yyyy HH:mm' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <footer class="isv-alt">
+      <app-server-pager [pageNumber]="s.pageNumber" [pageSize]="s.pageSize" [totalCount]="s.totalCount"
+        [totalPages]="s.totalPages" [hasPreviousPage]="s.hasPreviousPage" [hasNextPage]="s.hasNextPage"
+        [pageSizeOptions]="[15, 25, 50, 100]" (pageChange)="sayfaDegisti($event)" (pageSizeChange)="boyutDegisti($event)" />
+    </footer>
+  }
+} @else {
+  <div class="isv-durum" role="status"><span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>{{ 'GRID_SAHA.LOADING' | translate }}</div>
+}

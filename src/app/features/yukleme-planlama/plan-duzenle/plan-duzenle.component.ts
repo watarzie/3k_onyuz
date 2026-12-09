@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -11,11 +11,14 @@ import { ConfirmService, duzMetin } from '../../../core/services/confirm.service
 import { PermissionService } from '../../../core/services/permission.service';
 import { YuklemePlanlamaService } from '../../../core/services/yukleme-planlama.service';
 import { YETKI } from '../../../core/constants/yetki-kodlari';
+import { dosyaAdiBasliktan, dosyayiKaydet } from '../../../core/services/dosya-kaydet';
 import {
   PaginatedList,
+  PlanManuelYukKaydi,
   PlanProjeAdayi,
   PlanProjeBilgisi,
   PlanYukDurumu,
+  PlanYukExcelSorunu,
   PlanYukIzni,
   PlanYukKaynagi,
   PlanYukSatiri,
@@ -30,6 +33,7 @@ import {
   BOS_TOPLU_DUZENLEME,
   ELLE_ACIKLAMA_ENFAZLA,
   ELLE_KOD_ENFAZLA,
+  ENFAZLA_YUK,
   ElleYukAlani,
   ElleYukFormu,
   IzinAlani,
@@ -39,11 +43,13 @@ import {
   dahilDegistir,
   duzenlenebilir,
   elleSatiriMi,
+  elleGrupNumaralariniEsle,
   elleYukFormu,
   elleYukHatalari,
   elleYukProjeleriniBirak,
   elleYukuSil,
   elleYukuYaz,
+  excelYukSatirlari,
   izinDegistir,
   manuelYukler,
   ortakDeger,
@@ -51,6 +57,7 @@ import {
   satirAnahtari,
   sayaclariHesapla,
   secimleriKoru,
+  sonrakiElleGrupNo,
   topluUygula,
   ustYukDegistir,
   ustYukSiniriGecerli,
@@ -77,6 +84,8 @@ interface YukGorunumu {
   duzenlenebilir: boolean;
   /** Elle eklenen yükün birimi ("Elle" rozeti). */
   elle: boolean;
+  /** Excel'den yüklenen yükün birimi ("Excel" rozeti; yalnız ekran durumu, sunucuya gitmez). */
+  excel: boolean;
   /** Elle yük grubunun görünen ilk birimi: grubu düzenleme ve silme düğmeleri bu satırdadır. */
   grupBasi: boolean;
   elleDondurme: boolean;
@@ -98,6 +107,10 @@ const UC_DURUMLAR: { deger: UcDurum; ad: string }[] = [
 ];
 const ORTAK_DEGER_METNI = { aktif: 'Şu an: hepsi açık', pasif: 'Şu an: hepsi kapalı', karisik: 'Şu an: karışık' } as const;
 const UST_YUK_MESAJI = 'Üst yük sınırı sıfır veya pozitif olmalıdır.';
+/** Excel yük dosyasının sınırı (sunucudaki dosya kuralıyla aynı: .xlsx, boş değil, en fazla 10 MB). */
+const EXCEL_ENFAZLA_BAYT = 10 * 1024 * 1024;
+const EXCEL_UZANTI_MESAJI = 'Yalnız .xlsx dosyası yüklenebilir.';
+const EXCEL_BOYUT_MESAJI = 'Dosya boş olamaz ve en fazla 10 MB olabilir.';
 
 /**
  * Yükleme simülasyonu (saha isteği 20.11.2026): tek sayfada projeler seçilir, araç ve yükleme yeri belirlenir, yük
@@ -105,13 +118,16 @@ const UST_YUK_MESAJI = 'Üst yük sınırı sıfır veya pozitif olmalıdır.';
  * Liste, ad ve kaydetme adımı yoktur; sunucu sonucu arka planda saklar. Yük listesi proje seçimi değiştikçe sunucudan
  * önizlemeyle gelir; kullanıcının bir sandıkta yaptığı seçim, sandık listede kaldıkça korunur. Sistemde olmayan yükler
  * (22.11.2026) "Elle yük ekle" ile listeye girer; proje seçimi değişince kaybolmaz ve her hesapta `manuelYukler` olarak
- * gönderilir, yanıttaki elle satırlar (grup numarasıyla) listeye geri yazılır.
+ * gönderilir, yanıttaki elle satırlar (grup numarasıyla) listeye geri yazılır. Saha isteği (4.12.2026): yükler asıl
+ * olarak Excel'den toplu girilir ("Excel'den yük yükle"); dosya sunucuda denetlenir, sorun yoksa yükler elle yük olarak
+ * listeye eklenir ve hemen hesaplanır, sorun varsa hiçbir şey eklenmez. Proje seçimi isteğe bağlıdır: yalnız elle/Excel
+ * yükleriyle de hesaplanır.
  */
 @Component({
   selector: 'app-plan-duzenle',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecimalPipe, FormsModule, BreadcrumbComponent, ServerPagerComponent, PlanSecimleriComponent, PlanYerlesimComponent],
+  imports: [DecimalPipe, NgTemplateOutlet, FormsModule, BreadcrumbComponent, ServerPagerComponent, PlanSecimleriComponent, PlanYerlesimComponent],
   templateUrl: './plan-duzenle.component.html',
   styleUrls: ['../ortak/yukleme.scss', './plan-duzenle.component.scss'],
 })
@@ -132,8 +148,9 @@ export class PlanDuzenleComponent implements OnInit {
   readonly UC_DURUMLAR = UC_DURUMLAR;
   readonly breadcrumb = [{ label: 'Ana Kontrol Paneli', link: '/dashboard' }, { label: 'Yükleme Simülasyonu' }];
 
-  /** Hesap ve elle yerleşim W ister; önizleme ve görüntüleme R ile açıktır. */
+  /** Hesap, Excel önizlemesi ve elle yerleşim W ister; önizleme, şablon ve görüntüleme R ile açıktır. */
   readonly yazabilir = computed(() => this.permissions.canWrite(YETKI.YUKLEME_PLANLAMA.PLANLAR));
+  readonly okuyabilir = computed(() => this.permissions.hasAccess(YETKI.YUKLEME_PLANLAMA.PLANLAR));
 
   /** Ekrandaki son hesap sonucu (sunucudaki kayıt); hesaplanana ya da bağlantıyla açılana kadar boştur. */
   readonly plan = signal<YuklemePlaniDetayi | null>(null);
@@ -146,7 +163,8 @@ export class PlanDuzenleComponent implements OnInit {
   /** Elle yerleşim düzenleyicisi açık: son hesabın üstüne yazar, bu sırada seçimler değiştirilemez. */
   readonly elleDuzenleme = signal(false);
   /** Hesap sürüyor ya da elle düzenleme açık: yanıt seçimleri sessizce ezmesin diye proje seçimi de kilitlenir. */
-  readonly mesgul = computed(() => this.hesaplaniyor() || this.elleDuzenleme());
+  // Excel dosyası incelenirken de meşguldür: yanıt gelene kadar elle yerleşim açılmaz, seçimler değişmez.
+  readonly mesgul = computed(() => this.hesaplaniyor() || this.elleDuzenleme() || this.excelInceleniyor());
   /** Hesabı etkileyen seçimler kilitli: W izni yok ya da ekran meşgul. */
   readonly kilitli = computed(() => !this.yazabilir() || this.mesgul());
 
@@ -191,10 +209,7 @@ export class PlanDuzenleComponent implements OnInit {
   /** Listedeki elle eklenen yük birimleri (sayaç ve süzgeç). */
   readonly elleBirimSayisi = computed(() => this.satirlar().filter(elleSatiriMi).length);
   readonly elleYukVar = computed(() => this.elleBirimSayisi() > 0);
-  /**
-   * Yük bölümünün görünümü: proje seçilmemiş olsa da elle eklenen yük varsa liste görünür (hesap için yine en az bir
-   * proje gerekir; sunucu kuralı).
-   */
+  /** Yük bölümünün görünümü: proje seçilmemiş olsa da elle ya da Excel'den eklenen yük varsa liste görünür. */
   readonly listeGorunumu = computed<ListeDurumu>(() =>
     this.listeDurumu() === 'bos' && this.elleYukVar() ? 'hazir' : this.listeDurumu());
   readonly lokasyonIpucu = computed(() => {
@@ -216,6 +231,7 @@ export class PlanDuzenleComponent implements OnInit {
     const durum = this.durumSuzgeci();
     const proje = this.projeSuzgeci();
     const secili = this.secili();
+    const excelGruplari = this.excelGruplari();
     const gorulenGruplar = new Set<number>();
     return this.satirlar()
       .filter((s) =>
@@ -225,6 +241,7 @@ export class PlanDuzenleComponent implements OnInit {
       .map((s) => {
         const anahtar = satirAnahtari(s);
         const elle = elleSatiriMi(s);
+        const excel = elle && excelGruplari.has(s.manuelGrupNo!);
         const grupBasi = elle && !gorulenGruplar.has(s.manuelGrupNo!);
         if (grupBasi) gorulenGruplar.add(s.manuelGrupNo!);
         return {
@@ -234,6 +251,7 @@ export class PlanDuzenleComponent implements OnInit {
           secili: secili.has(anahtar),
           duzenlenebilir: duzenlenebilir(s),
           elle,
+          excel,
           grupBasi,
           elleDondurme: (s.elleDegisenIzinler & PlanYukIzni.Dondurme) !== 0,
           elleUsteKonma: (s.elleDegisenIzinler & PlanYukIzni.UsteKonma) !== 0,
@@ -246,8 +264,13 @@ export class PlanDuzenleComponent implements OnInit {
   readonly gorunenSeciliSayisi = computed(() => this.secilebilirGorunenler().filter((g) => g.secili).length);
   readonly hepsiSecili = computed(() => this.secilebilirGorunenler().length > 0 && this.gorunenSeciliSayisi() === this.secilebilirGorunenler().length);
   readonly sutunSayisi = computed(() => (this.yazabilir() ? 13 : 11));
-  readonly bosListeMetni = computed(() =>
-    this.satirlar().length ? 'Süzgece uyan yük yok.' : this.listeDurumu() === 'yukleniyor' ? 'Yük listesi yükleniyor…' : 'Seçilen projelerde sandık yok.');
+  readonly bosListeMetni = computed(() => {
+    if (this.satirlar().length) return 'Süzgece uyan yük yok.';
+    if (this.listeDurumu() === 'yukleniyor') return 'Yük listesi yükleniyor…';
+    return this.projeIdleri().length
+      ? 'Seçilen projelerde sandık yok; yükleri Excel\'den ya da elle ekleyebilirsiniz.'
+      : 'Henüz yük yok; proje seçin ya da yükleri Excel\'den yükleyin.';
+  });
 
   // ----- Toplu izin penceresi -----
   readonly topluAcik = signal(false);
@@ -268,7 +291,9 @@ export class PlanDuzenleComponent implements OnInit {
   readonly hesapEngeli = computed<string | null>(() => {
     if (!this.yazabilir()) return 'Hesaplamak için bu ekranda düzenleme yetkisi gerekir.';
     if (this.elleDuzenleme()) return 'Elle düzenleme açıkken hesaplanamaz.';
-    if (!this.projeIdleri().length) return 'Önce en az bir proje seçin.';
+    if (this.excelInceleniyor()) return 'Excel dosyası inceleniyor…';
+    // Sunucu kuralının aynası: proje seçilmeden yalnız elle ya da Excel'den eklenen yüklerle de hesaplanır.
+    if (!this.projeIdleri().length && !this.elleYukVar()) return 'Proje seçin ya da yük ekleyin.';
     if (this.listeDurumu() === 'yukleniyor') return 'Yük listesi yükleniyor…';
     if (this.listeDurumu() === 'hata') return 'Yük listesi alınamadı; yeniden deneyin.';
     if (!this.tasimaAilesiId()) return 'Taşıma ailesi seçin.';
@@ -303,6 +328,28 @@ export class PlanDuzenleComponent implements OnInit {
         return 'Özel yükte döndürme ve istif izinleri kapalı başlar; seçilen ailede taşınamazsa aile dışı araca gider.';
     }
   });
+
+  // ----- Excel ile toplu yük -----
+  private readonly excelGirdi = viewChild<ElementRef<HTMLInputElement>>('excelGirdi');
+  /** Seçilen dosya sunucuda inceleniyor. */
+  readonly excelInceleniyor = signal(false);
+  readonly sablonIndiriliyor = signal(false);
+  /** Excel'den gelen elle yük grupları: yalnız ekran durumu ("Excel" rozeti), sunucuya gönderilmez. */
+  readonly excelGruplari = signal<ReadonlySet<number>>(new Set());
+  /** Son hesaptaki Excel grupları (sunucunun verdiği grup numaralarıyla); sonuç ekrana yeniden alınınca geri gelir. */
+  private sonHesapExcelGruplari: ReadonlySet<number> = new Set();
+  /** Sorunlu dosyanın satır numaralı sorunları (pencere açık); hiçbir yük eklenmedi. */
+  readonly excelSorunlari = signal<PlanYukExcelSorunu[] | null>(null);
+  /** Listede elle ya da Excel yükü varken gelen dosyanın yükleri: "yerine koy / ekle / vazgeç" sorusu açık. */
+  readonly bekleyenExcel = signal<PlanManuelYukKaydi[] | null>(null);
+  readonly bekleyenExcelBirimSayisi = computed(() => birimSayisi(this.bekleyenExcel() ?? []));
+  /** Listedeki Excel'den gelen yük birimleri. */
+  readonly excelBirimSayisi = computed(() => {
+    const gruplar = this.excelGruplari();
+    return this.satirlar().filter((s) => elleSatiriMi(s) && gruplar.has(s.manuelGrupNo!)).length;
+  });
+  /** Sayaç ve hesap metninde elle eklenenlerin adı: Excel'den gelen varsa ikisini birlikte anar. */
+  readonly elleAdi = computed(() => (this.excelBirimSayisi() ? 'elle / Excel ile eklenen' : 'elle eklenen'));
 
   ngOnInit(): void {
     this.adayAramaAkisi.pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
@@ -353,7 +400,11 @@ export class PlanDuzenleComponent implements OnInit {
     this.yukleniyor.set(true);
     this.api.plan(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((r) => {
       this.yukleniyor.set(false);
-      if (r.isSuccess && r.value) this.sonucuYerlestir(r.value);
+      if (r.isSuccess && r.value) {
+        // Kayıttaki elle yüklerin Excel'den gelip gelmediği bilinmez (ekran durumu): hepsi "Elle" görünür.
+        this.sonHesapExcelGruplari = new Set();
+        this.sonucuYerlestir(r.value);
+      }
       else {
         this.toast.error(r.error ?? 'Simülasyon yüklenemedi.');
         if (r.statusCode === 404) this.router.navigate(['/yukleme-planlari']);
@@ -371,6 +422,7 @@ export class PlanDuzenleComponent implements OnInit {
       p.lokasyonTercihi === YuklemeLokasyonTercihi.LokasyonaGoreAyri ? YuklemeLokasyonTercihi.LokasyonaGoreAyri : YuklemeLokasyonTercihi.Karisik);
     this.projeler.set([...p.projeler]);
     this.yukleriYerlestir(p.yukler, p.farkliLokasyonSayisi);
+    this.excelGruplari.set(this.sonHesapExcelGruplari);
     this.degisti.set(false);
   }
 
@@ -629,16 +681,104 @@ export class PlanDuzenleComponent implements OnInit {
     if (!tamam || this.kilitli()) return;
     this.satirlar.update((liste) => elleYukuSil(liste, grupNo));
     this.secili.update((secili) => new Set([...secili].filter((a) => !a.startsWith(`m:${grupNo}:`))));
+    this.excelGruplari.update((gruplar) => new Set([...gruplar].filter((g) => g !== grupNo)));
     this.degisti.set(true);
+  }
+
+  // ----- Excel ile toplu yük -----
+
+  /** "Şablon indir" (R): boş şablon; dosya adı sunucunun `Content-Disposition` başlığından. */
+  sablonIndir(): void {
+    if (this.sablonIndiriliyor()) return;
+    this.sablonIndiriliyor.set(true);
+    this.api.yukSablonu().subscribe({
+      next: (yanit) => {
+        this.sablonIndiriliyor.set(false);
+        dosyayiKaydet(yanit.body!, dosyaAdiBasliktan(yanit.headers.get('Content-Disposition'), 'yukleme-yuk-sablonu.xlsx'));
+      },
+      error: async (hata) => {
+        this.sablonIndiriliyor.set(false);
+        this.toast.error(await this.api.downloadErrorMessage(hata, 'Şablon indirilemedi.'));
+      },
+    });
+  }
+
+  /** "Excel'den yük yükle": gizli dosya seçicisini açar. */
+  excelSec(): void {
+    if (this.kilitli() || this.excelInceleniyor()) return;
+    this.excelSorunlari.set(null);
+    this.excelGirdi()?.nativeElement.click();
+  }
+
+  /**
+   * Dosya seçildi: kutu hemen sıfırlanır (aynı dosya yeniden seçilebilsin) ve dosya sunucuda incelenir. Sorun varsa
+   * satır numaralı tablo açılır, hiçbir yük eklenmez; yoksa listede elle/Excel yükü varken ne yapılacağı sorulur,
+   * yoksa yükler doğrudan eklenip hesaplanır.
+   */
+  excelSecildi(olay: Event): void {
+    const girdi = olay.target as HTMLInputElement;
+    const dosya = girdi.files?.[0] ?? null;
+    girdi.value = '';
+    if (!dosya || this.kilitli() || this.excelInceleniyor()) return;
+    if (!dosya.name.toLowerCase().endsWith('.xlsx')) return this.toast.error(EXCEL_UZANTI_MESAJI);
+    if (dosya.size === 0 || dosya.size > EXCEL_ENFAZLA_BAYT) return this.toast.error(EXCEL_BOYUT_MESAJI);
+    this.excelInceleniyor.set(true);
+    this.api.yukExcelOnizle(dosya).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((r) => {
+      this.excelInceleniyor.set(false);
+      // 413'te gövde boştur (sunucu sınırı istek gövdesinde keser): kullanıcıya dosya kuralı söylenir.
+      if (r.statusCode === 413) return this.toast.error(EXCEL_BOYUT_MESAJI);
+      if (!r.isSuccess || !r.value) return this.toast.error(r.error ?? 'Dosya incelenemedi.');
+      const { yukler, sorunlar } = r.value;
+      if (sorunlar.length) return this.excelSorunlari.set(sorunlar);
+      if (!yukler.length) return this.toast.error('Dosyada yük yok.');
+      if (this.elleYukVar()) this.bekleyenExcel.set(yukler);
+      else this.excelUygula(yukler, 'ekle');
+    });
+  }
+
+  /** Üç seçenekli soru: listedeki elle/Excel yüklerinin yerine koy ya da ekle; vazgeçilirse hiçbir şey değişmez. */
+  excelKarar(karar: 'yerine' | 'ekle' | 'vazgec'): void {
+    const yukler = this.bekleyenExcel();
+    this.bekleyenExcel.set(null);
+    if (yukler && karar !== 'vazgec') this.excelUygula(yukler, karar);
+  }
+
+  /**
+   * Excel yüklerini listeye yazar ve hemen hesaplar. "Yerine koy" listedeki bütün elle ve Excel yüklerini kaldırır;
+   * sistemdeki proje sandıkları değişmez. Liste yük sınırını aşacaksa hiçbir şey eklenmez.
+   */
+  private excelUygula(yukler: readonly PlanManuelYukKaydi[], kip: 'yerine' | 'ekle'): void {
+    if (this.kilitli()) return this.toast.error('Hesap ya da elle düzenleme sürerken yük eklenemez; yeniden deneyin.');
+    const kalan = kip === 'yerine' ? this.satirlar().filter((s) => !elleSatiriMi(s)) : this.satirlar();
+    const birim = birimSayisi(yukler);
+    if (kalan.length + birim > ENFAZLA_YUK) {
+      return this.toast.error(`Listede en fazla ${ENFAZLA_YUK} yük olabilir; dosyadaki ${birim} yük eklenmedi.`);
+    }
+    const ilk = sonrakiElleGrupNo(kalan);
+    const tanim = this.tanimlar();
+    const yeni = excelYukSatirlari(yukler, ilk, {
+      yukTuru: (id) => tanim?.yukTurleri.find((t) => t.id === id)?.ad ?? '',
+      lokasyon: (id) => tanim?.lokasyonlar.find((l) => l.id === id)?.ad ?? null,
+    });
+    const oncekiExcel = kip === 'yerine' ? [] : [...this.excelGruplari()];
+    this.satirlar.set([...kalan, ...yeni]);
+    this.excelGruplari.set(new Set([...oncekiExcel, ...yukler.map((_, i) => ilk + i)]));
+    const anahtarlar = new Set(this.satirlar().map(satirAnahtari));
+    this.secili.update((secili) => new Set([...secili].filter((a) => anahtarlar.has(a))));
+    this.degisti.set(true);
+    const engel = this.hesapEngeli();
+    if (engel) return this.toast.warning(`Excel'den ${birim} yük eklendi; hesaplanmadı: ${engel}`);
+    void this.hesapla(birim);
   }
 
   // ----- Hesap -----
 
   /**
    * Tek adımlı hesap: seçimler ve listedeki bütün sandık seçimleriyle sonuç yeniden kurulur; sayfada kalınır. Ekrandaki
-   * yerleşim elle düzenlenmişse önce sorulur.
+   * yerleşim elle düzenlenmişse önce sorulur. `excelBirim`: hesap Excel yüklemesinin ardından başladı; bildirim hesap
+   * gerçekten başlarken verilir, onayda vazgeçilirse yüklerin eklendiği ama hesaplanmadığı söylenir.
    */
-  async hesapla(): Promise<void> {
+  async hesapla(excelBirim: number | null = null): Promise<void> {
     if (this.hesaplaniyor()) return;
     const engel = this.hesapEngeli();
     if (engel) return this.toast.error(engel);
@@ -650,9 +790,16 @@ export class PlanDuzenleComponent implements OnInit {
         confirmText: 'Hesapla',
         type: 'warning',
       });
-      if (!tamam) return;
+      if (!tamam) {
+        if (excelBirim !== null) this.toast.warning(`Excel'den ${excelBirim} yük eklendi; hesaplanmadı.`);
+        return;
+      }
     }
+    // Projesiz sonuçta küme de boştur ("aynı"): yeniden hesap aynı kayda yazılır, her seferinde yeni kayıt açılmaz.
     const ayni = p !== null && this.ayniProjeKumesi();
+    // Sunucu elle grupları istekteki sırayla yeniden numaralar; Excel rozeti yanıttaki numaralara taşınır.
+    const excelSonrasi = elleGrupNumaralariniEsle(this.satirlar(), this.excelGruplari());
+    if (excelBirim !== null) this.toast.info(`Excel'den ${excelBirim} yük eklendi; hesaplanıyor…`);
     this.hesaplaniyor.set(true);
     this.api.planHesapla({
       planId: ayni ? p.id : null,
@@ -667,6 +814,7 @@ export class PlanDuzenleComponent implements OnInit {
     }).subscribe((r) => {
       this.hesaplaniyor.set(false);
       if (r.isSuccess && r.value) {
+        this.sonHesapExcelGruplari = excelSonrasi;
         this.sonucuYerlestir(r.value);
         const y = r.value.yerlesim;
         this.toast.success(y
@@ -694,6 +842,11 @@ export class PlanDuzenleComponent implements OnInit {
     const p = this.plan();
     if (p && this.degisti() && !this.mesgul()) this.sonucuYerlestir(p);
   }
+}
+
+/** Elle yük gruplarının toplam birim (adet) sayısı. */
+function birimSayisi(yukler: readonly PlanManuelYukKaydi[]): number {
+  return yukler.reduce((toplam, y) => toplam + y.adet, 0);
 }
 
 /** Sayı kutusunun değeri: boş `null`, sayı değilse `NaN`. */

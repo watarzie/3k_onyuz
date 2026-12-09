@@ -36,11 +36,13 @@ const YONETIM_KODLARI: ReadonlySet<string> = new Set<string>([
 ]);
 
 /**
- * Lojistik başlığındaki kök menü kodları (yükleme simülasyonu, ekipman kitaplığı, araç yükleme). Sunucu sırasında
- * nerede olurlarsa olsunlar bu başlığa alınır; başlık Operasyon ile Yönetim arasında çizilir.
+ * Lojistik başlığındaki kök menü kodları (yükleme simülasyonu, ekipman kitaplığı, araç yükleme; Grid Nakliye grubu:
+ * araç ve şoför tanımları). Sunucu sırasında nerede olurlarsa olsunlar bu başlığa alınır; başlık Operasyon ile Yönetim
+ * arasında çizilir.
  */
 const LOJISTIK_KODLARI: ReadonlySet<string> = new Set<string>([
   YETKI.YUKLEME_PLANLAMA.MODUL,
+  YETKI.GRID_NAKLIYE.MODUL,
 ]);
 
 /** SCSS'teki masaüstü kırılımıyla aynı: masaüstünde "toggled" menüyü kapatmaz, daraltır. */
@@ -59,6 +61,12 @@ export function menuBolumleri(ogeler: readonly MenuItem[]): { operasyon: MenuIte
     ? { operasyon: kalan, lojistik, yonetim: [] }
     : { operasyon: kalan.slice(0, sinir), lojistik, yonetim: kalan.slice(sinir) };
 }
+
+/** Sunucu ağacında rotalı olsa da kenar menüye çıkmayan, Sandık Yönetimi listesinin düğmelerinden açılan ekranlar. */
+const KENAR_MENUDE_OLMAYANLAR: ReadonlySet<string> = new Set([
+  YETKI.SANDIK.UCK_IS_LISTESI, YETKI.SANDIK.GRID_IS_LISTESI, YETKI.SANDIK.GUNLUK_SANDIK_TAKIBI,
+  YETKI.SANDIK.GRID_SAHA_GORUNUMU, YETKI.SANDIK.UCK_SAHA_GORUNUMU,
+]);
 
 /** Rotayı karşılaştırılabilir yola çevirir: baştaki '/' zorunlu, sorgu ve sondaki '/' atılır. */
 function yolBicimi(rota: string): string {
@@ -177,12 +185,11 @@ export class SidebarComponent {
         icon: node.icon || '',
         route: node.route,
         yetkiTipiId: node.yetkiTipiId,
-        // Route=null olanları sidebar'da GİZLE (grid-modulu, 3k-modulu gibi). İş listeleri ve Grid Sahası proje
-        // listesindeki düğmelerden açılır; sunucu ağacında rotalı kalmış eski kayıt da menüye çıkmaz.
+        // Route=null olanları sidebar'da GİZLE (grid-modulu, 3k-modulu gibi). İş listeleri, Günlük Sandık Takibi,
+        // Grid Sahası ve 3K Sahası proje listesindeki düğmelerden açılır; sunucu ağacında rotalı kalsalar da menüye çıkmaz.
         children: node.children
           ?.filter(child => child.yetkiTipiId >= YetkiTipi.R && !!child.route &&
-            child.kod !== YETKI.SANDIK.UCK_IS_LISTESI && child.kod !== YETKI.SANDIK.GRID_IS_LISTESI &&
-            child.kod !== YETKI.SANDIK.GRID_SAHA_GORUNUMU)
+            !KENAR_MENUDE_OLMAYANLAR.has(child.kod))
           .map(child => ({
             label: this.ts.translate(child.labelKey),
             kod: child.kod,

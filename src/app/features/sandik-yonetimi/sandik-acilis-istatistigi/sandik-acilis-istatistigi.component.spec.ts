@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { SandikAcilisIstatistigiComponent, gunMetni, hazirAralik, oran } from './sandik-acilis-istatistigi.component';
 import { BaseApiService } from '../../../core/services/base-api.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { TranslationService } from '../../../core/services/translation.service';
 import { API } from '../../../core/constants/api-endpoints';
 import { PaginatedList, SandikDurumIstatistigi, SandikDurumOlayKaynagi, SandikDurumOlayTuru } from '../../../shared/models';
 
@@ -12,7 +13,7 @@ describe('Sandık açılış/kapanış istatistiği', () => {
   const sonuc: SandikDurumIstatistigi = {
     kriter: {}, olusturmaTarihi: '2026-10-24T10:00:00',
     ozet: {
-      kapanmaSayisi: 12, topluKapanmaSayisi: 3, otomatikKapanmaSayisi: 1, acilmaSayisi: 5, elleAcilmaSayisi: 3,
+      kapanmaSayisi: 12, topluKapanmaSayisi: 3, otomatikKapanmaSayisi: 1, gridKapanmaSayisi: 2, acilmaSayisi: 5, elleAcilmaSayisi: 3,
       otomatikAcilmaSayisi: 1, gecmistenAktarilanAcilmaSayisi: 1, acilanSandikSayisi: 4, projeSayisi: 260,
       musteriSayisi: 52, kisiSayisi: 7, olaySayisi: 17,
     },
@@ -73,6 +74,17 @@ describe('Sandık açılış/kapanış istatistiği', () => {
     expect(el.querySelector('.sai-sekme--musteriler .sai-sayac')!.textContent).toContain('52');
     expect(el.querySelector('.sai-kirilim')!.textContent).toContain('elle 3 · otomatik 1 · geçmişten 1');
     expect(el.querySelectorAll('.sai-cubuklar li').length).toBe(2);
+  });
+
+  it('Grid kapanmaları ayrı gösterilir ve elle/geçmiş kapanma sayısından düşülür', () => {
+    const { c, el } = render();
+    // 12 kapanma − 3 toplu − 1 otomatik − 2 Grid = 6 elle/geçmiş
+    expect(c.elleGecmisKapanma()).toBe(6);
+    const kirilim = el.querySelector('.sai-kirilim')!.textContent!.replace(/\s+/g, ' ');
+    const ceviri = TestBed.inject(TranslationService);
+    expect(kirilim).toContain('otomatik 1 · ' + ceviri.translate('SANDIK_ISTATISTIK.GRIDDEN') + ' 2 · elle/geçmiş 6');
+    expect(ceviri.translate('SANDIK_ISTATISTIK.GRID_ACIKLAMA')).not.toBe('SANDIK_ISTATISTIK.GRID_ACIKLAMA');
+    expect(el.querySelector('.sai-ipucu')!.textContent).toContain(ceviri.translate('SANDIK_ISTATISTIK.GRID_ACIKLAMA'));
     expect(el.querySelector('.sai-en-cok .sai-tarih')!.textContent).toContain('23.10.2026');
     expect(el.querySelector('.sai-en-cok .sai-tarih')!.textContent).toContain('09:05');
   });

@@ -1,0 +1,71 @@
+// Araç ve şoför ekleme/düzenleme pencerelerinin ortak ekleri; pencerenin kendisi global tz-modal / tz-field kalıbıdır.
+.tp-hata {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--dangerColor) 25%, var(--borderColor));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dangerColor) 6%, var(--whiteColor));
+  color: color-mix(in srgb, var(--dangerColor) 85%, var(--blackColor));
+  font-size: 12.5px;
+  line-height: 1.5;
+
+  > i { font-size: 16px; }
+  strong { display: block; overflow-wrap: anywhere; }
+  ul { margin: 4px 0 0; padding-left: 18px; }
+  span { display: block; margin-top: 4px; }
+}
+
+.tz-field .tp-alan-hatasi {
+  color: var(--dangerColor);
+  font-weight: 600;
+}
+
+.tz-field .form-control[aria-invalid='true'],
+.tz-field .form-select[aria-invalid='true'] {
+  border-color: var(--dangerColor);
+}
+
+.tp-istege-bagli {
+  color: var(--bodyColor);
+  font-style: normal;
+  font-weight: 500;
+  opacity: .8;
+}
+
+// Aktif anahtarı: etiket solda, anahtar ve kısa açıklama aynı satır grubunda.
+.tp-anahtar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--borderColor);
+  border-radius: 10px;
+  cursor: pointer;
+
+  .form-check-input {
+    float: none;
+    flex: 0 0 auto;
+    width: 2.25em;
+    height: 1.25em;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  strong {
+    display: block;
+    color: var(--blackColor);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  small {
+    display: block;
+    color: var(--bodyColor);
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+}

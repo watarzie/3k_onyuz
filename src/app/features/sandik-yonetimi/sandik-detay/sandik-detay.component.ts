@@ -1,5 +1,5 @@
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
-import { Component, DestroyRef, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, signal, computed, OnInit, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe, NgClass } from '@angular/common';
@@ -19,6 +19,8 @@ import {
   SandikDurumOlayi, SandikDurumOlayTuru, sandikTarihMetni
 } from '../../../shared/models/index';
 import { SandikGeriAcComponent } from '../../../shared/components/sandik-geri-ac/sandik-geri-ac.component';
+import { SandikMalzemeleriPenceresiComponent } from '../../../shared/components/sandik-malzemeleri-penceresi/sandik-malzemeleri-penceresi.component';
+import { SandikMalzemeleriComponent } from '../../../shared/components/sandik-malzemeleri/sandik-malzemeleri.component';
 import { Birim, ProjeTipi } from '../../../core/constants/enums';
 import { projeTipiBaglami, rotaProjeTipi } from '../../../core/constants/proje-tipi';
 import { SandikTopluTasiComponent } from '../sandik-toplu-tasi/sandik-toplu-tasi.component';
@@ -30,7 +32,7 @@ import { YETKI } from '../../../core/constants/yetki-kodlari';
 @Component({
   selector: 'app-sandik-detay',
   standalone: true,
-  imports: [TranslatePipe, NgClass, DatePipe, FormsModule, RouterLink, StatusBadgeComponent, BreadcrumbComponent, SandikTopluTasiComponent, IslemlerMenusuComponent, SandikGeriAcComponent],
+  imports: [TranslatePipe, NgClass, DatePipe, FormsModule, RouterLink, StatusBadgeComponent, BreadcrumbComponent, SandikTopluTasiComponent, IslemlerMenusuComponent, SandikGeriAcComponent, SandikMalzemeleriPenceresiComponent, SandikMalzemeleriComponent],
   templateUrl: './sandik-detay.component.html',
   styleUrl: './sandik-detay.component.scss',
 })
@@ -95,6 +97,12 @@ export class SandikDetayComponent implements OnInit {
   ozellikYukseklik = signal<number | null>(null);
   ozellikNetKg = signal<number | null>(null);
   ozellikGrossKg = signal<number | null>(null);
+  /** Özellikler penceresindeki "Kullanılan malzemeler" düzenleyicisi (malzeme izniyle). */
+  private readonly ozellikMalzemeleri = viewChild(SandikMalzemeleriComponent);
+  /** Gömülü malzeme listesi kaydediliyor: pencere kapatılamaz (Vazgeç, × ve arka plan kilitli). */
+  readonly ozellikMalzemeKaydediliyor = computed(() => this.ozellikMalzemeleri()?.kaydediliyor() ?? false);
+  /** Kaydedilmemiş malzeme sorusu açık: ikinci kapatma isteği yeni soru açmaz. */
+  private ozellikKapatmaSoruluyor = false;
 
   // Ürün taşıma modal
   showTasiModal = signal(false);
@@ -140,6 +148,16 @@ export class SandikDetayComponent implements OnInit {
     const menuKod = this.route.snapshot.data['menuKod'] || YETKI.SANDIK.YONETIMI;
     return this.permissionService.canWrite(menuKod);
   });
+  /**
+   * Sandık malzemeleri (sandik-malzeme-kullanimi R görür, W girer): sandığı hazırlayan personel kullanılan malzemeyi
+   * buradan girer. Sunucu ayrıca sandığın proje tipinin 3K/sandık okumasını ister; bu ekranın rota izni (tipin sandık
+   * ya da 3K modülü) o kümededir.
+   */
+  canSeeMalzeme = computed(() => {
+    const menuKod = this.route.snapshot.data['menuKod'] || YETKI.SANDIK.YONETIMI;
+    return this.permissionService.hasAccess(YETKI.SANDIK.MALZEME_KULLANIMI) && this.permissionService.hasAccess(menuKod);
+  });
+  malzemePenceresiAcik = signal(false);
   canWriteSevk = computed(() => {
     const menuKod = this.route.snapshot.data['menuKod'] || YETKI.SANDIK.YONETIMI;
     return this.permissionService.canWrite(menuKod);
@@ -608,7 +626,28 @@ export class SandikDetayComponent implements OnInit {
     this.showOzellikModal.set(true);
   }
 
-  closeOzellikModal() {
+  /**
+   * Özellikler penceresini kapatır. Gömülü malzeme listesi ayrı kaydedilir: kayıt sürerken kapanmaz, kaydedilmemiş
+   * değişiklik varsa malzeme penceresindeki soruyla aynı soru sorulur.
+   */
+  async closeOzellikModal(): Promise<void> {
+    const malzeme = this.ozellikMalzemeleri();
+    if (this.ozellikKapatmaSoruluyor || malzeme?.kaydediliyor()) return;
+    if (malzeme?.degisti()) {
+      this.ozellikKapatmaSoruluyor = true;
+      try {
+        const onay = await this.confirmService.ask({
+          title: this.ts.translate('SANDIK_MALZEME.KAYDEDILMEMIS_BASLIK'),
+          message: this.ts.translate('SANDIK_MALZEME.KAYDEDILMEMIS_MESAJ'),
+          confirmText: this.ts.translate('SANDIK_MALZEME.KAYDEDILMEMIS_DUGME'),
+          cancelText: this.ts.translate('SANDIK_MALZEME.VAZGEC'),
+          type: 'warning',
+        });
+        if (!onay) return;
+      } finally {
+        this.ozellikKapatmaSoruluyor = false;
+      }
+    }
     this.showOzellikModal.set(false);
   }
 
@@ -653,7 +692,7 @@ export class SandikDetayComponent implements OnInit {
           this.toast.success(numaraDegisiyor
             ? `Sandık özellikleri güncellendi; numara ${mevcutNo} → ${yeniNo}.`
             : 'Sandık özellikleri güncellendi.');
-          this.closeOzellikModal();
+          void this.closeOzellikModal();
           this.loadSandik();
         } else {
           this.toast.error(res.error ?? 'Güncellenemedi.');

@@ -1,0 +1,197 @@
+<div class="tz-modal-backdrop" (click)="kapat()"></div>
+<!-- appTanimPenceresi: Tab pencere içinde döner, Esc kapatır, kapanınca odak pencereyi açan öğeye döner. -->
+<div appTanimPenceresi class="tz-modal tz-modal--xl gd-pencere" role="dialog" aria-modal="true"
+     aria-labelledby="gd-baslik" aria-describedby="gd-aciklama" tabindex="-1" (kapatIstendi)="kapat()">
+  <div class="tz-modal__header">
+    <span class="tz-modal__icon" aria-hidden="true"><i class="ri-history-line"></i></span>
+    <div class="tz-modal__title">
+      <h5 id="gd-baslik">{{ 'PROJE_MUDURU.DOLDUR.BASLIK' | translate }}</h5>
+      <p id="gd-aciklama">{{ 'PROJE_MUDURU.DOLDUR.ACIKLAMA' | translate }}</p>
+    </div>
+    <button type="button" class="tz-modal__close" [attr.aria-label]="'PROJE_MUDURU.KAPAT' | translate"
+            [disabled]="uygulaniyor()" (click)="kapat()">
+      <i class="ri-close-line" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div class="tz-modal__body gd-govde" [attr.aria-busy]="yukleniyor() || uygulaniyor()">
+    @if (yukleniyor()) {
+      <div class="gd-durum" role="status" data-yukleniyor>
+        <i class="ri-loader-4-line tz-spin" aria-hidden="true"></i>{{ 'PROJE_MUDURU.DOLDUR.ONIZLENIYOR' | translate }}
+      </div>
+    }
+    @if (onizlemeHatasi(); as mesaj) {
+      <div class="gd-hata" role="alert" data-onizleme-hatasi>
+        <i class="ri-error-warning-line" aria-hidden="true"></i><span>{{ mesaj }}</span>
+      </div>
+    }
+    @if (uygulamaHatasi(); as mesaj) {
+      <div class="gd-hata" role="alert" data-uygulama-hatasi>
+        <i class="ri-error-warning-line" aria-hidden="true"></i>
+        <span>
+          {{ mesaj }}
+          @if (cakisma()) {
+            <small class="d-block" data-cakisma>{{ 'PROJE_MUDURU.DOLDUR.CAKISMA_NOTU' | translate }}</small>
+          }
+        </span>
+      </div>
+    }
+
+    @switch (asama()) {
+      @case ('giris') {
+        <ul class="gd-bilgi" data-giris>
+          <li><i class="ri-eye-line" aria-hidden="true"></i>{{ 'PROJE_MUDURU.DOLDUR.BILGI_ONIZLEME' | translate }}</li>
+          <li><i class="ri-user-star-line" aria-hidden="true"></i>{{ 'PROJE_MUDURU.DOLDUR.BILGI_KAPSAM' | translate }}</li>
+          <li><i class="ri-stack-line" aria-hidden="true"></i>{{ 'PROJE_MUDURU.DOLDUR.BILGI_SINIR' | translate }}</li>
+        </ul>
+        <p class="tz-note gd-not" data-eslesmeyen>
+          <i class="ri-user-unfollow-line" aria-hidden="true"></i>{{ 'PROJE_MUDURU.DOLDUR.ESLESMEYEN' | translate }}
+        </p>
+        <p class="tz-note gd-not" data-uzun-surer>
+          <i class="ri-time-line" aria-hidden="true"></i>{{ 'PROJE_MUDURU.DOLDUR.UZUN_SURER' | translate }}
+        </p>
+      }
+      @case ('sonuc') {
+        @if (sonuc(); as s) {
+          <div class="gd-sonuc" data-sonuc>
+            <div class="gd-sonuc__kutu" data-ton="primary">
+              <strong data-guncellenen>{{ s.guncellenenProje }}</strong>
+              <span>{{ 'PROJE_MUDURU.DOLDUR.SONUC_GUNCELLENEN' | translate }}</span>
+            </div>
+            <div class="gd-sonuc__kutu" [attr.data-ton]="s.kalanAtanacak > 0 ? 'warning' : 'muted'">
+              <strong data-kalan>{{ s.kalanAtanacak }}</strong>
+              <span>{{ 'PROJE_MUDURU.DOLDUR.SONUC_KALAN' | translate }}</span>
+            </div>
+          </div>
+          @if (s.kalanAtanacak > 0) {
+            <p class="tz-note gd-not" data-kalan-notu>
+              <i class="ri-information-line" aria-hidden="true"></i>{{ 'PROJE_MUDURU.DOLDUR.KALAN_NOTU' | translate }}
+            </p>
+          } @else {
+            <p class="tz-note gd-not gd-not--basari" data-tamam>
+              <i class="ri-checkbox-circle-line" aria-hidden="true"></i>{{ 'PROJE_MUDURU.DOLDUR.SONUC_TAMAM' | translate }}
+            </p>
+          }
+        }
+      }
+      @default {
+        @if (onizleme(); as o) {
+          <!-- Özet hapları bütün aday kümeden sayılır; hap aynı zamanda sunucu taraflı durum süzgecidir. -->
+          <div class="gd-ozet" role="group" [attr.aria-label]="'PROJE_MUDURU.DOLDUR.SUZGEC_ETIKET' | translate">
+            @for (h of ozetHaplari(); track h.anahtar) {
+              <button type="button" class="gd-hap" [attr.data-ton]="h.ton" [attr.data-durum]="h.durum ?? 'tumu'"
+                      [class.is-secili]="durum() === h.durum" [attr.aria-pressed]="durum() === h.durum"
+                      [disabled]="uygulaniyor()" (click)="durumSec(h.durum)">
+                <strong>{{ h.sayi }}</strong><span>{{ h.anahtar | translate }}</span>
+              </button>
+            }
+          </div>
+          <p class="gd-ipucu">{{ 'PROJE_MUDURU.DOLDUR.SUZGEC_IPUCU' | translate }}</p>
+
+          @if (satirlar().length > 0) {
+            <div class="table-responsive gd-tablo-kap">
+              <table class="table align-middle mb-0 gd-tablo">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ 'PROJE_MUDURU.DOLDUR.KOLON_PROJE' | translate }}</th>
+                    <th scope="col">{{ 'PROJE_MUDURU.DOLDUR.KOLON_TIP' | translate }}</th>
+                    <th scope="col">{{ 'PROJE_MUDURU.DOLDUR.KOLON_DURUM' | translate }}</th>
+                    <th scope="col">{{ 'PROJE_MUDURU.DOLDUR.KOLON_KAYNAK' | translate }}</th>
+                    <th scope="col">{{ 'PROJE_MUDURU.DOLDUR.KOLON_OKUNAN' | translate }}</th>
+                    <th scope="col">{{ 'PROJE_MUDURU.DOLDUR.KOLON_KULLANICI' | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (g of satirlar(); track g.satir.projeId) {
+                    <tr [attr.data-proje]="g.satir.projeId">
+                      <td class="gd-proje" [attr.data-label]="'PROJE_MUDURU.DOLDUR.KOLON_PROJE' | translate">
+                        {{ g.satir.projeNo }}
+                      </td>
+                      <td [attr.data-label]="'PROJE_MUDURU.DOLDUR.KOLON_TIP' | translate">{{ g.tipAnahtari | translate }}</td>
+                      <td [attr.data-label]="'PROJE_MUDURU.DOLDUR.KOLON_DURUM' | translate">
+                        <span class="gd-rozet" [attr.data-ton]="g.ton">{{ g.durumAnahtari | translate }}</span>
+                      </td>
+                      <td [attr.data-label]="'PROJE_MUDURU.DOLDUR.KOLON_KAYNAK' | translate">
+                        @if (g.kaynakAnahtari; as k) { {{ k | translate }} } @else { <span class="gd-yok">—</span> }
+                      </td>
+                      <td class="gd-metin" [attr.data-label]="'PROJE_MUDURU.DOLDUR.KOLON_OKUNAN' | translate">
+                        @if (g.satir.okunanAd) { {{ g.satir.okunanAd }} } @else { <span class="gd-yok">—</span> }
+                      </td>
+                      <td class="gd-metin" [attr.data-label]="'PROJE_MUDURU.DOLDUR.KOLON_KULLANICI' | translate"
+                          data-kullanici>
+                        @if (g.satir.kullaniciAdSoyad) {
+                          {{ g.satir.kullaniciAdSoyad }}
+                          @if (g.eslesmeAnahtari; as e) {
+                            <span class="gd-eslesme" [attr.data-eslesme]="g.satir.eslesme">{{ e | translate }}</span>
+                          }
+                        } @else {
+                          <span class="gd-yok">—</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <app-server-pager [pageNumber]="o.satirlar.pageNumber" [pageSize]="o.satirlar.pageSize"
+              [totalCount]="o.satirlar.totalCount" [totalPages]="o.satirlar.totalPages"
+              [hasPreviousPage]="o.satirlar.hasPreviousPage" [hasNextPage]="o.satirlar.hasNextPage"
+              [pageSizeOptions]="SAYFA_BOYUTLARI" (pageChange)="sayfaDegisti($event)"
+              (pageSizeChange)="boyutDegisti($event)" />
+          } @else {
+            <p class="gd-bos" data-bos>{{ 'PROJE_MUDURU.DOLDUR.BOS' | translate }}</p>
+          }
+
+          @if (atanacak() === 0) {
+            <p class="tz-note gd-not" data-atanacak-yok>
+              <i class="ri-information-line" aria-hidden="true"></i>{{ 'PROJE_MUDURU.DOLDUR.ATANACAK_YOK' | translate }}
+            </p>
+          }
+        }
+      }
+    }
+  </div>
+
+  <div class="tz-modal__footer gd-altlik">
+    <button type="button" class="tz-btn" data-kapat [disabled]="uygulaniyor()" (click)="kapat()">
+      {{ (asama() === 'giris' ? 'PROJE_MUDURU.VAZGEC' : 'PROJE_MUDURU.KAPAT') | translate }}
+    </button>
+    @switch (asama()) {
+      @case ('giris') {
+        <button type="button" class="tz-btn tz-btn--primary" data-onizleme-al [disabled]="yukleniyor()"
+                (click)="onizlemeyiAl()">
+          @if (yukleniyor()) {
+            <i class="ri-loader-4-line tz-spin" aria-hidden="true"></i>{{ 'PROJE_MUDURU.DOLDUR.ONIZLENIYOR' | translate }}
+          } @else {
+            <i class="ri-eye-line" aria-hidden="true"></i>{{ 'PROJE_MUDURU.DOLDUR.ONIZLEME_AL' | translate }}
+          }
+        </button>
+      }
+      @case ('sonuc') {
+        @if ((sonuc()?.kalanAtanacak ?? 0) > 0) {
+          <button type="button" class="tz-btn tz-btn--primary" data-kalan-devam [disabled]="yukleniyor()"
+                  (click)="onizlemeyiAl()">
+            <i class="ri-refresh-line" aria-hidden="true"></i>{{ kalanDugmesi() }}
+          </button>
+        }
+      }
+      @default {
+        <button type="button" class="tz-btn" data-yeniden-al
+                [disabled]="yukleniyor() || uygulaniyor()" (click)="onizlemeyiAl()">
+          <i class="ri-refresh-line" aria-hidden="true"></i>{{ 'PROJE_MUDURU.DOLDUR.ONIZLEME_YENIDEN' | translate }}
+        </button>
+        <!-- 409 sonrası aynı düğme aynı planla "Tekrar dene" olur; tek birincil düğme budur. -->
+        <button type="button" class="tz-btn tz-btn--primary" data-uygula [attr.data-tekrar]="cakisma() || null"
+                [disabled]="!uygulanabilir()" (click)="uygula()">
+          @if (uygulaniyor()) {
+            <i class="ri-loader-4-line tz-spin" aria-hidden="true"></i>{{ 'PROJE_MUDURU.DOLDUR.UYGULANIYOR' | translate }}
+          } @else if (cakisma()) {
+            <i class="ri-restart-line" aria-hidden="true"></i>{{ 'PROJE_MUDURU.DOLDUR.TEKRAR_DENE' | translate }}
+          } @else {
+            <i class="ri-check-double-line" aria-hidden="true"></i>{{ uygulaDugmesi() }}
+          }
+        </button>
+      }
+    }
+  </div>
+</div>

@@ -10,6 +10,7 @@ import { ToastService } from '../../../core/services/toast.service';
 import { ConfirmService } from '../../../core/services/confirm.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AmbalajProjeOzetDto, AmbalajUretimPlanDto } from '../../../shared/models';
+import { AMBALAJ_YETKI } from '../../../core/constants/yetki-kodlari';
 
 describe('Ambalaj FB listesinden proje tamamlama ve Üretimi Tamamlanan sekmesi', () => {
   let api: jasmine.SpyObj<AmbalajService>;
@@ -27,8 +28,8 @@ describe('Ambalaj FB listesinden proje tamamlama ve Üretimi Tamamlanan sekmesi'
 
   beforeEach(() => {
     allowed.clear();
-    // Proje kaynak sandıklı olduğundan sunucu kaynak müdahalesi yazma iznini de ister (ön yüz aynası).
-    ['ambalaj-durum-duzenle', 'ambalaj-uretimi-tamamla', 'ambalaj-durumu-geri-al', 'ambalaj-uretimi-yeniden-ac', 'ambalaj-kaynak-mudahalesi'].forEach((x) => allowed.add(x));
+    // Tamamlama Üretim W, tamamlanmayı geri alma ayrıca kritik işlem W ister; kaynak müdahalesi de Üretim W'dir.
+    [AMBALAJ_YETKI.SekmeUretim, AMBALAJ_YETKI.SekmeOzelSandik, AMBALAJ_YETKI.KritikIslem].forEach((x) => allowed.add(x));
     api = jasmine.createSpyObj('AmbalajService', ['getProjeler', 'projeUretimDurumu', 'getIcSandikSablonlari', 'getTalepEdenKullanicilar', 'getProjeSandikSecenekleri', 'getPlan']);
     api.getProjeler.and.returnValue(of({ isSuccess: true, value: sayfa }));
     api.projeUretimDurumu.and.returnValue(of({ isSuccess: true, value: { projeId: 7, degisenKayit: 2, projeDurumu: 3 } }));
@@ -37,6 +38,8 @@ describe('Ambalaj FB listesinden proje tamamlama ve Üretimi Tamamlanan sekmesi'
     api.getProjeSandikSecenekleri.and.returnValue(of({ isSuccess: true, value: [
       { id: 61, sandikNo: '6', ad: 'Kaynak', boy: 1000, en: 800, yukseklik: 600, sandikTipi: 'Ahşap Kapalı' },
     ] }));
+    const yasamDongusu = jasmine.createSpyObj('AmbalajYasamDongusuService', ['formlar', 'rapor']);
+    yasamDongusu.formlar.and.returnValue(of({ isSuccess: true, value: [] }));
     confirm = jasmine.createSpyObj('ConfirmService', ['ask', 'askWithReason']);
     confirm.ask.and.returnValue(Promise.resolve(true));
     confirm.askWithReason.and.returnValue(Promise.resolve(''));
@@ -45,7 +48,8 @@ describe('Ambalaj FB listesinden proje tamamlama ve Üretimi Tamamlanan sekmesi'
       providers: [
         provideRouter([]),
         { provide: AmbalajService, useValue: api },
-        { provide: AmbalajYasamDongusuService, useValue: jasmine.createSpyObj('AmbalajYasamDongusuService', ['formlar', 'rapor']) },
+        // Plan çekmecesindeki yaşam döngüsü, Üretim R ile form sürümlerini okur.
+        { provide: AmbalajYasamDongusuService, useValue: yasamDongusu },
         { provide: ProjeService, useValue: { getProjeDropdownListesi: () => of({ isSuccess: true, value: [] }) } },
         { provide: ConfirmService, useValue: confirm },
         { provide: PermissionService, useValue: { loaded: () => true, hasAccess: (k: string) => allowed.has(k), canWrite: (k: string) => allowed.has(k) } },
@@ -100,20 +104,52 @@ describe('Ambalaj FB listesinden proje tamamlama ve Üretimi Tamamlanan sekmesi'
     fixture.detectChanges();
     expect(confirm.askWithReason).toHaveBeenCalled();
     expect(api.projeUretimDurumu).toHaveBeenCalledWith(7, true, '');
-    expect(c.projeTamamlanabilir({ ...proje, tamamlananSandikAdedi: 3 })).toBeFalse();
-    allowed.delete('ambalaj-uretimi-tamamla');
-    expect(c.projeTamamlanabilir(proje)).toBeFalse();
+    expect(c.projeTamamlamaGorunur({ ...proje, tamamlananSandikAdedi: 3 })).toBeFalse();
   }));
 
-  it('kaynak müdahalesi izni yoksa Tamamla görünür ama devre dışıdır; nedeni ipucunda yazılır', () => {
-    allowed.delete('ambalaj-kaynak-mudahalesi');
+  it('Üretim W yoksa Tamamla görünmez (Üretim R yalnız listeyi açar)', () => {
+    allowed.clear();
+    const okuma = TestBed.inject(PermissionService) as unknown as { hasAccess: (k: string) => boolean };
+    okuma.hasAccess = (k: string) => k === AMBALAJ_YETKI.SekmeUretim;
     const { fixture, c, el } = setup();
-    const buton = islem(fixture, el, 'Üretimi tamamla');
-    expect(buton).toBeDefined();
-    expect(buton!.disabled).toBeTrue();
-    expect(buton!.title).toContain('kaynak müdahalesi');
-    expect(c.projeTamamlanabilir(proje)).toBeFalse();
-    expect(api.projeUretimDurumu).not.toHaveBeenCalled();
+    expect(api.getProjeler).toHaveBeenCalled();
+    expect(c.projeTamamlamaGorunur(proje)).toBeFalse();
+    expect(islem(fixture, el, 'Üretimi tamamla')).toBeUndefined();
+  });
+
+  it('tamamlanmayı geri alma Üretim W ve kritik işlem W ister', () => {
+    allowed.delete(AMBALAJ_YETKI.KritikIslem);
+    const { fixture, c, el } = setup();
+    c.aktifKuyrukDegistir('tamamlanan');
+    fixture.detectChanges();
+    expect(c.projeGeriAlinabilir()).toBeFalse();
+    expect(islem(fixture, el, 'Tamamlanmayı geri al')).toBeUndefined();
+  });
+
+  it('liste sekmeleri sekme R izniyle görünür; Üretim R yoksa açılış sekmesi Özel Sandıklar olur', () => {
+    const sekmeler = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('.production-queues button')).map((b) => b.textContent!.trim());
+    const tam = setup();
+    expect(sekmeler(tam.el)).toEqual(['Normal Projeler', 'Üretimi Tamamlanan', 'Özel Sandıklar']);
+
+    allowed.delete(AMBALAJ_YETKI.SekmeUretim);
+    api.getProjeler.calls.reset();
+    (api as unknown as { getBagimsizSandiklar: jasmine.Spy }).getBagimsizSandiklar = jasmine
+      .createSpy('getBagimsizSandiklar')
+      .and.returnValue(of({ isSuccess: true, value: { items: [], pageNumber: 1, pageSize: 25, totalCount: 0, totalPages: 0 } }));
+    const ozel = setup();
+    expect(sekmeler(ozel.el)).toEqual(['Özel Sandıklar']);
+    expect(ozel.c.aktifKuyruk()).toBe('ozel');
+    expect(api.getProjeler).not.toHaveBeenCalled();
+  });
+
+  it('hiçbir liste sekmesi okunamıyorsa liste istenmez, boş durum gösterilir', () => {
+    allowed.clear();
+    const { el } = setup();
+    expect(api.getProjeler).not.toHaveBeenCalled();
+    expect(api.getIcSandikSablonlari).not.toHaveBeenCalled();
+    expect(el.querySelector('.production-queues button')).toBeNull();
+    expect(el.querySelector('.ambalaj-sekme-yok')!.textContent).toContain('görüntüleme izniniz olan bir liste yok');
   });
 
   it('tamamlama reddindeki engelleyen sandıklar plan çekmecesinde vurgulanır (707-02)', fakeAsync(() => {

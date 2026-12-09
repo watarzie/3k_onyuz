@@ -8,6 +8,9 @@
   </div>
 </div>
 
+<!-- "Excel'den yük yükle" düğmelerinin açtığı gizli dosya seçicisi; seçimden sonra sıfırlanır (aynı dosya yeniden seçilebilir). -->
+<input #excelGirdi type="file" class="d-none ys-excel-girdi" accept=".xlsx" tabindex="-1" aria-hidden="true" (change)="excelSecildi($event)" />
+
 @if (yukleniyor()) {
   <div class="yp-yukleniyor"><span class="spinner-border spinner-border-sm"></span> Yükleniyor…</div>
 } @else {
@@ -27,7 +30,8 @@
         <h3 id="ys-projeler-baslik">Projeler
           <span class="yp-rozet" [attr.data-ton]="projeler().length ? 'primary' : 'muted'">{{ projeler().length }} proje seçili</span>
         </h3>
-        <p>Simülasyona girecek projeleri seçin; projelerin bütün sandıkları (sevk edilmişler dahil) yük listesine gelir.</p>
+        <p>Simülasyona girecek projeleri seçin; projelerin bütün sandıkları (sevk edilmişler dahil) yük listesine gelir.
+          Proje seçimi isteğe bağlıdır: yükler yalnız Excel'den ya da elle de girilebilir.</p>
       </div>
     </header>
 
@@ -127,7 +131,7 @@
             <small class="ys-guncelleme" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Yük listesi güncelleniyor…</small>
           }
         </h3>
-        <p>Hangi yükün hesaba gireceğini ve istif izinlerini burada düzenleyin.</p>
+        <p>Yükleri Excel'den toplu yükleyin ya da elle ekleyin; hangi yükün hesaba gireceğini ve istif izinlerini burada düzenleyin.</p>
       </div>
     </header>
 
@@ -136,12 +140,16 @@
         <div class="yp-bos-durum">
           <span class="yp-bos-durum__ikon" aria-hidden="true"><i class="ri-inbox-2-line"></i></span>
           <h4>Henüz yük yok</h4>
-          <p>Proje seçince sandıklar burada listelenir.@if (yazabilir()) { Sistemde olmayan bir yükü de elle ekleyebilirsiniz.}</p>
-          @if (yazabilir()) {
+          <p>Proje seçince sandıklar burada listelenir.@if (yazabilir()) { Proje seçmeden de yükleri şablona göre Excel'den toplu yükleyebilir ya da elle ekleyebilirsiniz.}</p>
+          @if (yazabilir() || okuyabilir()) {
             <div class="yp-bos-durum__islemler">
-              <button type="button" class="tz-btn ys-elle-ekle" [disabled]="kilitli()" (click)="elleEkle()">
-                <i class="ri-add-circle-line tz-ico-primary" aria-hidden="true"></i>Elle yük ekle
-              </button>
+              @if (yazabilir()) {
+                <button type="button" class="tz-btn ys-elle-ekle" [disabled]="kilitli()" (click)="elleEkle()">
+                  <i class="ri-add-circle-line tz-ico-primary" aria-hidden="true"></i>Elle yük ekle
+                </button>
+                <ng-container [ngTemplateOutlet]="excelDugmesi" />
+              }
+              <ng-container [ngTemplateOutlet]="sablonDugmesi" />
             </div>
           }
         </div>
@@ -166,7 +174,7 @@
           <div class="yp-sayac" [attr.data-ton]="sayaclar().veriEksik ? 'warning' : 'muted'"><small>Veri eksik (hesaplanmaz)</small><strong>{{ sayaclar().veriEksik }}</strong></div>
           <div class="yp-sayac" data-ton="muted"><small>Hariç tutulan</small><strong>{{ sayaclar().haricTutulan }}</strong></div>
           @if (elleYukVar()) {
-            <div class="yp-sayac ys-sayac-elle" data-ton="primary"><small>Elle eklenen</small><strong>{{ elleBirimSayisi() }}</strong></div>
+            <div class="yp-sayac ys-sayac-elle" data-ton="primary"><small>{{ excelBirimSayisi() ? 'Elle / Excel eklenen' : 'Elle eklenen' }}</small><strong>{{ elleBirimSayisi() }}</strong></div>
           }
         </div>
 
@@ -201,11 +209,17 @@
                 <i class="ri-list-settings-line tz-ico-primary" aria-hidden="true"></i>Toplu izin düzenle
               </button>
             </div>
-            <!-- Elle yük ekle eski yerinde: araç çubuğunun altında, solda kendi satırında. -->
+          }
+          @if (yazabilir() || okuyabilir()) {
+            <!-- Elle yük ekle eski yerinde: araç çubuğunun altında, solda kendi satırında; Excel düğmeleri yanında. -->
             <div class="ys-cubuk__satir">
-              <button type="button" class="tz-btn ys-elle-ekle" [disabled]="kilitli()" (click)="elleEkle()">
-                <i class="ri-add-circle-line tz-ico-primary" aria-hidden="true"></i>Elle yük ekle
-              </button>
+              @if (yazabilir()) {
+                <button type="button" class="tz-btn ys-elle-ekle" [disabled]="kilitli()" (click)="elleEkle()">
+                  <i class="ri-add-circle-line tz-ico-primary" aria-hidden="true"></i>Elle yük ekle
+                </button>
+                <ng-container [ngTemplateOutlet]="excelDugmesi" />
+              }
+              <ng-container [ngTemplateOutlet]="sablonDugmesi" />
             </div>
           }
         </div>
@@ -247,7 +261,8 @@
                     <div class="ys-kod__ust">
                       <strong>{{ g.satir.kod }}</strong>
                       @if (g.satir.birimSayisi > 1) { <small class="ys-kod__birim"> {{ g.satir.birimNo }}/{{ g.satir.birimSayisi }}</small> }
-                      @if (g.elle) { <span class="yp-rozet ys-rozet-elle" title="Elle eklenen yük (sistemde olmayan)"><i class="ri-hand" aria-hidden="true"></i>Elle</span> }
+                      @if (g.excel) { <span class="yp-rozet ys-rozet-elle ys-rozet-excel" title="Excel'den yüklenen yük (sistemde olmayan)"><i class="ri-file-excel-2-line" aria-hidden="true"></i>Excel</span> }
+                      @else if (g.elle) { <span class="yp-rozet ys-rozet-elle" title="Elle eklenen yük (sistemde olmayan)"><i class="ri-hand" aria-hidden="true"></i>Elle</span> }
                     </div>
                     @if (g.satir.aciklama) { <small class="yp-ipucu d-block">{{ g.satir.aciklama }}</small> }
                     @if (g.satir.ozelTasimaNotu) { <small class="yp-not d-block"><i class="ri-alert-line" aria-hidden="true"></i> {{ g.satir.ozelTasimaNotu }}</small> }
@@ -298,8 +313,11 @@
         </div>
         <ul class="ys-lejant" aria-label="Tablo açıklamaları">
           <li><span class="ys-lejant__cizgi" aria-hidden="true"></span>Alt çizgili hücre elle değiştirilmiş izindir; hesapta korunur.</li>
-          @if (elleYukVar()) {
+          @if (elleBirimSayisi() > excelBirimSayisi()) {
             <li><span class="yp-rozet ys-rozet-elle" aria-hidden="true"><i class="ri-hand"></i>Elle</span>Sistemde olmayan, bu ekranda girilen yük; proje seçimi değişse de listede kalır.</li>
+          }
+          @if (excelBirimSayisi()) {
+            <li><span class="yp-rozet ys-rozet-elle ys-rozet-excel" aria-hidden="true"><i class="ri-file-excel-2-line"></i>Excel</span>Excel'den yüklenen yük; elle yük gibi kalemle düzenlenir.</li>
           }
           <li><i class="ri-ruler-line" aria-hidden="true"></i>Ölçüsü ya da ağırlığı girilmemiş sandık hesaba girmez; sandık kaydında tamamlanınca listeye güncel gelir.</li>
           <li><i class="ri-forbid-2-line" aria-hidden="true"></i>Yan yatırma ve ters çevirme her zaman yasaktır.</li>
@@ -323,7 +341,7 @@
       } @else {
         <span class="ys-hesap__ikon" aria-hidden="true"><i class="ri-calculator-line"></i></span>
         <div class="ys-hesap__metin"><strong>Hesaplamaya hazır</strong>
-          <small>{{ sayaclar().hesaplanabilir }} yük hesaplanacak@if (elleYukVar()) { ({{ elleBirimSayisi() }} elle eklenen dahil)}; sonuç ve PDF raporları aşağıda açılır.</small></div>
+          <small>{{ sayaclar().hesaplanabilir }} yük hesaplanacak@if (elleYukVar()) { ({{ elleBirimSayisi() }} {{ elleAdi() }} dahil)}; sonuç ve PDF raporları aşağıda açılır.</small></div>
       }
     </div>
     <div class="ys-hesap__islem">
@@ -368,7 +386,7 @@
     }
 
     <app-plan-yerlesim class="d-block" [plan]="p" [yazabilir]="yazabilir()" [kaydedilmemis]="degisti()"
-                       [hesaplaniyor]="hesaplaniyor()" (elleKaydedildi)="elleKaydedildi($event)"
+                       [hesaplaniyor]="hesaplaniyor() || excelInceleniyor()" (elleKaydedildi)="elleKaydedildi($event)"
                        (duzenlemeDegisti)="elleDuzenleme.set($event)" />
   }
 }
@@ -535,6 +553,90 @@
       <button type="button" class="tz-btn tz-btn--primary ys-elle-kaydet" (click)="elleKaydet()">
         <i class="ri-check-line" aria-hidden="true"></i> {{ f.grupNo === null ? 'Ekle' : 'Güncelle' }}
       </button>
+    </div>
+  </div>
+}
+
+<!-- Yükler bölümündeki Excel düğmeleri (boş durum ve araç çubuğu aynı düğmeyi kullanır). -->
+<ng-template #excelDugmesi>
+  <button type="button" class="tz-btn tz-btn--primary ys-excel-yukle" [disabled]="kilitli() || excelInceleniyor()" (click)="excelSec()">
+    @if (excelInceleniyor()) {
+      <i class="ri-loader-4-line tz-spin" aria-hidden="true"></i>Dosya inceleniyor…
+    } @else {
+      <i class="ri-file-excel-2-line" aria-hidden="true"></i>Excel'den yük yükle
+    }
+  </button>
+</ng-template>
+<ng-template #sablonDugmesi>
+  <button type="button" class="tz-btn ys-sablon" [disabled]="sablonIndiriliyor()" (click)="sablonIndir()">
+    <i [class]="sablonIndiriliyor() ? 'ri-loader-4-line tz-spin' : 'ri-download-2-line tz-ico-success'" aria-hidden="true"></i>Şablon indir
+  </button>
+</ng-template>
+
+<!-- Sorunlu Excel dosyası: satır numaralı sorunlar; hepsi ya da hiçbiri, listeye hiçbir yük eklenmedi. -->
+@if (excelSorunlari(); as sorunlar) {
+  <div class="tz-modal-backdrop" (click)="excelSorunlari.set(null)"></div>
+  <div class="tz-modal tz-modal--lg ys-excel-sorunlar" data-ton="danger" role="dialog" aria-modal="true" aria-labelledby="excel-sorun-baslik">
+    <div class="tz-modal__header">
+      <span class="tz-modal__icon" aria-hidden="true"><i class="ri-file-warning-line"></i></span>
+      <div class="tz-modal__title">
+        <!-- Sayı yazılmaz: uzun listede sunucu ilk sorunları ve "… ve N sorun daha." özetini döndürür. -->
+        <h5 id="excel-sorun-baslik">Excel dosyasında sorun var</h5>
+        <p>Hiçbir yük eklenmedi; aşağıdaki sorunları düzeltip dosyayı yeniden yükleyin.</p>
+      </div>
+      <button type="button" class="tz-modal__close" (click)="excelSorunlari.set(null)" aria-label="Kapat"><i class="ri-close-line" aria-hidden="true"></i></button>
+    </div>
+    <div class="tz-modal__body">
+      <div class="yp-tablo-sarmal ys-sorun-tablo">
+        <table class="yp-tablo">
+          <thead><tr><th class="yp-sayi">Satır</th><th>Kod</th><th>Sorun</th></tr></thead>
+          <tbody>
+            @for (s of sorunlar; track $index) {
+              <!-- Metinler yalnız interpolasyonla gösterilir (hücre içeriği taşıyabilir, "…" ile kesilmiş olabilir). -->
+              @if (s.satir === null) {
+                <!-- Dosya düzeyindeki sorun ya da "… ve N sorun daha." özeti: mesaj tam genişlikte. -->
+                <tr class="ys-sorun-genel"><td class="yp-sayi">—</td><td class="ys-sorun-mesaj" colspan="2">@if (s.kod) {<strong>{{ s.kod }}</strong>: }{{ s.mesaj }}</td></tr>
+              } @else {
+                <tr><td class="yp-sayi">{{ s.satir }}</td><td class="ys-sorun-kod">{{ s.kod ?? '—' }}</td><td class="ys-sorun-mesaj">{{ s.mesaj }}</td></tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="tz-modal__footer">
+      <button type="button" class="tz-btn" (click)="excelSorunlari.set(null)">Kapat</button>
+      <button type="button" class="tz-btn tz-btn--primary" (click)="excelSec()"><i class="ri-file-excel-2-line" aria-hidden="true"></i> Düzeltilmiş dosyayı yükle</button>
+    </div>
+  </div>
+}
+
+<!-- Listede elle ya da Excel yükü varken gelen dosya: üç seçenek. Sistemdeki proje sandıklarına dokunulmaz. -->
+@if (bekleyenExcel()) {
+  <div class="tz-modal-backdrop" (click)="excelKarar('vazgec')"></div>
+  <div class="tz-modal ys-excel-karar" data-ton="info" role="dialog" aria-modal="true" aria-labelledby="excel-karar-baslik">
+    <div class="tz-modal__header">
+      <span class="tz-modal__icon" aria-hidden="true"><i class="ri-file-excel-2-line"></i></span>
+      <div class="tz-modal__title">
+        <h5 id="excel-karar-baslik">Excel'deki yükler</h5>
+        <p>Dosyada {{ bekleyenExcelBirimSayisi() }} yük var; listede {{ elleBirimSayisi() }} elle ya da Excel'den eklenmiş yük bulunuyor.</p>
+      </div>
+      <button type="button" class="tz-modal__close" (click)="excelKarar('vazgec')" aria-label="Vazgeç"><i class="ri-close-line" aria-hidden="true"></i></button>
+    </div>
+    <div class="tz-modal__body">
+      <ul class="ys-excel-secenekler">
+        <li><strong>Mevcutların yerine koy</strong><span>Listedeki elle ve Excel'den eklenen yükler kaldırılır, dosyadakiler eklenir.</span></li>
+        <li><strong>Ekle</strong><span>Dosyadaki yükler listedekilerin sonuna eklenir.</span></li>
+      </ul>
+      <div class="tz-note mb-0">
+        <i class="ri-information-line" aria-hidden="true"></i>
+        <span>Sistemdeki proje sandıkları değişmez. Yükler eklenince hemen hesaplanır.</span>
+      </div>
+    </div>
+    <div class="tz-modal__footer">
+      <button type="button" class="tz-btn ys-excel-vazgec" (click)="excelKarar('vazgec')">Vazgeç</button>
+      <button type="button" class="tz-btn ys-excel-ekle" (click)="excelKarar('ekle')"><i class="ri-add-line tz-ico-primary" aria-hidden="true"></i> Ekle</button>
+      <button type="button" class="tz-btn tz-btn--primary ys-excel-yerine" (click)="excelKarar('yerine')"><i class="ri-swap-line" aria-hidden="true"></i> Mevcutların yerine koy</button>
     </div>
   </div>
 }

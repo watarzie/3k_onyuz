@@ -13,6 +13,14 @@ import {
   viewChild,
 } from '@angular/core';
 
+/** Panelin sabit konumu (px); `top` ya da `bottom` doludur. */
+export interface PanelKonumu {
+  readonly top: number | null;
+  readonly bottom: number | null;
+  readonly left: number;
+  readonly maxHeight: number;
+}
+
 /**
  * Satır işlemlerini tek "İşlemler" düğmesinde toplayan açılır menü (G5). İşlemler içerik olarak verilir ve
  * her biri kendi izin kontrolünü (`*appCanWrite`, `@if (...)`) korur. Menü paneli `position: fixed` ile
@@ -47,7 +55,9 @@ import {
       role="menu"
       [class.acik]="acik()"
       [style.top.px]="konum()?.top"
+      [style.bottom.px]="konum()?.bottom"
       [style.left.px]="konum()?.left"
+      [style.max-height.px]="konum()?.maxHeight"
     >
       <ng-content />
     </div>
@@ -66,7 +76,11 @@ export class IslemlerMenusuComponent implements AfterViewInit {
    */
   readonly buyuk = input(false);
   readonly acik = signal(false);
-  readonly konum = signal<{ top: number; left: number } | null>(null);
+  /**
+   * Sabit konum: aşağı açılırken `top`, yukarı açılırken `bottom` dolu (diğeri null, stil kaldırılır). `maxHeight`
+   * açılan taraftaki boşluktur; panel ondan uzunsa kendi içinde kayar, pencereden taşmaz.
+   */
+  readonly konum = signal<PanelKonumu | null>(null);
   /** Projeksiyonla gelen bütün işlemler gizlendiyse tetikleyici de gizlenir. */
   readonly bos = signal(false);
   private readonly tetik = viewChild.required<ElementRef<HTMLButtonElement>>('tetik');
@@ -106,9 +120,19 @@ export class IslemlerMenusuComponent implements AfterViewInit {
     const yukseklik = Math.min(ogeSayisi * 38 + 12, window.innerHeight - 16);
     const genislik = IslemlerMenusuComponent.PANEL_GENISLIGI;
     const left = Math.min(Math.max(8, kutu.right - genislik), window.innerWidth - genislik - 8);
-    const asagi = kutu.bottom + 4 + yukseklik <= window.innerHeight - 8;
-    const top = asagi ? kutu.bottom + 4 : Math.max(8, kutu.top - yukseklik - 4);
-    this.konum.set({ top, left });
+    // Tetikleyiciyle arada 4 px, pencere kenarıyla en az 8 px kalır.
+    const altBosluk = Math.max(0, window.innerHeight - kutu.bottom - 12);
+    const ustBosluk = Math.max(0, kutu.top - 12);
+    // Yükseklik tahminidir (gerçek öğe yüksekliği ve aralığı stile bağlıdır); yalnız yönü seçer. Önce aşağı, sığmazsa
+    // yukarı, iki yöne de sığmıyorsa boşluğu büyük olan yöne açılır. Yukarı açılan panel alt kenarından tetikleyiciye
+    // tutturulur; tahmin düşük kalsa da `maxHeight` paneli açıldığı taraftaki boşlukla sınırlar, panel kendi içinde
+    // kayar ve ilk öğeler pencere dışına taşmaz.
+    const asagi = yukseklik <= altBosluk || (yukseklik > ustBosluk && altBosluk >= ustBosluk);
+    this.konum.set(
+      asagi
+        ? { top: kutu.bottom + 4, bottom: null, left, maxHeight: altBosluk }
+        : { top: null, bottom: window.innerHeight - kutu.top + 4, left, maxHeight: ustBosluk },
+    );
     this.acik.set(true);
   }
 

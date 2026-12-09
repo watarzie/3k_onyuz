@@ -34,6 +34,7 @@
             <tr>
               <th>{{ 'LABELS.SANDIK_NO' | translate }}</th>
               <th>{{ 'LABELS.durumMetni' | translate }}</th>
+              <th class="sl-olcu-baslik" [title]="'LABELS.OLCU_IPUCU' | translate">{{ 'LABELS.OLCU' | translate }}</th>
               <th>Ürün Sayısı</th>
               <th>Kapanma</th>
               <th>{{ 'LABELS.LOKASYON' | translate }}</th>
@@ -41,10 +42,12 @@
             </tr>
           </thead>
           <tbody>
-            @for (s of filteredSandiklar(); track s.id) {
+            @for (satir of filteredSandiklar(); track satir.s.id) {
+              @let s = satir.s;
               <tr>
                 <td class="fw-semibold">{{ s.sandikNo }}</td>
                 <td><app-status-badge [status]="getEtkinDurumMetni(s)" [label]="getEtkinDurumLabel(s)" /></td>
+                <td class="sl-olcu" data-sandik-olcu>{{ satir.olcu ?? '—' }}</td>
                 <td>
                   <span class="badge bg-secondary-subtle text-secondary">{{ s.urunSayisi }}</span>
                   @if (sandikEksikMetni(s); as eksik) {

@@ -43,6 +43,25 @@ export const API = {
     SEVK_TARIHI_GUNCELLE: `${BASE}/proje/sevk-tarihi-guncelle`,
     FOTOGRAF_BAGLANTILARI: (id: number) => `${BASE}/proje/${id}/fotograf-baglantilari`,
     FOTOGRAF_BAGLANTISI: (id: number, baglantiId: number) => `${BASE}/proje/${id}/fotograf-baglantilari/${baglantiId}`,
+    /**
+     * PUT: projeye müdür (sistem kullanıcısı) atar ({ kullaniciId }); null müdürü kaldırır. Projenin tipinin okuma
+     * izni, proje-mudurleri W ve proje-tum-projeler R.
+     */
+    PROJE_MUDURU: (id: number) => `${BASE}/proje/${id}/proje-muduru`,
+    /**
+     * GET: proje listesi süzgecinin seçenekleri ([{ id, adSoyad }]: kapsamdaki projelerde müdür olan kullanıcılar);
+     * projeTipiId ve isSevkEdilen listenin isteğiyle aynı gönderilir (proje listesi izniyle aynı politika).
+     */
+    PROJE_MUDURU_SECENEKLERI: `${BASE}/proje/proje-muduru-secenekleri`,
+    /** GET: atama penceresinin kullanıcı adayları (arama; [{ id, adSoyad, rolAdi }], en fazla 50). İzin atamayla aynı. */
+    PROJE_MUDURU_ADAYLARI: `${BASE}/proje/proje-muduru-adaylari`,
+    /**
+     * GET: geçmiş projelere müdür doldurma önizlemesi (sayfa, boyut, durum, yenile); veri değiştirmez. yenile=true
+     * kayıtlı çeki dosyalarını yeniden tarar (ağır, hız sınırlı 429). proje-mudurleri W ve proje-tum-projeler R.
+     */
+    PROJE_MUDURU_DOLDURMA_ONIZLE: `${BASE}/proje/proje-muduru-gecmis-doldurma/onizle`,
+    /** POST: önizlenen planı uygular ({ planOzeti, enFazlaProje? }); plan güncel değilse 409. İzin önizlemeyle aynı. */
+    PROJE_MUDURU_DOLDURMA: `${BASE}/proje/proje-muduru-gecmis-doldurma`,
     DELETE: (id: number) => `${BASE}/proje/${id}`,
   },
   /** Tır seferi (çok projeli toplu sevk), sefer listesi ve sevkiyat istatistikleri. */
@@ -89,6 +108,11 @@ export const API = {
     KAYIT_DURUM: (kayitId: number) => `${BASE}/ambalaj/kayitlar/${kayitId}/durum`,
     KAYIT_GECMIS: (kayitId: number) => `${BASE}/ambalaj/kayitlar/${kayitId}/gecmis`,
     PROJE_URETIM_DURUMU: (projeId: number) => `${BASE}/ambalaj/projeler/${projeId}/uretim-durumu`,
+    /** A7: projenin üretimdeki plan sandıklarını Planlandı'ya geri alır (POST, gerekçe zorunlu). */
+    PROJE_URETIMI_GERI_AL: (projeId: number) => `${BASE}/ambalaj/projeler/${projeId}/uretimi-geri-al`,
+    /** A8: tamamlanan kayıtların ölçülerini güncel sandıktan alır (PUT, gerekçe zorunlu). */
+    PROJE_TAMAMLANAN_OLCULER: (projeId: number) =>
+      `${BASE}/ambalaj/projeler/${projeId}/tamamlanan-olculer`,
   },
   FINANS: {
     PANEL: `${BASE}/finans/panel`,
@@ -129,6 +153,7 @@ export const API = {
     OZEL_IS_AYLIK_DEGER: (ozelIsId: number) => `${BASE}/finans/ozel-isler/${ozelIsId}/aylik-deger`,
     OZEL_IS_IPTAL: (ozelIsId: number) => `${BASE}/finans/ozel-isler/${ozelIsId}/iptal`,
     OZEL_IS_GERI_AL: (ozelIsId: number) => `${BASE}/finans/ozel-isler/${ozelIsId}/geri-al`,
+    OZEL_IS_SANDIK_BILGISI: (ozelIsId: number) => `${BASE}/finans/ozel-isler/${ozelIsId}/sandik-bilgisi`,
     DUZENLI_ISLER: `${BASE}/finans/duzenli-isler`,
     DUZENLI_IS: (duzenliIsId: number) => `${BASE}/finans/duzenli-isler/${duzenliIsId}`,
     DUZENLI_IS_DONEMLER: (duzenliIsId: number) => `${BASE}/finans/duzenli-isler/${duzenliIsId}/donemler`,
@@ -206,6 +231,35 @@ export const API = {
     SEVKIYAT_DUZELTME_TAMAMLA: `${BASE}/sandik/sevkiyat-duzeltme-tamamla`,
     SEVKIYAT_DUZELTME_TOPLU_TAMAMLA: `${BASE}/sandik/sevkiyat-duzeltme-toplu-tamamla`,
     SEVK_SONRASI_DUZELTME: (sandikId: number) => `${BASE}/sandik/${sandikId}/sevk-sonrasi-duzeltme`,
+    /**
+     * Kalite onayı (sandik-kalite-onayi W): yalnız kapalı sandık; eksik aktif kontrol maddelerini de işaretler. Toplu
+     * uç ya hep ya hiç.
+     */
+    KALITE_ONAYLA: `${BASE}/sandik/kalite-onayla`,
+    TOPLU_KALITE_ONAYLA: `${BASE}/sandik/toplu-kalite-onayla`,
+    /** Sandığın kalite onay geçmişi (salt okunur): sandığın proje tipinin 3K/sandık görme izni yeter. */
+    KALITE_ONAY_GECMISI: (sandikId: number) => `${BASE}/sandik/${sandikId}/kalite-onay-gecmisi`,
+    /**
+     * Kalite kontrol maddeleri (C-20/C-21): GET sandığın aktif maddeleri ve sonuçları (3K/sandık görme izni); POST tek
+     * maddeye sonuç verir (Uygun / Uygun değil + açıklama) ya da sonucu kaldırır (sandik-kalite-onayi W), yanıt güncel
+     * hâldir. Bütün aktif maddeler Uygun olunca sandık onaylı olur.
+     */
+    KALITE_KONTROL: (sandikId: number) => `${BASE}/sandik/${sandikId}/kalite-kontrol`,
+    KALITE_MADDESI: `${BASE}/sandik/kalite-maddesi`,
+    /**
+     * Kalite kontrol maddesi tanımları (ortak liste): GET aktifler sırayla (sandik-kalite-maddeleri R ya da kalite onayı
+     * R); POST ekler, PUT {id} düzenler, DELETE {id} pasifleştirir, PUT sira yeni sıra (hepsi sandik-kalite-maddeleri W).
+     * Her komutun yanıtı güncel aktif listedir.
+     */
+    KALITE_MADDE_TANIMLARI: `${BASE}/sandik/kalite-madde-tanimlari`,
+    KALITE_MADDE_TANIMI: (id: number) => `${BASE}/sandik/kalite-madde-tanimlari/${id}`,
+    KALITE_MADDE_TANIMLARI_SIRA: `${BASE}/sandik/kalite-madde-tanimlari/sira`,
+    /**
+     * Sandık malzeme kullanımı (sandik-malzeme-kullanimi R görme, W kaydetme): GET liste, PUT bütün listeyi kaydeder
+     * (eski sürümde 409). Ad önerisi en fazla 20 ad döner ve W ister.
+     */
+    MALZEMELER: (sandikId: number) => `${BASE}/sandik/${sandikId}/malzemeler`,
+    MALZEME_ADLARI: `${BASE}/sandik/malzeme-adlari`,
     DURUM_GECMISI: (sandikId: number) => `${BASE}/sandik/${sandikId}/durum-gecmisi`,
     MANUEL_URUN_SIL: `${BASE}/sandik/manuel-urun-sil`,
     SIL: `${BASE}/sandik/sil`,
@@ -222,6 +276,17 @@ export const API = {
     KISILER: `${BASE}/sandik-istatistik/kisiler`,
     OLAYLAR: `${BASE}/sandik-istatistik/olaylar`,
     EXCEL: `${BASE}/sandik-istatistik/excel`,
+  },
+  /**
+   * Günlük Sandık Takibi (gunluk-sandik-takibi R; proje tipinden bağımsız, isteğe bağlı proje süzgeci): GET özet
+   * (tarih, projeId), sayfalı liste (liste=1 Kapanan | 2 Onay Alan | 3 Bekleyen, sayfa, boyut), rapor (format=pdf|excel)
+   * ve sandığın madde sonuçları (salt okunur).
+   */
+  GUNLUK_SANDIK_TAKIBI: {
+    OZET: `${BASE}/gunluk-sandik-takibi`,
+    SANDIKLAR: `${BASE}/gunluk-sandik-takibi/sandiklar`,
+    RAPOR: `${BASE}/gunluk-sandik-takibi/rapor`,
+    SANDIK_KALITE: (sandikId: number) => `${BASE}/gunluk-sandik-takibi/sandik/${sandikId}/kalite`,
   },
   BARKOD_ARAMA: {
     ARA: `${BASE}/barkod-arama`,
@@ -241,6 +306,8 @@ export const API = {
     IS_LISTESI: `${BASE}/grid/is-listesi`,
     SAHA_URUNLER: `${BASE}/grid/saha/urunler`,
     SAHA_MAL_KABUL: `${BASE}/grid/saha/mal-kabul`,
+    /** GET: irsaliyesiz (sefersiz, etkin) sevk kayıtları (arama, sayfa, boyut; grid-saha-gorunumu R; en yeni önce). */
+    SAHA_IRSALIYESIZ_SEVKLER: `${BASE}/grid/saha/irsaliyesiz-sevkler`,
     DURUM_GUNCELLE: `${BASE}/grid/durum-guncelle`,
     DURUM_SIFIRLA: `${BASE}/grid/durum-sifirla`,
     TOPLU_SEVK: `${BASE}/grid/toplu-sevk`,
@@ -249,6 +316,28 @@ export const API = {
     MANUEL_EKLE: `${BASE}/grid/manuel-urun-ekle`,
     KALITE_DURUM: `${BASE}/grid/kalite-durum`,
     SUREC_DURUM: `${BASE}/grid/surec-durum`,
+    /** GET: sandığın Grid'den kapatılabilirliği ve nedeni (projenin tipinin Grid R). */
+    SANDIK_KAPANIS_DURUMU: (projeId: number, sandikId: number) =>
+      `${BASE}/grid/${projeId}/sandiklar/${sandikId}/kapanis-durumu`,
+    /** GET: projenin bütün sandıklarının Grid'den kapatılabilirliği ve nedeni; sayfasız (projenin tipinin Grid R). */
+    SANDIK_KAPANIS_DURUMLARI: (projeId: number) => `${BASE}/grid/${projeId}/sandiklar/kapanis-durumlari`,
+    /** POST (gövdesiz): bütün ürünleri Grid Kapandı olan sandığı kapatır (tipin Grid R + grid-sandik-kapat W). */
+    SANDIK_KAPAT: (projeId: number, sandikId: number) => `${BASE}/grid/${projeId}/sandiklar/${sandikId}/kapat`,
+    /**
+     * Grid'den sandık kalite kontrolü (C-23). GET kalite-kontrol ve kalite-onay-gecmisi: 3K
+     * uçlarıyla aynı yanıt (projenin her sandığında; tipin Grid R). POST kalite-maddesi
+     * ({ maddeTanimId, sonuc?, uygunsuzlukAciklamasi?, gerekce? }) ve kalite-onayla (gövdesiz):
+     * tipin Grid R + grid-sandik-kalite-onayi W ve yalnız Grid'in kapattığı sandıkta (değilse 409).
+     * Sunucudaki kalite-onayi-kaldir ucu ön yüzde kullanılmaz.
+     */
+    SANDIK_KALITE_KONTROL: (projeId: number, sandikId: number) =>
+      `${BASE}/grid/${projeId}/sandiklar/${sandikId}/kalite-kontrol`,
+    SANDIK_KALITE_ONAY_GECMISI: (projeId: number, sandikId: number) =>
+      `${BASE}/grid/${projeId}/sandiklar/${sandikId}/kalite-onay-gecmisi`,
+    SANDIK_KALITE_MADDESI: (projeId: number, sandikId: number) =>
+      `${BASE}/grid/${projeId}/sandiklar/${sandikId}/kalite-maddesi`,
+    SANDIK_KALITE_ONAYLA: (projeId: number, sandikId: number) =>
+      `${BASE}/grid/${projeId}/sandiklar/${sandikId}/kalite-onayla`,
   },
   UCK: {
     URUNLER: (projeId: number) => `${BASE}/uck/${projeId}/urunler`,
@@ -259,6 +348,10 @@ export const API = {
     TOPLU_TAM_GELDI: `${BASE}/uck/toplu-tam-geldi`,
     TOPLU_TEDARIKCI: `${BASE}/uck/toplu-tedarikci`,
     TOPLU_SIFIRLA: `${BASE}/uck/toplu-sifirla`,
+    /** GET: 3K'daki ürünler + süzgeçten bağımsız özet (uck-saha-gorunumu R; proje tipinden bağımsız, sunucu sayfalı). */
+    SAHA_URUNLER: `${BASE}/uck/saha/urunler`,
+    /** GET: 3K karşılama hareketleri (canlı + arşiv) ve personel özeti (uck-saha-gorunumu R; sunucu sayfalı). */
+    SAHA_KARSILAMA: `${BASE}/uck/saha/karsilama`,
   },
   STOK: {
     LIST: `${BASE}/stok`,
@@ -311,6 +404,8 @@ export const API = {
     SAHA_GERCEKLESEN_CEKI_LISTESI: (projeId: number) => `${BASE}/pdf/saha-gerceklesen-ceki-listesi/${projeId}`,
     SAHA_GERCEKLESEN_CEKI_LISTESI_EXCEL: (projeId: number) => `${BASE}/pdf/saha-gerceklesen-ceki-listesi/${projeId}/excel`,
     UCK_SANDIK_DURUM: (projeId: number) => `${BASE}/pdf/uck-sandik-durum/${projeId}`,
+    /** Proje sandık malzeme raporu (R-09): sandık sandık liste + proje toplamı; izin sandik-malzeme-kullanimi R. */
+    SANDIK_MALZEME: (projeId: number, format: 'pdf' | 'excel') => `${BASE}/pdf/sandik-malzeme/${projeId}/${format}`,
     STOK: (durumId?: number | null) => `${BASE}/pdf/stok${durumId ? `?durumId=${durumId}` : ''}`,
     DEPO_SANDIK: (projeTipiId?: number | null) =>
       projeTipiId ? `${BASE}/pdf/depo-sandik?projeTipiId=${projeTipiId}` : `${BASE}/pdf/depo-sandik`,
@@ -341,6 +436,10 @@ export const API = {
     PROJE_ADAYLARI: `${BASE}/yukleme-planlari/proje-adaylari`,
     /** Seçilen projelerin yük listesi (hesaptan önce, kayıt açmaz). */
     YUK_ONIZLEME: `${BASE}/yukleme-planlari/yuk-onizleme`,
+    /** Excel ile toplu yük girişinin boş şablonu (R). */
+    YUK_SABLONU: `${BASE}/yukleme-planlari/yuk-sablonu`,
+    /** Excel yük dosyasının önizlemesi (W; multipart `dosya`, kaydetmez). */
+    YUK_EXCEL_ONIZLE: `${BASE}/yukleme-planlari/yuk-excel/onizle`,
     PLAN: (id: number) => `${BASE}/yukleme-planlari/${id}`,
     /** Tek adımlı hesap (kayıt yoksa açılır). */
     YERLESIM_HESAPLA: `${BASE}/yukleme-planlari/yerlesim-hesapla`,
@@ -377,5 +476,66 @@ export const API = {
     DISA_AKTAR: `${BASE}/ekipman-kitapligi/disa-aktar`,
     ICE_AKTAR_ONIZLE: `${BASE}/ekipman-kitapligi/ice-aktar/onizle`,
     ICE_AKTAR: `${BASE}/ekipman-kitapligi/ice-aktar`,
+  },
+  /** Araç tanımları (arac-sofor-tanimlari: R liste, W ekleme ve güncelleme). */
+  ARAC: {
+    /** GET: sayfalı liste (arama, pasifleriGoster, sayfa, boyut). */
+    LISTE: `${BASE}/araclar`,
+    /** POST: yeni araç; aynı plaka varsa 409. */
+    EKLE: `${BASE}/araclar`,
+    /** PUT: güncelleme (aktif ve version ile); kayıt arada değiştiyse 409. */
+    GUNCELLE: (id: number) => `${BASE}/araclar/${id}`,
+  },
+  /** Şoför tanımları (arac-sofor-tanimlari: R liste, W ekleme, güncelleme ve kimlik silme). */
+  SOFOR: {
+    /** GET: sayfalı liste (arama yalnız ad soyadda). */
+    LISTE: `${BASE}/soforler`,
+    /** POST: yeni şoför; aynı TC kimlik no varsa 409. */
+    EKLE: `${BASE}/soforler`,
+    /** PUT: güncelleme; gövdede tcKimlikNo yoksa kayıtlı kimlik değişmez. */
+    GUNCELLE: (id: number) => `${BASE}/soforler/${id}`,
+    /** POST: pasif şoförün TC kimlik numarasını kalıcı siler; aktif şoförde 409. */
+    KIMLIK_SIL: (id: number) => `${BASE}/soforler/${id}/kimlik-sil`,
+  },
+  /**
+   * Grid seferleri (grid-seferleri: R liste, detay ve raporlar; W irsaliye oluşturma/ek, düzenleme, iptal). Sefer yalnız
+   * Grid Sahası'nda irsaliye oluşturulunca açılır (sefer = irsaliye).
+   */
+  GRID_SEFER: {
+    /** GET: sayfalı liste (durum, baslangic, bitis, arama, sayfa, boyut); en yeni önce. */
+    LISTE: `${BASE}/grid-seferleri`,
+    /** GET: irsaliye ve sefer düzenleme pencerelerinin araç ve şoför seçenekleri (grid-seferleri W). */
+    SECENEKLER: `${BASE}/grid-seferleri/secenekler`,
+    /**
+     * POST: Grid Sahası'nda irsaliye oluşturur (= sefer; doğrudan Yolda). Gövde { islemAnahtari, aracId, soforId,
+     * aciklama?, kalemler, kayitIdler, kayitlar? }; grid-seferleri W ve her satırın proje tipinin Grid W'si. Engelde 400/409
+     * + issues. `kayitlar` irsaliyesiz kaydın bir kısmıdır (GN-43); aynı kayıt iki listede olamaz.
+     */
+    IRSALIYE_OLUSTUR: `${BASE}/grid-seferleri/irsaliye`,
+    /** GET: çıkışı son 30 gün içindeki Yolda seferler (en yeni çıkış önce, en çok 100; grid-seferleri W). */
+    EKLENEBILIR: `${BASE}/grid-seferleri/eklenebilir`,
+    /** GET: detay ve bütün kayıtlar. */
+    DETAY: (id: number) => `${BASE}/grid-seferleri/${id}`,
+    /** PUT: araç, şoför, açıklama ({ ..., version }); Yolda seferde araç ya da şoför değişirse revizyon +1 (açıklama artırmaz); sürüm uymazsa 409. */
+    GUNCELLE: (id: number) => `${BASE}/grid-seferleri/${id}`,
+    /** POST: iptal (gerekçe 5–500); etkin kaydı varsa 409. */
+    IPTAL: (id: number) => `${BASE}/grid-seferleri/${id}/iptal`,
+    /**
+     * POST: mevcut irsaliyeye ek ({ islemAnahtari, kalemler, kayitIdler, kayitlar?, version }); yalnız Yolda ve çıkışı 30
+     * gün içinde.
+     * Revizyon bir artar; izin ve engel kuralları irsaliye oluşturmayla aynı.
+     */
+    IRSALIYEYE_EKLE: (id: number) => `${BASE}/grid-seferleri/${id}/irsaliyeye-ekle`,
+    /**
+     * GET: irsaliye kalemleri Excel'i (grid-seferleri R; TC yok). `revizyon` boş → tüm etkin kalemler, dolu (≥ 1) → yalnız
+     * o revizyonda eklenenler. Yalnız Yolda seferde; hız sınırlı (429).
+     */
+    IRSALIYE_EXCEL: (id: number) => `${BASE}/grid-seferleri/${id}/irsaliye-excel`,
+    /** GET: irsaliye PDF'i (tam TC içerir; grid-sefer-irsaliye R). Yalnız Yolda seferde, değilse 409; hız sınırlı (429). */
+    IRSALIYE: (id: number) => `${BASE}/grid-seferleri/${id}/irsaliye`,
+    /** GET: tek sefer raporu PDF'i (TC'siz; grid-seferleri R; her durumda). */
+    RAPOR: (id: number) => `${BASE}/grid-seferleri/${id}/rapor`,
+    /** GET: dönem raporu (durum, baslangic, bitis, arama; grid-seferleri R; en çok 1000 sefer, aşarsa 400). */
+    DONEM_RAPORU: (bicim: 'pdf' | 'excel') => `${BASE}/grid-seferleri/rapor/${bicim}`,
   },
 } as const;

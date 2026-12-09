@@ -1,3 +1,5 @@
+@use '../../../shared/styles/sandik-karti' as kart;
+
 .page-title-area h2 { font-size: 22px; color: var(--blackColor); }
 
 // ===== Card container =====
@@ -14,30 +16,6 @@
 }
 
 // Kart içi küçük düğmeler: tekli kapatma ve alt satırdaki lokasyon / içerik yönetimi.
-.card-state-btn {
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 22px;
-  padding: 0 7px;
-  border: 1px solid #c9ecd3;
-  border-radius: 6px;
-  background: #f3fbf5;
-  color: #1e8a3a;
-  font-size: 11px;
-  font-weight: 700;
-  transition: background .15s ease, border-color .15s ease;
-  i { font-size: 12px; }
-  &:hover { background: #e3f6e8; border-color: #9fdcb1; }
-  &.is-undo {
-    border-color: #fde2c4;
-    background: #fff8ef;
-    color: #c2410c;
-    &:hover { background: #ffedd9; }
-  }
-}
 .card-mini-btn {
   position: relative;
   z-index: 2;
@@ -48,13 +26,13 @@
   height: 28px;
   padding: 0;
   border: 1px solid var(--borderColor);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--whiteColor);
   color: var(--bodyColor);
   font-size: 14px;
   text-decoration: none;
   transition: background .15s ease, border-color .15s ease, color .15s ease;
-  &:hover {
+  &:hover:not(:disabled):not([aria-disabled="true"]) {
     border-color: color-mix(in srgb, var(--primaryColor) 35%, transparent);
     background: color-mix(in srgb, var(--primaryColor) 8%, #fff);
     color: var(--primaryColor);
@@ -74,93 +52,25 @@
   }
 }
 
-// ===== Grid =====
+// ===== Sandık kartı: kabuk, durumlar ve öğeler Grid sandık görünümüyle ortak =====
+// (shared/styles/_sandik-karti.scss)
 .sandik-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
-  gap: 12px;
-
-  > .position-relative:hover {
-    z-index: 20;
-  }
+  @include kart.sandik-grid('.position-relative');
 }
 
-// ===== Sandık Kartı =====
 .sandik-card {
-  display: flex; flex-direction: column; gap: 8px;
-  padding: 14px 16px 12px; border-radius: 10px;
-  background: var(--whiteColor); border: 1px solid #E2E8F0;
-  text-decoration: none; color: inherit; cursor: pointer;
-  transition: all .2s ease; position: relative;
+  @include kart.sandik-karti;
+  @include kart.sandik-karti-hover;
 
-  &:hover {
-    border-color: var(--brandColorLine);
-    box-shadow: 0 4px 16px color-mix(in srgb, var(--primaryColor) 8%, transparent);
-    transform: translateY(-2px);
-  }
+  cursor: pointer;
 
-  // Sol kenar — durum rengi
-  &::after {
-    content: ''; position: absolute; left: 0; top: 8px; bottom: 8px;
-    width: 3px; border-radius: 0 3px 3px 0;
-  }
-  &.s-bos::after { background: #CBD5E1; }
-  &.s-hazirlaniyor::after { background: #FD5812; }
-  &.s-hazir::after { background: #22C55E; }
-  &.s-sevkedildi::after { background: #3B82F6; }
-
-  &.is-closed {
-    background: linear-gradient(180deg, #FCFFFD 0%, #F4FBF7 100%);
-    border-color: #BFE8CC;
-    box-shadow: inset 0 0 0 1px rgba(22, 163, 74, .04);
-
-    &::after { background: #22C55E; }
-
-    .sandik-no { color: #1F2937 !important; }
-    .sandik-ismi { color: #334155 !important; }
-    .status-text { color: #15803D !important; }
-
-    .sandik-ismi i,
-    .card-meta span,
-    .card-meta i {
-      color: #64748B;
-    }
-
-    .status-dot {
-      background: #16A34A !important;
-      box-shadow: 0 0 0 3px rgba(22, 163, 74, .11);
-    }
-
-    &:hover {
-      border-color: #86D8A3;
-      box-shadow: 0 4px 14px rgba(22, 163, 74, .08);
-    }
-  }
-
+  // Sevkli ve sahaya aktarılmış sandık kilitli: açılmaz, kalkmaz (düzeltmeye açık sevkli kart
+  // hariç). Sahaya aktarılmış kartın hover'ı ortak mixin'deki camgöbeğidir (sevkli olsa da).
   &.is-shipped {
     cursor: not-allowed;
-    background: linear-gradient(180deg, #EFF6FF 0%, #E0F2FE 100%);
-    border-color: #93C5FD;
-    box-shadow: inset 0 0 0 1px rgba(53, 132, 252, .08);
-    opacity: 1;
+  }
 
-    .sandik-no,
-    .sandik-ismi,
-    .status-text {
-      color: #1D4ED8 !important;
-    }
-
-    .sandik-ismi i,
-    .card-meta span,
-    .card-meta i {
-      color: #3B82F6;
-    }
-
-    .status-dot {
-      background: #3584FC !important;
-      box-shadow: 0 0 0 3px rgba(53, 132, 252, .12);
-    }
-
+  &.is-shipped:not(.is-field-transferred) {
     &:hover {
       border-color: #60A5FA;
       box-shadow: inset 0 0 0 1px rgba(53, 132, 252, .1);
@@ -178,55 +88,26 @@
     }
   }
 
-  &.is-field-transferred {
-    cursor: not-allowed;
-    background: linear-gradient(180deg, #F0FDFA 0%, #E6FFFB 100%);
-    border-color: #5EEAD4;
-    box-shadow: inset 0 0 0 1px rgba(15, 118, 110, .08);
-
-    &::after { background: #0F766E; }
-
-    .sandik-no,
-    .sandik-ismi,
-    .status-text {
-      color: #0F766E !important;
-    }
-
-    .sandik-ismi i,
-    .card-meta span,
-    .card-meta i {
-      color: #0F766E;
-    }
-
-    .status-dot {
-      background: #0F766E !important;
-      box-shadow: 0 0 0 3px rgba(15, 118, 110, .12);
-    }
-
-    &:hover {
-      border-color: #2DD4BF;
-      box-shadow: inset 0 0 0 1px rgba(15, 118, 110, .12);
-      transform: none;
-    }
-  }
+  &.is-field-transferred { cursor: not-allowed; }
 }
 
-// Üst satır — numara + ok
-.card-top {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+@include kart.sandik-karti-ogeleri;
 
-  > .d-flex { min-width: 0; }
+// "Geri Al" (kapalı sandığı açar): ortak çipten sonra gelir ki onu ezsin (hover'da kenar ortak
+// çipten kalır).
+.card-state-btn.is-undo {
+  border-color: #fde2c4;
+  background: #fff8ef;
+  color: #c2410c;
+  &:hover:not(:disabled):not([aria-disabled="true"]) { background: #ffedd9; }
 }
-.sandik-no {
-  font-size: 24px; font-weight: 800; line-height: 1;
-  color: var(--blackColor); letter-spacing: -.5px;
-}
+
 .card-top-actions {
   width: 22px; display: flex; align-items: center; justify-content: center;
   flex-shrink: 0; margin-left: 8px;
 }
 .card-icon-btn {
-  width: 22px; height: 22px; border-radius: 6px;
+  width: 22px; height: 22px; border-radius: 4px;
   display: inline-flex; align-items: center; justify-content: center;
   padding: 0; font-size: 13px; line-height: 1;
   position: relative; z-index: 2; transition: .2s;
@@ -234,8 +115,8 @@
 .card-delete-btn {
   background: #FFF7F7; border: 1px solid #FECACA; color: #EF4444;
 
-  &:hover,
-  &:focus {
+  &:hover:not(:disabled):not([aria-disabled="true"]),
+  &:focus:not([aria-disabled="true"]) {
     background: #FEE2E2; border-color: #FCA5A5; color: #DC2626;
     box-shadow: 0 2px 8px rgba(239,68,68,.16);
   }
@@ -244,8 +125,8 @@
 .card-unlock-btn {
   background: #EFF6FF; border: 1px solid #BFDBFE; color: #2563EB;
 
-  &:hover,
-  &:focus {
+  &:hover:not(:disabled):not([aria-disabled="true"]),
+  &:focus:not([aria-disabled="true"]) {
     background: #DBEAFE; border-color: #93C5FD; color: #1D4ED8;
     box-shadow: 0 2px 8px rgba(37,99,235,.16);
   }
@@ -254,8 +135,8 @@
 .card-complete-correction-btn {
   background: #ECFDF5; border: 1px solid #A7F3D0; color: #047857;
 
-  &:hover,
-  &:focus {
+  &:hover:not(:disabled):not([aria-disabled="true"]),
+  &:focus:not([aria-disabled="true"]) {
     background: #D1FAE5; border-color: #6EE7B7; color: #065F46;
     box-shadow: 0 2px 8px rgba(4,120,87,.16);
   }
@@ -270,6 +151,18 @@
     height: .75rem;
     border-width: .12em;
   }
+}
+
+// İzin yokken (yalnız R) kart düğmeleri gizlenmez: yerinde, soluk, `aria-disabled` ve odaklanabilir;
+// işleyici izni denetler, kart yazabilen kullanıcıdakiyle aynı görünür. Kapat / Geri Al çipinin
+// pasif hâli ortak kart stilindedir (shared/styles/_sandik-karti.scss).
+.card-icon-btn.is-yetkisiz[aria-disabled="true"],
+.card-mini-btn.is-yetkisiz[aria-disabled="true"] {
+  opacity: .45;
+  cursor: not-allowed;
+  filter: grayscale(.4);
+
+  i { pointer-events: none; }
 }
 
 .kilit-ac-options {
@@ -358,30 +251,6 @@
   cursor: default;
 }
 
-.sandik-ismi {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  min-width: 0;
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: #374151;
-
-  i {
-    flex-shrink: 0;
-    font-size: 0.75rem;
-    color: #6B7280;
-  }
-}
-
-.sandik-ismi-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .sandik-ismi-popup {
   position: absolute;
   left: 0.75rem;
@@ -425,45 +294,17 @@
   transform: translateY(0);
 }
 
-// Durum
-.card-status {
-  display: flex; align-items: center; gap: 5px;
-}
-.status-dot {
-  width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
-}
-.status-text {
-  font-size: 10px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase;
-}
+// Kapanma zamanı ve eksik uyarısı: ortak kart stilinde (Grid kartıyla aynı).
 
-// Kapanma zamanı ve eksik uyarısı
-.card-kapanma {
-  margin-top: 2px; font-size: 10px; color: #64748B; display: flex; align-items: center; gap: 3px;
-  i { font-size: 11px; color: #94A3B8; }
-}
-.card-eksik {
-  margin-top: 6px; align-self: flex-start; max-width: 100%;
-  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px;
-  background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C;
-  font-size: 10.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  i { font-size: 12px; flex-shrink: 0; }
-}
+// Kalite kutusu ("Kontrol edildi" / "Kalite kontrol bekliyor"): ortak bileşen
+// (shared/components/sandik-kalite-kutusu), Grid kartıyla aynı.
 
-// Meta
+// Meta (yazı ortak): ürün sayısı ve lokasyon solda, düğmeler sağda.
 .card-meta {
   display: flex; align-items: center; gap: 10px;
-  span {
-    font-size: 10.5px; color: #64748B; display: inline-flex; align-items: center; gap: 3px;
-    i { font-size: 12px; color: #94A3B8; }
-  }
 }
 
-// Responsive
-@media (max-width: 576px) {
-  .sandik-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
-  .sandik-card { padding: 10px 12px; }
-  .sandik-no { font-size: 20px; }
-}
+@include kart.sandik-karti-dar-ekran;
 
 // ===== Modals =====
 .sahaya-aktar-summary {

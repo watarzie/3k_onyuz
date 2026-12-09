@@ -228,6 +228,9 @@ export interface FinansIsKaydi {
   boy?: number | null;
   en?: number | null;
   yukseklik?: number | null;
+  /** Tek seferlik işte elle girilen sandık net ve brüt ağırlığı (kg); bilgi amaçlıdır, tutara girmez. */
+  netKg?: number | null;
+  grossKg?: number | null;
   icSandikSablonId?: number | null;
   isTuru: number;
   adet: number;
@@ -729,6 +732,25 @@ export interface FinansOzelIsKaydetRequest {
   /** m³ yönteminde zorunlu; birim m³ = (ahşap + kontra) / miktar. */
   ahsapM3?: number | null;
   kontraM3?: number | null;
+  /** İsteğe bağlı sandık bilgisi (dış ölçü mm, net/brüt kg); bilgi amaçlıdır, tutara girmez. Boş alan null gider. */
+  boy?: number | null;
+  en?: number | null;
+  yukseklik?: number | null;
+  netKg?: number | null;
+  grossKg?: number | null;
+}
+
+/**
+ * Tek seferlik işin "Sandık bilgisi / açıklama" isteği (PUT ozel-isler/{id}/sandik-bilgisi): ölçüler ya üçü birlikte
+ * ya hiçbiri; boş gönderilen alan sunucuda temizlenir. Tutarı değiştirmez.
+ */
+export interface FinansOzelIsSandikBilgisiRequest {
+  boy: number | null;
+  en: number | null;
+  yukseklik: number | null;
+  netKg: number | null;
+  grossKg: number | null;
+  aciklama: string | null;
 }
 
 /** Kayıt detayındaki "Hacim" bölümünün isteği. */
@@ -755,6 +777,10 @@ export interface FinansAylikIs {
   yukseklik: number | null;
   /** Satırın talep edenleri ("Kişi / Bölüm", birden çoksa virgülle); İlave/Saha/Yedek satırı ölçüye göre ayrılır. */
   talepEden?: string | null;
+  /** Özel iş satırının açıklaması ve sandık net/brüt ağırlığı (kg); proje satırlarında null. */
+  aciklama?: string | null;
+  netKg?: number | null;
+  grossKg?: number | null;
   uretimBaslangic: string;
   uretimBitis: string;
   sandikAdedi: number;

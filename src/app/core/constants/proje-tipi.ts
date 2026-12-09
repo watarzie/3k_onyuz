@@ -18,6 +18,8 @@ export interface ProjeTipiBaglami {
   readonly baslik: { readonly yonetim: string; readonly grid: string; readonly ucK: string };
   readonly yetki: {
     readonly projeYonetimi: string;
+    /** Projenin sandık listesi rotasının (`<yonetimRotasi>/:projeId`) guard izni. */
+    readonly sandiklar: string;
     readonly ucKModulu: string;
     readonly sevkEt: string;
     readonly projeSil: string;
@@ -38,6 +40,7 @@ export const PROJE_TIPI_BAGLAMLARI: Readonly<Record<ProjeTipi, ProjeTipiBaglami>
     baslik: { yonetim: 'MENU.SANDIK_YONETIMI', grid: 'MENU.GRID_MODULU', ucK: 'MENU.3K_MODULU' },
     yetki: {
       projeYonetimi: YETKI.SANDIK.YONETIMI,
+      sandiklar: YETKI.SANDIK.YONETIMI,
       ucKModulu: YETKI.SANDIK.UCK_MODULU,
       sevkEt: YETKI.PROJE.SEVK_ET,
       projeSil: YETKI.PROJE.SIL,
@@ -56,6 +59,7 @@ export const PROJE_TIPI_BAGLAMLARI: Readonly<Record<ProjeTipi, ProjeTipiBaglami>
     baslik: { yonetim: 'MENU.SAHA_YONETIMI', grid: 'MENU.SAHA_GRID_MODULU', ucK: 'MENU.SAHA_3K_MODULU' },
     yetki: {
       projeYonetimi: YETKI.SAHA.YONETIMI,
+      sandiklar: YETKI.SAHA.SANDIKLAR,
       ucKModulu: YETKI.SAHA.UCK_MODULU,
       sevkEt: YETKI.SAHA.SEVK_ET,
       projeSil: YETKI.SAHA.PROJE_SIL,
@@ -75,6 +79,7 @@ export const PROJE_TIPI_BAGLAMLARI: Readonly<Record<ProjeTipi, ProjeTipiBaglami>
     baslik: { yonetim: 'MENU.YEDEK_YONETIMI', grid: 'MENU.YEDEK_GRID_MODULU', ucK: 'MENU.YEDEK_3K_MODULU' },
     yetki: {
       projeYonetimi: YETKI.YEDEK.YONETIMI,
+      sandiklar: YETKI.YEDEK.SANDIKLAR,
       ucKModulu: YETKI.YEDEK.UCK_MODULU,
       sevkEt: YETKI.YEDEK.SEVK_ET,
       projeSil: YETKI.YEDEK.PROJE_SIL,

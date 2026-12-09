@@ -1,0 +1,128 @@
+// Kalite onaylı madalyonu. Renkler panelin çam yeşili token'larından; ikinci değer token yoksa yedek renktir.
+// color-mix desteklemeyen tarayıcı için her karışımın önünde düz yedek renk vardır.
+:host {
+  position: relative;
+  display: inline-block;
+  width: 58px;
+  line-height: 0;
+  vertical-align: middle;
+}
+:host(.kalite-rozeti--buyuk) { width: 132px; }
+
+.kr-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+// Gradyan durakları
+.kr-stop-halka-acik {
+  stop-color: #3f9a74;
+  stop-color: color-mix(in srgb, var(--brandColor, #0E7A4E) 70%, white);
+}
+.kr-stop-halka { stop-color: var(--brandColor, #0E7A4E); }
+.kr-stop-halka-koyu { stop-color: var(--brandColorHover, #0A6440); }
+.kr-stop-ic {
+  stop-color: #0a5b3a;
+  stop-color: color-mix(in srgb, var(--brandColorHover, #0A6440) 88%, black);
+}
+.kr-stop-ic-koyu {
+  stop-color: #053722;
+  stop-color: color-mix(in srgb, var(--brandColorHover, #0A6440) 52%, black);
+}
+.kr-stop-isaret { stop-color: var(--brandColorSoft, #EAF5EF); }
+.kr-stop-isaret-koyu {
+  stop-color: #a6d3bb;
+  stop-color: color-mix(in srgb, var(--brandColorLine, #CDE7D9) 74%, var(--brandColor, #0E7A4E));
+}
+.kr-stop-kurdele-koyu {
+  stop-color: #074a2f;
+  stop-color: color-mix(in srgb, var(--brandColorHover, #0A6440) 70%, black);
+}
+.kr-stop-kurdele { stop-color: var(--brandColor, #0E7A4E); }
+.kr-golge {
+  flood-color: #04281a;
+  flood-color: color-mix(in srgb, var(--brandColorHover, #0A6440) 35%, black);
+  flood-opacity: .4;
+}
+
+// Katmanlar
+.kr-kurdele {
+  stroke: #063f28;
+  stroke: color-mix(in srgb, var(--brandColorHover, #0A6440) 55%, black);
+  stroke-width: .9;
+  stroke-linejoin: round;
+}
+.kr-halka {
+  stroke: #063f28;
+  stroke: color-mix(in srgb, var(--brandColorHover, #0A6440) 55%, black);
+  stroke-width: 1.4;
+}
+.kr-cizgi {
+  fill: none;
+  stroke: rgba(255, 255, 255, .34);
+  stroke-width: .75;
+}
+.kr-yazi {
+  fill: var(--whiteColor, #fff);
+  font-family: var(--fontFamily, sans-serif);
+  font-size: 6.8px;
+  font-weight: 800;
+  letter-spacing: .6px;
+  dominant-baseline: central;
+}
+.kr-nokta { fill: rgba(255, 255, 255, .88); }
+.kr-ic {
+  stroke: rgba(255, 255, 255, .3);
+  stroke-width: 1;
+}
+.kr-isaret {
+  stroke: #053722;
+  stroke: color-mix(in srgb, var(--brandColorHover, #0A6440) 45%, black);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}
+
+// Küçük boyut: ince iç çizgiler bu ölçekte bulanıklaşır; işaretin konturu biraz kalınlaşır (≈1px).
+:host(:not(.kalite-rozeti--buyuk)) {
+  .kr-cizgi { display: none; }
+  .kr-isaret { stroke-width: 2.2; }
+  .kr-halka { stroke-width: 2; }
+}
+
+// Mühür basma: büyükten küçülerek iner, hafif döner; çarpma anında halkadan dalga yayılır.
+:host(.kalite-rozeti--damga) .kr-svg {
+  transform-origin: 50% 45%;
+  animation: kalite-rozeti-damga .62s cubic-bezier(.2, .8, .25, 1) both;
+}
+:host(.kalite-rozeti--damga)::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  top: 4.6%;
+  width: 80%;
+  aspect-ratio: 1;
+  border: 2px solid var(--brandColor, #0E7A4E);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: kalite-rozeti-dalga .7s ease-out .3s both;
+}
+
+@keyframes kalite-rozeti-damga {
+  0% { opacity: 0; transform: scale(1.35) rotate(-14deg); }
+  55% { opacity: 1; transform: scale(.94) rotate(2deg); }
+  78% { transform: scale(1.03) rotate(-1deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+@keyframes kalite-rozeti-dalga {
+  0% { opacity: .55; transform: scale(.85); }
+  100% { opacity: 0; transform: scale(1.35); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host(.kalite-rozeti--damga) .kr-svg,
+  :host(.kalite-rozeti--damga)::after { animation: none; }
+}

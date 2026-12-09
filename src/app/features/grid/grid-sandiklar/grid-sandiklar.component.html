@@ -1,0 +1,136 @@
+<div class="trezo-card border-0 shadow-none gs-sandiklar">
+  <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <h5 class="fw-semibold mb-0 me-2">{{ baslik() }}</h5>
+      <div class="gs-suzgecler" role="group" [attr.aria-label]="'GRID_GORUNUM.SUZGEC_ETIKETI' | translate">
+        @for (s of suzgecler(); track s.deger) {
+        <button type="button" class="gs-hap" [class.active]="suzgec() === s.deger" [attr.aria-pressed]="suzgec() === s.deger"
+          [attr.data-suzgec]="s.deger" (click)="suzgecSec(s.deger)">
+          {{ s.etiket }} <span class="gs-hap__sayi">{{ s.sayi }}</span>
+        </button>
+        }
+      </div>
+    </div>
+    <div class="search-box position-relative">
+      <i class="ri-search-line position-absolute top-50 translate-middle-y" aria-hidden="true"></i>
+      <input type="search" class="form-control" [placeholder]="'GRID_GORUNUM.ARA' | translate"
+        [attr.aria-label]="'GRID_GORUNUM.ARA' | translate" [value]="arama()" (input)="aramaDegisti($event)" />
+    </div>
+  </div>
+
+  <div class="card-body">
+    @if (kapatabilir() && kapanisAlinamadi()) {
+    <div class="gs-uyari" role="status" data-kapanis-alinamadi>
+      <i class="ri-error-warning-line" aria-hidden="true"></i>{{ 'GRID_GORUNUM.KAPANIS_ALINAMADI' | translate }}
+    </div>
+    }
+
+    @if (yukleniyor()) {
+    <div class="text-center py-5"><span class="spinner-border text-primary"></span></div>
+    } @else if (gorunenler().length === 0) {
+    <div class="gs-bos text-center py-5">
+      <div class="gs-bos__ikon mb-3" aria-hidden="true"><i class="ri-archive-line"></i></div>
+      <h6 class="fw-semibold mb-1">{{ 'GRID_GORUNUM.BOS_BASLIK' | translate }}</h6>
+      <p class="text-muted mb-0">{{ 'GRID_GORUNUM.BOS_ACIKLAMA' | translate }}</p>
+    </div>
+    } @else {
+    <!-- 3K sandık kartıyla aynı kabuk ve renkler (shared/styles/_sandik-karti.scss); içerik Grid'e özgü. -->
+    <div class="sandik-grid">
+      @for (g of gorunenler(); track g.kart.anahtar) {
+      <div class="sandik-hucre">
+        <div class="sandik-card h-100" [attr.data-ton]="g.kart.ton" [attr.data-tur]="g.kart.tur"
+          [class.is-closed]="g.kart.ton === 'kapali'" [class.is-shipped]="g.kart.ton === 'sevk'"
+          [class.is-field-transferred]="g.kart.ton === 'saha'" [class.is-preparing]="g.kart.ton === 'hazirlaniyor'"
+          [class.is-acilabilir]="g.acilabilir"
+          [attr.role]="g.acilabilir ? 'link' : null" [attr.tabindex]="g.acilabilir ? 0 : null"
+          [attr.aria-label]="g.ariaEtiketi" [attr.title]="g.ipucu"
+          data-sandik-karti [attr.data-sandik-no]="g.kart.sandikNo"
+          (click)="ac(g)" (keydown.enter)="ac(g)">
+          <!-- Üst: numara ve (Grid satırı olan açık sandıkta) Kapat; karar tıklanınca sunucudan. İzin yoksa düğme
+               gizlenmez, soluk ve odaklanabilir kalır (aria-disabled + görünmez neden); tıklama işleyicide durur. -->
+          <div class="card-top">
+            <div class="d-flex align-items-center">
+              <span class="sandik-no ms-3">{{ g.numara }}</span>
+              @if (g.kapatGorunur) {
+              <button type="button" class="card-state-btn ms-2" data-kart-kapat
+                [disabled]="g.kapatPasif && !g.kapatYetkisiz"
+                [attr.aria-disabled]="g.kapatYetkisiz ? true : null"
+                [attr.aria-describedby]="g.kapatYetkisiz ? 'gs-kapat-yetkisiz-' + g.kart.sandikId : null"
+                [class.is-yetkisiz]="g.kapatYetkisiz"
+                [attr.aria-busy]="g.kapatSuruyor" [title]="g.kapatIpucu"
+                (click)="kapatTiklandi($event, g)" (keydown.enter)="$event.stopPropagation()">
+                <i [class]="g.kapatSuruyor ? 'ri-loader-4-line tz-spin' : 'ri-lock-line'" aria-hidden="true"></i>
+                {{ 'GRID_GORUNUM.KAPAT_DUGME' | translate }}
+              </button>
+              }
+            </div>
+          </div>
+          @if (g.kart.ad) {
+          <div class="sandik-ismi" [title]="g.kart.ad">
+            <i class="ri-price-tag-3-line" aria-hidden="true"></i>
+            <span class="sandik-ismi-text">{{ g.kart.ad }}</span>
+          </div>
+          }
+          <div class="card-status">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span class="status-text">{{ g.durumMetni }}</span>
+          </div>
+          <!-- 3K kartıyla aynı: kapanma zamanı (kapalı ve sevkli sandıkta), kalite kutusu ve eksik uyarısı. -->
+          @if (g.kapanmaMetni) {
+          <div class="card-kapanma" data-kapanma [title]="g.kapanmaIpucu">
+            <i class="ri-lock-2-line" aria-hidden="true"></i>{{ g.kapanmaMetni }}
+          </div>
+          }
+          <!-- Kalite kutusu (3K kartıyla aynı ortak bileşen): onaylıda "Kontrol edildi" herkese; onaysızda "Kalite
+               kontrol bekliyor" düğmenin görüneceği kartta ya da madde sonucu varken. Pencere Grid uçlarıyla açılır
+               (okuma tipin Grid R'si; sonuç ve onay yalnız Grid'in kapattığı sandıkta, yeni izinle); düğme kartın
+               tıklamasına düşmez. -->
+          @if (g.kalite; as kalite) {
+          <app-sandik-kalite-kutusu [kutu]="kalite" [vurgulu]="g.kaliteVurgulu" (ac)="kaliteKontrolunuAc($event, g)" />
+          }
+          @if (g.eksikMetni) {
+          <div class="card-eksik" role="status" data-eksik [title]="g.eksikIpucu">
+            <i class="ri-error-warning-fill" aria-hidden="true"></i>{{ g.eksikMetni }}
+          </div>
+          }
+          <!-- Meta: Grid satırı, sevkte satır ve durum dağılımı (satır adedi; miktar toplanmaz). -->
+          <div class="card-meta">
+            @if (g.kart.satirSayisi > 0) {
+            <div class="card-meta__satir">
+              <span data-satir-sayisi><i class="ri-file-list-3-line" aria-hidden="true"></i>{{ g.satirMetni }}</span>
+              @if (g.kart.sevkteSatirSayisi > 0) {
+              <span data-sevkte [title]="'GRID_GORUNUM.SEVKTE_IPUCU' | translate">
+                <i class="ri-truck-line" aria-hidden="true"></i>{{ g.sevkMetni }}
+              </span>
+              }
+            </div>
+            <div class="gs-dagilim" role="img" [attr.aria-label]="g.kart.dagilimOzeti" [title]="g.kart.dagilimOzeti">
+              @for (d of g.kart.dagilim; track d.durumId) {
+              <span class="gs-dagilim__dilim" [style.flex-grow]="d.sayi" [style.background]="d.renk"></span>
+              }
+            </div>
+            <span class="gs-oran" data-grid-kapandi-orani>{{ g.oranMetni }}</span>
+            } @else {
+            <span class="gs-grid-yok" data-grid-urunu-yok>
+              <i class="ri-file-list-3-line" aria-hidden="true"></i>{{ 'GRID_GORUNUM.GRID_URUNU_YOK' | translate }}
+            </span>
+            }
+          </div>
+        </div>
+        <!-- Yetkisiz Kapat'ın nedeni (aria-describedby). Kartın dışında durur; kartın erişilebilir adına karışmaz. -->
+        @if (g.kapatGorunur && g.kapatYetkisiz) {
+        <span class="visually-hidden" [id]="'gs-kapat-yetkisiz-' + g.kart.sandikId">{{ g.kapatIpucu }}</span>
+        }
+      </div>
+      }
+    </div>
+    }
+  </div>
+</div>
+
+<!-- Kalite Kontrol (C-23): ortak pencere Grid bağlamında; sandık güncel listeden okunur. -->
+@if (kaliteHedefi(); as kh) {
+<app-sandik-kalite-kontrol-penceresi [sandik]="kh.sandik" [kilitli]="kh.kilitli" [durumEtiketi]="kh.durumEtiketi"
+  [gecmisGorunur]="true" [baglam]="kh.baglam" (kapat)="kaliteSandikId.set(null)"
+  (guncellendi)="kaliteGuncellendi.emit($event)" />
+}

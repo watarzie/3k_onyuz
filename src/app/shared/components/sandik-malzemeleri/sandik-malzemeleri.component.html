@@ -1,0 +1,200 @@
+<section class="smz" [attr.aria-busy]="yukleniyor() || kaydediliyor()" [attr.aria-label]="'SANDIK_MALZEME.BASLIK' | translate">
+  @if (yukleniyor() && !liste()) {
+    <div class="smz-durum" role="status">
+      <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>
+      {{ 'SANDIK_MALZEME.YUKLENIYOR' | translate }}
+    </div>
+  } @else if (yuklemeHatasi(); as hata) {
+    <div class="smz-bos smz-bos--hata" role="alert">
+      <span class="smz-bos__ikon" aria-hidden="true"><i class="ri-error-warning-line"></i></span>
+      <strong>{{ 'SANDIK_MALZEME.YUKLENEMEDI' | translate }}</strong>
+      <p>{{ hata }}</p>
+      <button type="button" class="tz-btn tz-btn--sm smz-tekrar" (click)="yenile()">
+        <i class="ri-refresh-line tz-ico-primary"></i>{{ 'SANDIK_MALZEME.TEKRAR_DENE' | translate }}
+      </button>
+    </div>
+  } @else if (liste(); as l) {
+    <div class="smz-ust">
+      <span class="smz-hap">
+        <i class="ri-stack-line" aria-hidden="true"></i>{{ satirSayisiMetni() }}
+      </span>
+      @if (l.kaliteOnayli) {
+        <span class="smz-hap smz-hap--onayli">
+          <i class="ri-shield-check-fill" aria-hidden="true"></i>{{ 'SANDIK_MALZEME.KALITE_ONAYLI' | translate }}
+        </span>
+      }
+      @if (yukleniyor()) {
+        <span class="spinner-border spinner-border-sm text-primary ms-auto" role="status"
+          [attr.aria-label]="'SANDIK_MALZEME.YUKLENIYOR' | translate"></span>
+      }
+    </div>
+
+    @if (l.duzenlenemezNedeni) {
+      <div class="smz-not" role="note">
+        <i class="ri-lock-line" aria-hidden="true"></i><span>{{ l.duzenlenemezNedeni }}</span>
+      </div>
+    }
+
+    @if (kayitReddi(); as red) {
+      <div class="smz-not smz-not--uyari" role="alert">
+        <i class="ri-error-warning-line" aria-hidden="true"></i>
+        @if (red.tur === 'cakisma') {
+          <span>{{ 'SANDIK_MALZEME.CAKISMA' | translate }}</span>
+        } @else {
+          <span>
+            @if (red.sunucuMesaji) {
+              <strong class="smz-red-mesaji">{{ red.sunucuMesaji }}</strong>
+            }
+            {{ 'SANDIK_MALZEME.REDDEDILDI' | translate }}
+          </span>
+        }
+        <button type="button" class="tz-btn tz-btn--sm smz-guncel-yukle" (click)="yenile()" [disabled]="yukleniyor()">
+          <i class="ri-refresh-line tz-ico-warning"></i>{{ 'SANDIK_MALZEME.GUNCEL_LISTEYI_YUKLE' | translate }}
+        </button>
+      </div>
+    }
+
+    @if (duzenleyebilir()) {
+      <fieldset class="smz-fieldset" [disabled]="kilitli()">
+        <div class="smz-tablo-kap">
+          <table class="smz-tablo smz-tablo--duzenle">
+            <caption class="visually-hidden">{{ 'SANDIK_MALZEME.TABLO_ETIKETI' | translate }}</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="smz-no">{{ 'SANDIK_MALZEME.SIRA' | translate }}</th>
+                <th scope="col">{{ 'SANDIK_MALZEME.MALZEME_ADI' | translate }} <b aria-hidden="true">*</b></th>
+                <th scope="col" class="smz-miktar">{{ 'SANDIK_MALZEME.MIKTAR' | translate }} <b aria-hidden="true">*</b></th>
+                <th scope="col" class="smz-birim">{{ 'SANDIK_MALZEME.BIRIM_ETIKET' | translate }} <b aria-hidden="true">*</b></th>
+                <th scope="col">{{ 'SANDIK_MALZEME.ACIKLAMA_ETIKET' | translate }}</th>
+                <th scope="col" class="smz-islem"><span class="visually-hidden">{{ 'SANDIK_MALZEME.ISLEM' | translate }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of duzenlemeSatirlari(); track r.satir.anahtar) {
+                <tr [attr.data-satir]="r.satir.anahtar" [class.is-hatali]="r.hatali">
+                  <td class="smz-no">{{ r.no }}</td>
+                  <td>
+                    <input type="text" class="form-control smz-ad" [maxlength]="AD_EN_FAZLA" required
+                      [attr.list]="oneriListesiId" autocomplete="off"
+                      [placeholder]="'SANDIK_MALZEME.AD_ORNEK' | translate"
+                      [attr.aria-label]="('SANDIK_MALZEME.MALZEME_ADI' | translate) + ' (' + r.no + ')'"
+                      [attr.aria-invalid]="r.hatali"
+                      [ngModel]="r.satir.malzemeAdi" (ngModelChange)="satirGuncelle(r.satir.anahtar, 'malzemeAdi', $event)"
+                      (focus)="adOdaklandi(r.satir.malzemeAdi)" />
+                  </td>
+                  <td class="smz-miktar">
+                    <input type="text" inputmode="decimal" class="form-control smz-miktar-giris" required
+                      [placeholder]="'SANDIK_MALZEME.MIKTAR_ORNEK' | translate"
+                      [attr.aria-label]="('SANDIK_MALZEME.MIKTAR' | translate) + ' (' + r.no + ')'"
+                      [attr.aria-invalid]="r.hatali"
+                      [ngModel]="r.satir.miktar" (ngModelChange)="satirGuncelle(r.satir.anahtar, 'miktar', $event)" />
+                  </td>
+                  <td class="smz-birim">
+                    <select class="form-select smz-birim-secim" required
+                      [attr.aria-label]="('SANDIK_MALZEME.BIRIM_ETIKET' | translate) + ' (' + r.no + ')'"
+                      [attr.aria-invalid]="r.hatali"
+                      [ngModel]="r.satir.birimId" (ngModelChange)="satirGuncelle(r.satir.anahtar, 'birimId', $event)">
+                      <option [ngValue]="null" disabled>{{ 'SANDIK_MALZEME.BIRIM_SECIN' | translate }}</option>
+                      @for (b of birimler; track b.id) {
+                        <option [ngValue]="b.id">{{ b.anahtar | translate }}</option>
+                      }
+                    </select>
+                  </td>
+                  <td>
+                    <input type="text" class="form-control smz-aciklama" [maxlength]="ACIKLAMA_EN_FAZLA"
+                      [placeholder]="'SANDIK_MALZEME.ACIKLAMA_ORNEK' | translate"
+                      [attr.aria-label]="('SANDIK_MALZEME.ACIKLAMA_ETIKET' | translate) + ' (' + r.no + ')'"
+                      [ngModel]="r.satir.aciklama" (ngModelChange)="satirGuncelle(r.satir.anahtar, 'aciklama', $event)" />
+                  </td>
+                  <td class="smz-islem">
+                    <button type="button" class="tz-btn tz-btn--icon tz-btn--danger-hover smz-sil"
+                      (click)="satirSil(r.satir.anahtar)"
+                      [title]="r.silEtiketi" [attr.aria-label]="r.silEtiketi">
+                      <i class="ri-delete-bin-line" aria-hidden="true"></i>
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr class="smz-bos-satir">
+                  <td colspan="6">{{ 'SANDIK_MALZEME.BOS_DUZENLE' | translate }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <datalist [id]="oneriListesiId">
+          @for (ad of oneriler(); track ad) {
+            <option [value]="ad"></option>
+          }
+        </datalist>
+      </fieldset>
+
+      @if (hataSatirlari().length) {
+        <div class="smz-hatalar" role="alert">
+          <strong>{{ 'SANDIK_MALZEME.DUZELTILECEKLER' | translate }}</strong>
+          <ul>
+            @for (h of hataSatirlari(); track h.anahtar) {
+              <li>{{ h.metin }}</li>
+            }
+          </ul>
+        </div>
+      }
+
+      <div class="smz-alt">
+        <button type="button" class="tz-btn tz-btn--sm smz-satir-ekle" (click)="satirEkle()"
+          [disabled]="kilitli() || satirSiniriDolu()"
+          [attr.title]="satirSiniriDolu() ? ('SANDIK_MALZEME.HATA.SATIR_SINIRI' | translate) : null">
+          <i class="ri-add-line tz-ico-primary"></i>{{ 'SANDIK_MALZEME.SATIR_EKLE' | translate }}
+        </button>
+        <div class="smz-alt__sag">
+          @if (degisti()) {
+            <button type="button" class="tz-btn tz-btn--sm smz-geri-al" (click)="geriAl()" [disabled]="kilitli()">
+              <i class="ri-arrow-go-back-line tz-ico-warning"></i>{{ 'SANDIK_MALZEME.GERI_AL' | translate }}
+            </button>
+          }
+          <button type="button" class="tz-btn tz-btn--sm smz-kaydet" [class.tz-btn--primary]="birincilKaydet()"
+            (click)="kaydet()" [disabled]="kilitli() || !degisti()">
+            @if (kaydediliyor()) {
+              <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            } @else {
+              <i class="ri-save-3-line" aria-hidden="true"></i>
+            }
+            {{ 'SANDIK_MALZEME.KAYDET' | translate }}
+          </button>
+        </div>
+      </div>
+    } @else if (gorunumSatirlari().length) {
+      <div class="smz-tablo-kap">
+        <table class="smz-tablo">
+          <caption class="visually-hidden">{{ 'SANDIK_MALZEME.TABLO_ETIKETI' | translate }}</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="smz-no">{{ 'SANDIK_MALZEME.SIRA' | translate }}</th>
+              <th scope="col">{{ 'SANDIK_MALZEME.MALZEME_ADI' | translate }}</th>
+              <th scope="col" class="smz-miktar">{{ 'SANDIK_MALZEME.MIKTAR' | translate }}</th>
+              <th scope="col" class="smz-birim">{{ 'SANDIK_MALZEME.BIRIM_ETIKET' | translate }}</th>
+              <th scope="col">{{ 'SANDIK_MALZEME.ACIKLAMA_ETIKET' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of gorunumSatirlari(); track s.id; let i = $index) {
+              <tr>
+                <td class="smz-no">{{ i + 1 }}</td>
+                <td class="smz-ad-metin">{{ s.malzemeAdi }}</td>
+                <td class="smz-miktar">{{ s.miktar }}</td>
+                <td class="smz-birim">{{ s.birim }}</td>
+                <td class="smz-aciklama-metin">{{ s.aciklama || '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="smz-bos">
+        <span class="smz-bos__ikon" aria-hidden="true"><i class="ri-inbox-line"></i></span>
+        <strong>{{ 'SANDIK_MALZEME.BOS_BASLIK' | translate }}</strong>
+        <p>{{ 'SANDIK_MALZEME.BOS_METIN' | translate }}</p>
+      </div>
+    }
+  }
+</section>

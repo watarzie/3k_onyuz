@@ -62,6 +62,39 @@ describe('YuklemePlanlamaService yükleme simülasyonu sözleşmesi', () => {
     expect(yukSayisi).toBe(0);
   });
 
+  it('Excel yük önizlemesi dosyayı multipart `dosya` alanıyla gönderir; sorunlar sonuçta olduğu gibi döner', () => {
+    const dosya = new File(['xlsx'], 'yukler.xlsx');
+    let sorunlar: unknown = null;
+    service.yukExcelOnizle(dosya).subscribe((r) => (sorunlar = r.value?.sorunlar));
+    const cagri = http.expectOne(API.YUKLEME_PLANLARI.YUK_EXCEL_ONIZLE);
+    expect(cagri.request.method).toBe('POST');
+    expect(cagri.request.url).toContain('/yukleme-planlari/yuk-excel/onizle');
+    expect((cagri.request.body as FormData).get('dosya')).toEqual(dosya);
+    cagri.flush({ yukler: [], sorunlar: [{ satir: null, kod: null, mesaj: 'Dosya okunamadı; şablondaki .xlsx biçimini kullanın.' }] });
+    expect(sorunlar).toEqual([{ satir: null, kod: null, mesaj: 'Dosya okunamadı; şablondaki .xlsx biçimini kullanın.' }]);
+  });
+
+  it('Excel yük önizlemesinde 429 hata sonucu olur; sunucunun mesajı taşınır', () => {
+    let sonuc: { isSuccess: boolean; statusCode?: number; error?: string } | null = null;
+    service.yukExcelOnizle(new File(['x'], 'yukler.xlsx')).subscribe((r) => (sonuc = r));
+    http.expectOne(API.YUKLEME_PLANLARI.YUK_EXCEL_ONIZLE).flush(
+      { message: 'Çok fazla istek; biraz sonra yeniden deneyin.' },
+      { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '30' } },
+    );
+    expect(sonuc!.isSuccess).toBeFalse();
+    expect(sonuc!.statusCode).toBe(429);
+    expect(sonuc!.error).toContain('Çok fazla istek; biraz sonra yeniden deneyin.');
+  });
+
+  it('yük şablonu GET ile dosya olarak, başlıklarıyla indirilir', () => {
+    let ad: string | null = null;
+    service.yukSablonu().subscribe((y) => (ad = y.headers.get('Content-Disposition')));
+    const cagri = http.expectOne(API.YUKLEME_PLANLARI.YUK_SABLONU);
+    expect([cagri.request.method, cagri.request.responseType]).toEqual(['GET', 'blob']);
+    cagri.flush(new Blob(['xlsx']), { headers: { 'Content-Disposition': 'attachment; filename="Yukleme_Yukler_Sablon.xlsx"' } });
+    expect(ad).toContain('Yukleme_Yukler_Sablon.xlsx');
+  });
+
   describe('ekipman kitaplığı: ekrandan ekleme ve güncelleme', () => {
     const kayit: EkipmanKonfigurasyonKaydi = {
       kod: 'LB-3D', ad: 'Lowbed 3 dingil', tipId: 22, uretici: 'Jenerik', modelAdi: 'LB', kaynakTuru: EkipmanKaynakTuru.SahadaOlculdu,

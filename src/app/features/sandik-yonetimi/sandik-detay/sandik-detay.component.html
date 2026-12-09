@@ -15,6 +15,12 @@
           Düzeltmeyi Tamamla
         </button>
       }
+      @if (canSeeMalzeme() && sandik()) {
+        <button type="button" class="tz-btn sd-malzemeler" (click)="malzemePenceresiAcik.set(true)" aria-haspopup="dialog"
+          [title]="'SANDIK_MALZEME.DUGME_IPUCU' | translate">
+          <i class="ri-tools-line tz-ico-info"></i>{{ 'SANDIK_MALZEME.BASLIK' | translate }}
+        </button>
+      }
       @if (canWriteSandik()) {
       <button type="button" class="tz-btn tz-btn--primary" (click)="openUrunEkleModal()" [disabled]="isSandikKilitli()">
         <i class="ri-add-line"></i>{{ isSahaYedek ? 'Malzeme Ekle' : 'Manuel Ürün Ekle' }}
@@ -170,15 +176,18 @@
 
     <!-- Özellik Güncelleme Modal -->
     @if (canWriteSandik() && showOzellikModal()) {
-      <div class="tz-modal-backdrop" (click)="closeOzellikModal()"></div>
-      <div class="tz-modal" role="dialog" aria-modal="true" aria-labelledby="ozellik-baslik">
+      <div class="tz-modal-backdrop" [class.is-mesgul]="ozellikMalzemeKaydediliyor()"
+        (click)="closeOzellikModal()"></div>
+      <!-- Malzeme bölümü varken pencere genişler (düzenleme tablosu dar pencerede yatay kayar). -->
+      <div class="tz-modal ozellik-pencere" [class.is-malzemeli]="canSeeMalzeme()" role="dialog" aria-modal="true" aria-labelledby="ozellik-baslik">
         <div class="tz-modal__header">
           <span class="tz-modal__icon" aria-hidden="true"><i class="ri-ruler-line"></i></span>
           <div class="tz-modal__title">
             <h5 id="ozellik-baslik">Sandık Özellikleri</h5>
             <p>Sandık {{ sandik()!.sandikNo }} · tip, ölçü ve ağırlık bilgileri</p>
           </div>
-          <button type="button" class="tz-modal__close" (click)="closeOzellikModal()" aria-label="Kapat"><i class="ri-close-line"></i></button>
+          <button type="button" class="tz-modal__close" (click)="closeOzellikModal()"
+            [disabled]="ozellikMalzemeKaydediliyor()" aria-label="Kapat"><i class="ri-close-line"></i></button>
         </div>
         <div class="tz-modal__body">
           <div class="tz-form">
@@ -246,9 +255,16 @@
               </label>
             </div>
           </div>
+          <!-- Kullanılan malzemeler: kendi Kaydet düğmesiyle ayrı kaydedilir (pencerenin birincil işlemi özellikleri
+               kaydetmektir); kaydedilmemiş malzeme varken pencere kapatılırsa sorulur. -->
+          @if (canSeeMalzeme()) {
+            <div class="tz-section ozellik-malzeme-baslik"><i class="ri-tools-line" aria-hidden="true"></i>{{ 'SANDIK_MALZEME.OZELLIK_BOLUMU' | translate }}</div>
+            <app-sandik-malzemeleri class="ozellik-malzemeleri" [sandikId]="sandik()!.id" [birincilKaydet]="false" />
+          }
         </div>
         <div class="tz-modal__footer">
-          <button type="button" class="tz-btn" (click)="closeOzellikModal()">Vazgeç</button>
+          <button type="button" class="tz-btn ozellik-vazgec" (click)="closeOzellikModal()"
+            [disabled]="ozellikMalzemeKaydediliyor()">Vazgeç</button>
           <button type="button" class="tz-btn tz-btn--primary" (click)="kaydetOzellikler()" [disabled]="ozellikSaving()">
             @if (ozellikSaving()) { <span class="spinner-border spinner-border-sm"></span> Güncelleniyor... } @else { <i class="ri-save-3-line"></i> Kaydet }
           </button>
@@ -655,6 +671,11 @@
       </div>
     </div>
   }
+}
+
+<!-- ===== Sandık Malzemeleri ===== -->
+@if (malzemePenceresiAcik() && sandik(); as ms) {
+  <app-sandik-malzemeleri-penceresi [sandikId]="ms.id" [sandikNo]="ms.sandikNo" (kapat)="malzemePenceresiAcik.set(false)" />
 }
 
 <!-- ===== Sandık Geri Açma (sebep zorunlu) ===== -->

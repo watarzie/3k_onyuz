@@ -125,6 +125,24 @@ export const routes: Routes = [
         data: { menuKod: YETKI.SANDIK.GRID_SAHA_GORUNUMU },
       },
       {
+        // 3K Sahası: proje tipinden bağımsız salt görüntüleme; sunucu ağacında rotasız, proje listesinden açılır.
+        path: 'uck-saha',
+        canActivate: [menuGuard],
+        loadComponent: () =>
+          import('./features/uck/uck-saha/uck-saha.component').then(m => m.UcKSahaComponent),
+        data: { menuKod: YETKI.SANDIK.UCK_SAHA_GORUNUMU },
+      },
+      {
+        // Günlük Sandık Takibi: proje tipinden bağımsız salt görüntüleme; kenar menüde yok, iş listeleri gibi
+        // Sandık Yönetimi listesinin başlığındaki düğmeden açılır.
+        path: 'gunluk-sandik-takibi',
+        canActivate: [menuGuard],
+        loadComponent: () =>
+          import('./features/sandik-yonetimi/gunluk-sandik-takibi/gunluk-sandik-takibi.component')
+            .then(m => m.GunlukSandikTakibiComponent),
+        data: { menuKod: YETKI.SANDIK.GUNLUK_SANDIK_TAKIBI },
+      },
+      {
         // Barkodla ürün arama: proje tipinden bağımsız salt görüntüleme; kenar menüde yok, genel aramadan açılır.
         path: 'barkod-arama',
         canActivate: [menuGuard],
@@ -194,6 +212,33 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/yukleme-planlama/ekipman-kitapligi/ekipman-kilavuzu.component').then(m => m.EkipmanKilavuzuComponent),
         data: { menuKod: YETKI.YUKLEME_PLANLAMA.EKIPMAN_KITAPLIGI },
+      },
+      {
+        // Grid Nakliye → Araç ve Şoför Tanımları (kenar menüde rotasız "Grid Nakliye" grubunun alt öğesi): R listeleri
+        // görür, W ekler/düzenler.
+        path: 'arac-sofor',
+        canActivate: [menuGuard],
+        loadComponent: () =>
+          import('./features/grid-nakliye/arac-sofor-tanimlari/arac-sofor-tanimlari.component').then(
+            m => m.AracSoforTanimlariComponent,
+          ),
+        data: { menuKod: YETKI.GRID_NAKLIYE.ARAC_SOFOR_TANIMLARI },
+      },
+      {
+        // Grid Nakliye → Grid Seferleri: araçların Grid → 3K taşımaları. R liste ve detayı görür, W sefer açar,
+        // düzenler, yola çıkarır, iptal eder. `?yeni=1` (sevk penceresindeki bağlantı) yeni sefer penceresini açar.
+        path: 'grid-seferleri',
+        canActivate: [menuGuard],
+        loadComponent: () =>
+          import('./features/grid-nakliye/grid-seferleri/grid-seferleri.component').then(m => m.GridSeferleriComponent),
+        data: { menuKod: YETKI.GRID_NAKLIYE.GRID_SEFERLERI },
+      },
+      {
+        path: 'grid-seferleri/:id',
+        canActivate: [menuGuard],
+        loadComponent: () =>
+          import('./features/grid-nakliye/grid-sefer-detay/grid-sefer-detay.component').then(m => m.GridSeferDetayComponent),
+        data: { menuKod: YETKI.GRID_NAKLIYE.GRID_SEFERLERI },
       },
       {
         // Sandık açılış/kapanış istatistiği: kenar menüde yok; Projeler ve 3K sandık listesindeki "Diğer" menüsünden açılır.

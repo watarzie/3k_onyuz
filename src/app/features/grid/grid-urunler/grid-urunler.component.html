@@ -11,7 +11,22 @@
     </div>
     <div class="page-actions d-flex align-items-center gap-2 flex-wrap">
       <app-readonly-banner />
-      @if (canSelectRows) {
+      <!-- Görünüm geçişi: aynı rota, sorgu parametresi değişir; ürünler yeniden yüklenmez. -->
+      @if (gorunum(); as aktifGorunum) {
+      <div class="tz-segmented gu-gorunum-gecisi" role="group" [attr.aria-label]="'GRID_GORUNUM.GECIS_ETIKETI' | translate"
+        data-gorunum-gecisi>
+        <button type="button" data-gorunum="liste" [class.active]="aktifGorunum === 'liste'"
+          [attr.aria-pressed]="aktifGorunum === 'liste'" (click)="gorunumSec('liste')">
+          <i class="ri-list-check-2" aria-hidden="true"></i>{{ 'GRID_GORUNUM.LISTE' | translate }}
+        </button>
+        <button type="button" data-gorunum="sandik" [class.active]="aktifGorunum === 'sandik'"
+          [attr.aria-pressed]="aktifGorunum === 'sandik'" (click)="gorunumSec('sandik')">
+          <i class="ri-archive-stack-line" aria-hidden="true"></i>{{ 'GRID_GORUNUM.SANDIK' | translate }}
+        </button>
+      </div>
+      }
+      <!-- Satır seçimine bağlı toplu işlemler yalnız Liste görünümünde (seçim tablodadır). -->
+      @if (gorunum() === 'liste' && canSelectRows) {
       <div class="tz-btn-group" role="group" aria-label="Seçili ürünler için toplu işlemler" [class.has-selection]="hasSelection">
         <span class="tz-btn-group__label" title="Bu işlemler tabloda seçili ürünlere uygulanır">
           <span class="tz-btn-group__count">{{ selectedRowKeys().size }}</span>seçili
@@ -100,6 +115,11 @@
   </div>
 </div>
 
+@if (gorunum() === null) {
+<!-- Görünüm seçimi: sayfanın içinde (pencere değil); seçim adres çubuğuna yazılır, geri tuşu buraya döner. -->
+<app-grid-gorunum-secici [urunSayisi]="toplamUrun()" [sandikSayisi]="sandikKartSayisi()" [yukleniyor]="loading()"
+  (secildi)="gorunumSec($event)" />
+} @else {
 <!-- Stat Cards -->
 <div class="stat-grid mb-4">
   <div><app-stat-card [value]="toplamUrun()" label="Toplam" icon="ri-list-check-2" color="primary" /></div>
@@ -113,10 +133,24 @@
   </div>
 </div>
 
+@if (gorunum() === 'sandik') {
+<!-- Sandık görünümü: kartlar ürünlerden ve projenin sandık kayıtlarından kurulur; kapatma kararı sunucudandır. -->
+<app-grid-sandiklar [urunler]="urunler()" [sandiklar]="mevcutSandiklar()" [kapanisDurumlari]="kapanisDurumlari()"
+  [kapanisAlinamadi]="kapanisDurumlariAlinamadi()" [kapatabilir]="canSandikKapat()"
+  [kapatilanSandikId]="kapatilanSandikId()" [yukleniyor]="loading()"
+  [kaliteBaglami]="sandikKaliteBaglami()" [kaliteYazabilir]="canSandikKaliteOnayla()"
+  (sandikSecildi)="sandigiListedeAc($event)" (kapat)="sandikKartiniKapat($event)"
+  (kaliteGuncellendi)="loadSandiklar()" />
+} @else {
 <!-- Filtre & Tablo -->
 <div class="trezo-card border-0 shadow-none">
   <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
     <div class="d-flex align-items-center gap-2 flex-wrap">
+      @if (selectedSandikNo()) {
+      <button type="button" class="tz-btn tz-btn--sm gu-sandiklara-don" data-sandiklara-don (click)="sandiklaraDon()">
+        <i class="ri-arrow-left-line" aria-hidden="true"></i>{{ 'GRID_GORUNUM.SANDIKLARA_DON' | translate }}
+      </button>
+      }
       <h5 class="fw-semibold mb-0 me-3">Ürünler</h5>
       @for (d of gridDurumlari; track d.value) {
       <button class="btn btn-sm btn-filter" [ngClass]="{'active': filterDurum() === d.value}"
@@ -134,9 +168,41 @@
         [deger]="selectedSandikNo()" (degisti)="onSandikFilterChange($event)" />
       <div class="search-box position-relative">
         <i class="ri-search-line position-absolute top-50 translate-middle-y"></i>
-        <input type="text" class="form-control" placeholder="Ara..." (input)="onSearch($event)" />
+        <input type="text" class="form-control" placeholder="Ara..." data-urun-arama
+          [value]="searchTerm()" (input)="onSearch($event)" />
       </div>
     </div>
+  </div>
+
+  <!-- Grid'den sandık kapatma: süzgeçte sandık seçiliyken ve izin varken sunucunun uygunluk kararı gösterilir. -->
+  <!-- Canlı bölge kalıcıdır; içerik değişince ekran okuyucu duyurur. -->
+  <div class="sandik-kapanis-bolgesi" role="status" aria-live="polite">
+  @if (sandikKapanis(); as kapanis) {
+  <div class="sandik-kapanis" [attr.data-ton]="kapanis.ton" data-sandik-kapanis>
+    <span class="sandik-kapanis__ikon" aria-hidden="true"><i [class]="kapanis.ikon"></i></span>
+    <div class="sandik-kapanis__metin">
+      <div class="sandik-kapanis__baslik">
+        <strong>{{ kapanis.baslik }}</strong>
+        @if (kapanis.durumMetni) {
+        <span class="sandik-kapanis__hap">{{ kapanis.durumMetni }}</span>
+        }
+      </div>
+      @if (kapanis.aciklama) {
+      <small class="sandik-kapanis__neden" data-sandik-kapanis-neden>{{ kapanis.aciklama }}</small>
+      }
+    </div>
+    @if (kapanis.kapatilabilir) {
+    <button type="button" class="tz-btn tz-btn--sm sandik-kapanis__dugme" data-sandik-kapat
+      [disabled]="sandikKapatiliyor()" (click)="sandigiKapat()">
+      @if (sandikKapatiliyor()) {
+      <i class="ri-loader-4-line tz-spin"></i>{{ 'GRID_SANDIK_KAPANIS.KAPATILIYOR' | translate }}
+      } @else {
+      <i class="ri-lock-2-line tz-ico-success"></i>{{ 'GRID_SANDIK_KAPANIS.DUGME' | translate }}
+      }
+    </button>
+    }
+  </div>
+  }
   </div>
 
   <div class="card-body p-0">
@@ -303,6 +369,8 @@
                 @if (u.sandikBazliDagitim) { <small class="allocation-secondary" title="Satır toplamı: ürünün bütün sandıkları için geçerlidir">satır</small> }
               </div>
               }
+              <!-- Aktif sevk partisinin hangi sefer(ler)le gittiği; yalnız gösterim. -->
+              <app-grid-sefer-rozeti [seferler]="u.aktifSevkSeferleri" />
             </td>
             <td style="max-width:160px">
               @if (u.projeKarsilanan > 0 && u.kaynakHedefProjeNo) {
@@ -427,6 +495,8 @@
     }
   </div>
 </div>
+}
+}
 
 @if (showSahaIzModal() && sahaIzModalUrun()) {
 <div class="saha-trace-overlay" (click)="closeSahaIzModal()">
@@ -693,7 +763,7 @@
     <!-- 6. Açıklama -->
     <div class="mb-4">
       <label class="form-label fw-semibold">Açıklama</label>
-      <textarea class="form-control" rows="2" placeholder="İrsaliye no, kamyon plaka vb..." [ngModel]="panelAciklama()"
+      <textarea class="form-control" rows="2" placeholder="Not (isteğe bağlı)" [ngModel]="panelAciklama()"
         (ngModelChange)="panelAciklama.set($event)"></textarea>
     </div>
 
@@ -740,7 +810,7 @@
     </div>
     <div class="mb-3">
       <label class="form-label fw-semibold">Açıklama</label>
-      <textarea class="form-control" rows="3" placeholder="Kamyon plaka, irsaliye no..." [ngModel]="topluSevkAciklama()"
+      <textarea class="form-control" rows="3" placeholder="Not (isteğe bağlı)" [ngModel]="topluSevkAciklama()"
         (ngModelChange)="topluSevkAciklama.set($event)"></textarea>
     </div>
   </div>

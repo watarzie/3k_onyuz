@@ -1,0 +1,143 @@
+// Grid Sahası "İrsaliyesiz sevk kayıtları" sekmesi; tablo görünümü Grid Sahası tablosuyla aynı dildedir.
+:host { display: block; }
+
+.isv-arac {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--borderColor);
+}
+
+.isv-not {
+  display: flex;
+  flex: 1 1 320px;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--bodyColor);
+  font-size: 12.5px;
+  line-height: 1.5;
+
+  i { color: var(--infoColor); font-size: 15px; }
+}
+
+.isv-arama {
+  position: relative;
+  display: block;
+  flex: 0 1 300px;
+  margin: 0;
+
+  i {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    transform: translateY(-50%);
+    color: var(--bodyColor);
+  }
+
+  input {
+    width: 100%;
+    height: 40px;
+    padding: 0 12px 0 34px;
+    border: 1px solid var(--borderColor);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--borderColor) 30%, var(--whiteColor));
+    font-size: 13px;
+    outline: none;
+
+    &:focus { border-color: var(--primaryColor); background: var(--whiteColor); }
+  }
+}
+
+.isv-tablo {
+  width: 100%;
+  min-width: 760px;
+  font-size: 13px;
+
+  th {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--borderColor);
+    background: color-mix(in srgb, var(--borderColor) 30%, var(--whiteColor));
+    color: var(--bodyColor);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--borderColor);
+    color: var(--blackColor);
+    vertical-align: middle;
+  }
+
+  tbody tr:hover td { background: color-mix(in srgb, var(--primaryColor) 3%, var(--whiteColor)); }
+  .isv-satir--secili td { background: color-mix(in srgb, var(--primaryColor) 5%, var(--whiteColor)); }
+
+  code { color: var(--blackColor); font-size: 12px; }
+  small { color: var(--bodyColor); font-size: 11.5px; }
+}
+
+.isv-sec {
+  width: 44px;
+  text-align: center;
+
+  .form-check-input { margin: 0; float: none; }
+}
+
+.isv-tip {
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primaryColor) 8%, var(--whiteColor));
+  color: var(--primaryColor);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.isv-urun { max-width: 320px; }
+.isv-tarih { white-space: nowrap; }
+
+.isv-alt { padding: 12px 20px; }
+
+.isv-durum {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 20px;
+  color: var(--bodyColor);
+  font-size: 13px;
+
+  &--hata { color: var(--dangerColor); }
+}
+
+.isv-bos {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 40px 20px;
+  text-align: center;
+
+  span {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border: 1px dashed var(--borderColor);
+    border-radius: 50%;
+    color: var(--bodyColor);
+    font-size: 22px;
+  }
+
+  h4 { margin: 4px 0 0; color: var(--blackColor); font-size: 15px; font-weight: 700; }
+  p { margin: 0; color: var(--bodyColor); font-size: 12.5px; }
+}
+
+@media (max-width: 575.98px) {
+  .isv-arac { padding: 12px 14px; }
+  .isv-arama { flex: 1 1 100%; }
+  .isv-yenile { flex: 1 1 100%; }
+}

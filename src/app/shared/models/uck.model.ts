@@ -1,5 +1,151 @@
 // ===== 3K (UcK) =====
 import { SahaTamamlamaIzDto } from './saha-iz.model';
+import { GridSatirSeferi } from './grid-sefer.model';
+import { PaginatedList } from './common.model';
+
+// ===== 3K Sahası (GET api/uck/saha/urunler, GET api/uck/saha/karsilama; uck-saha-gorunumu R, salt okunur) =====
+
+/**
+ * Ürün listesi kapsamı. Liste artık yalnız sandık dışı miktarı olan satırlardır; 'sandik-disi' sunucuda 'tumu' ile
+ * aynı sonucu verir (uyumluluk için kabul edilir). 3K Sahası ekranı kapsam göndermez.
+ */
+export type UcKSahaKapsam = 'tumu' | 'sandik-disi';
+/** Ürün listesinin sıralama alanı; 'son-karsilama' tarihi olmayan satırlar iki yönde de sondadır. */
+export type UcKSahaSiralama = 'proje' | 'sandik' | 'miktar' | 'son-karsilama';
+/** Karşılama kayıtlarının türü: karşılama hareketleri (varsayılan), eski toplu kayıtlar ya da ikisi. */
+export type UcKKarsilamaTuru = 'karsilama' | 'toplu' | 'hepsi';
+
+export interface UcKSahaUrunleriParams {
+  pageNumber?: number;
+  pageSize?: number;
+  kapsam?: UcKSahaKapsam;
+  arama?: string;
+  projeTipiId?: number | null;
+  projeId?: number | null;
+  /** Yalnız sunucunun izin verdiği küme: 2, 3, 8, 9, 10, 14, 12. */
+  ucKDurumuId?: number | null;
+  siralama?: UcKSahaSiralama;
+  azalan?: boolean;
+  /** Son karşılama tarihi süzgeci (yyyy-MM-dd); verilince karşılama kaydı olmayan satır düşer. */
+  karsilamaBaslangic?: string;
+  karsilamaBitis?: string;
+}
+
+/** Süzgeç ve aramadan bağımsız özet. */
+export interface UcKSahaOzetDto {
+  /**
+   * 3K Sahası'nda sandığa konmamış (açık ve Kapandı sandıklar düşüldükten sonra) miktarı pozitif, sevk edilmemiş
+   * satır sayısı.
+   */
+  satirSayisi: number;
+  /** Bu satırların sandık dışı miktar toplamı (ucKMevcutMiktar toplamı). */
+  toplamMiktar: number;
+  projeSayisi: number;
+  /** Uyumluluk için kalır; artık satirSayisi ile aynıdır. */
+  sandikDisiSatir: number;
+  bugunKarsilama: number;
+}
+
+export interface UcKSahaUrunDto {
+  cekiSatiriId: number;
+  projeId: number;
+  projeNo: string;
+  projeTipiId: number;
+  musteri: string;
+  sandikNo: string;
+  siraNo: number;
+  barkodNo: string;
+  olcuResmiPozNo?: string | null;
+  aciklama: string;
+  birim: string;
+  istenenAdet: number;
+  gelenMiktar: number;
+  stokKarsilanan: number;
+  projeKarsilanan: number;
+  tedarikciKarsilanan: number;
+  projeGonderilen: number;
+  /**
+   * 3K Sahası'ndaki sandık dışı miktar (adı korunur, ham 3K'daki miktar değildir): 3K'daki kümülatif miktar (gelen +
+   * stok + proje + tedarikçi karşılanan − projeye gönderilen) − Kapandı sandıklardaki − açık sandıklara konan, en az 0.
+   * Sunucu hesaplar.
+   */
+  ucKMevcutMiktar: number;
+  /** Açık (Boş, Hazırlanıyor) ya da sevkiyat düzeltmesi açık sandıklara konan adet toplamı; Kapandı sandık girmez. */
+  sandigaKonanMiktar: number;
+  /** Uyumluluk için kalır; artık ucKMevcutMiktar ile aynıdır (yeni kodda ucKMevcutMiktar kullanılır). */
+  sandikDisiMiktar: number;
+  /**
+   * Satırın Kapandı sandıklara konan miktarı (KonulanAdet toplamı; bölünmüş satırda yalnız Kapandı sandıktaki kısım).
+   * Kaynak dökümü (gelen + stok + proje + tedarikçi − gönderilen) bununla ve sandigaKonanMiktar ile ucKMevcutMiktar'a
+   * bağlanır.
+   */
+  kapaliSandiktakiMiktar: number;
+  kalanMiktar: number;
+  gridDurumuId: number;
+  gridDurumuMetni: string;
+  ucKDurumuId: number;
+  ucKDurumuMetni: string;
+  ucKKarsilamaTipiId?: number | null;
+  ucKKarsilamaTipiMetni?: string | null;
+  sonKarsilamaTarihi?: string | null;
+  sonKarsilamaPersoneli?: string | null;
+  sahayaAktarildiMi: boolean;
+  ucKAciklama?: string | null;
+}
+
+export interface UcKSahaUrunleriDto {
+  ozet: UcKSahaOzetDto;
+  liste: PaginatedList<UcKSahaUrunDto>;
+}
+
+export interface UcKKarsilamaParams {
+  pageNumber?: number;
+  pageSize?: number;
+  /** yyyy-MM-dd; verilmezse sunucu son 30 günü kullanır (en çok 366 gün). */
+  baslangic?: string;
+  bitis?: string;
+  tur?: UcKKarsilamaTuru;
+  kullaniciId?: number | null;
+  projeId?: number | null;
+  arama?: string;
+}
+
+export interface UcKKarsilamaHareketDto {
+  /** "C-{id}" canlı, "A-{id}" arşiv hareketi. */
+  anahtar: string;
+  tarih: string;
+  kullaniciId: number;
+  kullaniciAdi: string;
+  projeId: number;
+  projeNo: string;
+  projeTipiId?: number | null;
+  islemMetni: string;
+  ucKDurumuId?: number | null;
+  topluMu: boolean;
+  cekiSatiriId?: number | null;
+  urunMetni: string;
+  sandikNo?: string | null;
+  oncekiDurumMetni?: string | null;
+  /** Açıklamanın sonundaki "Karşılanan: N" eki; eki olmayan eski kayıtta null. */
+  karsilananAdet?: number | null;
+  topluUrunSayisi?: number | null;
+  aciklama?: string | null;
+}
+
+/** Personel süzgecinden bağımsız özet. */
+export interface UcKKarsilamaPersonelDto {
+  kullaniciId: number;
+  kullaniciAdi: string;
+  kayitSayisi: number;
+  karsilananAdet?: number | null;
+}
+
+export interface UcKKarsilamaGecmisiDto {
+  baslangic: string;
+  bitis: string;
+  liste: PaginatedList<UcKKarsilamaHareketDto>;
+  personelOzeti: UcKKarsilamaPersonelDto[];
+}
 
 export interface UcKUrunDto {
   cekiSatiriId: number;
@@ -91,6 +237,11 @@ export interface UcKUrunDto {
   surecDurumId?: number;
   surecDurumMetni?: string;
   isManuelEklenen: boolean;
+  /**
+   * Satırın aktif Grid sevk partisindeki etkin sevk kayıtları (hangi sefere/araçla gittiği; sefersiz kayıt da). Sunucu
+   * her zaman dizi gönderir (kayıt yoksa boş); alanı henüz göndermeyen eski sunucuya karşı isteğe bağlı tutulur.
+   */
+  aktifSevkSeferleri?: GridSatirSeferi[];
 }
 
 export interface ProjeTransferZincirDto {

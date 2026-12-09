@@ -396,15 +396,85 @@ export function elleYukSatirlari(b: ElleYukBilgisi, grupNo: number, mevcut: read
  */
 export function elleYukuYaz(satirlar: readonly PlanYukSatiri[], b: ElleYukBilgisi, grupNo: number | null): PlanYukSatiri[] {
   const grubunda = (s: PlanYukSatiri) => elleSatiriMi(s) && s.manuelGrupNo === grupNo;
-  if (grupNo === null) {
-    const sonraki = Math.max(0, ...satirlar.filter(elleSatiriMi).map((s) => s.manuelGrupNo!)) + 1;
-    return [...satirlar, ...elleYukSatirlari(b, sonraki)];
-  }
+  if (grupNo === null) return [...satirlar, ...elleYukSatirlari(b, sonrakiElleGrupNo(satirlar))];
   const yeni = elleYukSatirlari(b, grupNo, satirlar.filter(grubunda));
   const ilk = satirlar.findIndex(grubunda);
   const kalan = satirlar.filter((s) => !grubunda(s));
   kalan.splice(ilk < 0 ? kalan.length : ilk, 0, ...yeni);
   return kalan;
+}
+
+/** Listede yeni elle yük grubunun numarası: en büyük grup numarasının bir fazlası (liste boşsa 1). */
+export function sonrakiElleGrupNo(satirlar: readonly PlanYukSatiri[]): number {
+  return Math.max(0, ...satirlar.filter(elleSatiriMi).map((s) => s.manuelGrupNo!)) + 1;
+}
+
+/** Excel yükü satırlarında gösterilecek adlar (tanımlardan; sunucu önizlemesi yalnız kimlik döndürür). */
+export interface ExcelYukAdlari {
+  yukTuru: (id: number) => string;
+  lokasyon: (id: number) => string | null;
+}
+
+/**
+ * Excel önizlemesinden gelen yükler (sunucudaki `PlanManuelYukDto`) listeye yazılacak elle yük satırlarıdır: her yük
+ * `ilkGrupNo`'dan başlayarak sırayla yeni bir grup olur. Birim izinleri ve "elle değişti" bayrakları sunucunun
+ * dosyadan okuduğu değerlerdir (boş E/H yük türünün varsayılanıdır); birimi gelmeyen birim varsayılan izinlerle kurulur.
+ * Ekranda elle eklenen yükle aynı satırdır: aynı pencerede düzenlenir, aynı biçimde hesaba gönderilir.
+ */
+export function excelYukSatirlari(
+  yukler: readonly PlanManuelYukKaydi[],
+  ilkGrupNo: number,
+  adlar: ExcelYukAdlari,
+): PlanYukSatiri[] {
+  return yukler.flatMap((y, i) => {
+    const varsayilan = varsayilanIzinler(y.yukTuruId, y.brutKg);
+    const birimler = new Map(y.birimler.map((b) => [b.birimNo, b]));
+    return Array.from({ length: y.adet }, (_, j): PlanYukSatiri => {
+      const birimNo = j + 1;
+      const b = birimler.get(birimNo);
+      const dahil = b?.dahil ?? true;
+      return {
+        siraNo: 0,
+        kaynak: PlanYukKaynagi.Manuel,
+        sandikId: null,
+        manuelGrupNo: ilkGrupNo + i,
+        birimNo,
+        birimSayisi: y.adet,
+        kod: y.kod,
+        aciklama: y.aciklama,
+        projeId: null,
+        projeNo: null,
+        yukTuruId: y.yukTuruId,
+        yukTuruAdi: adlar.yukTuru(y.yukTuruId),
+        boyMm: y.boyMm,
+        enMm: y.enMm,
+        yukseklikMm: y.yukseklikMm,
+        brutKg: y.brutKg,
+        lokasyonId: y.lokasyonId,
+        lokasyonAdi: y.lokasyonId != null ? adlar.lokasyon(y.lokasyonId) : null,
+        dahil,
+        dondurulebilirMi: b?.dondurulebilirMi ?? varsayilan.dondurulebilirMi,
+        usteKonabilirMi: b?.usteKonabilirMi ?? varsayilan.usteKonabilirMi,
+        altaKalabilirMi: b?.altaKalabilirMi ?? varsayilan.altaKalabilirMi,
+        ustYukSiniriKg: b ? b.ustYukSiniriKg : varsayilan.ustYukSiniriKg,
+        elleDegisenIzinler: b?.elleDegisenIzinler ?? PlanYukIzni.Yok,
+        ozelTasimaNotu: y.ozelTasimaNotu,
+        durum: dahil ? PlanYukDurumu.Bekliyor : PlanYukDurumu.HaricTutuldu,
+        veriSorunlari: [],
+        aracNo: null,
+        yerlesimNotu: null,
+      };
+    });
+  });
+}
+
+/**
+ * Hesaptan sonra elle yük gruplarının yeni numaraları: sunucu grupları istekteki sırayla (listede ilk görünme sırası,
+ * `manuelYukler` ile aynı) 1'den numaralar. `isaretli` gruplar (ör. Excel'den gelenler) yanıttaki numaralarıyla döner.
+ */
+export function elleGrupNumaralariniEsle(satirlar: readonly PlanYukSatiri[], isaretli: ReadonlySet<number>): Set<number> {
+  const sira = [...new Set(satirlar.filter(elleSatiriMi).map((s) => s.manuelGrupNo!))];
+  return new Set(sira.flatMap((grupNo, i) => (isaretli.has(grupNo) ? [i + 1] : [])));
 }
 
 export function elleYukuSil(satirlar: readonly PlanYukSatiri[], grupNo: number): PlanYukSatiri[] {

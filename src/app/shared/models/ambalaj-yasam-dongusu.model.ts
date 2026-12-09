@@ -51,8 +51,6 @@ export interface AmbalajGerceklesenRapor {
   baslangic: string;
   bitis: string;
   m3Tanimi: string;
-  m3Gorunur: boolean;
-  sarfGorunur: boolean;
   tarihiBelirsizEskiKayitSayisi: number;
   kayitlar: AmbalajGerceklesme[];
   toplam: AmbalajGerceklesmeOzeti;

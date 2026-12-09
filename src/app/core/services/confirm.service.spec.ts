@@ -28,6 +28,23 @@ describe('ConfirmService', () => {
     servis.cancel();
     expect(await vazgecilen).toBeNull();
   });
+
+  it('gerekçe alanı başlangıç metniyle açılabilir; sonraki pencere onu taşımaz', async () => {
+    const servis = new ConfirmService();
+    const duzenlenen = servis.askWithReason({
+      message: 'Düzenle', reason: { label: 'Açıklama', value: 'Mühür eksik', maxLength: 500 },
+    });
+    expect(servis.reasonValue()).toBe('Mühür eksik');
+    expect(servis.options().reason?.maxLength).toBe(500);
+    servis.reasonValue.set(' Mühür ve etiket eksik ');
+    servis.confirm();
+    expect(await duzenlenen).toBe('Mühür ve etiket eksik');
+
+    const sonraki = servis.askWithReason({ message: 'Sil', reason: { label: 'Gerekçe' } });
+    expect(servis.reasonValue()).toBe('');
+    servis.cancel();
+    await sonraki;
+  });
 });
 
 describe('duzMetin', () => {

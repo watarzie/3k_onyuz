@@ -1,0 +1,41 @@
+@let k = kutu();
+<!-- Simgeler süs; erişilebilir ad görünen metindir, ayrıntı ipucundadır. -->
+<ng-template #icerik>
+  @let ik = kutu();
+  @if (ik.onayli) {
+  <span class="kk-metin"><span class="kk-baslik">{{ ik.baslik }}</span></span>
+  <i class="kk-ikon ri-checkbox-circle-line" aria-hidden="true"></i>
+  } @else {
+  <i class="kk-ikon ri-time-line" aria-hidden="true"></i>
+  <span class="kk-metin">
+    <span class="kk-baslik">{{ ik.baslik }}</span>
+    @if (ik.madde || ik.duzeltme) {
+    <span class="kk-alt">
+      @if (ik.madde) {
+      <span data-kalite-madde>{{ ik.madde }}</span>
+      }
+      @if (ik.madde && ik.duzeltme) {
+      <span class="kk-ayrac">{{ ' · ' }}</span>
+      }
+      @if (ik.duzeltme) {
+      <span class="kk-duzeltme" data-kalite-duzeltme>{{ ik.duzeltme }}</span>
+      }
+    </span>
+    }
+  </span>
+  }
+</ng-template>
+
+@if (k.dugme) {
+<button type="button" class="kk-kutu is-dugme" data-kalite-kutu data-kalite-kontrol [class.is-onayli]="k.onayli"
+  [class.is-vurgulu]="vurgulu() && !k.onayli" [class.is-damga]="damga() && k.onayli"
+  [attr.data-kalite-onayli]="k.onayli ? '' : null" [title]="k.ipucu" aria-haspopup="dialog"
+  (click)="tiklandi($event)" (keydown.enter)="$event.stopPropagation()" (animationend)="animasyonBitti($event)">
+  <ng-container [ngTemplateOutlet]="icerik" />
+</button>
+} @else {
+<div class="kk-kutu" data-kalite-kutu [class.is-onayli]="k.onayli" [class.is-damga]="damga() && k.onayli"
+  [attr.data-kalite-onayli]="k.onayli ? '' : null" [title]="k.ipucu" (animationend)="animasyonBitti($event)">
+  <ng-container [ngTemplateOutlet]="icerik" />
+</div>
+}

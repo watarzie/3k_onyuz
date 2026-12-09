@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { Subject, of } from 'rxjs';
 import { YuklemePlanlamaService } from '../../../core/services/yukleme-planlama.service';
@@ -10,8 +11,10 @@ import {
   ApiResult,
   PaginatedList,
   PlanKaynakFarkTuru,
+  PlanManuelYukKaydi,
   PlanProjeAdayi,
   PlanYukDurumu,
+  PlanYukExcelOnizlemesi,
   PlanYukIzni,
   PlanYukKaynagi,
   PlanYukOnizlemesi,
@@ -89,12 +92,14 @@ describe('PlanDuzenleComponent (yükleme simülasyonu)', () => {
 
   /** `kayit` verilirse sayfa `/yukleme-planlari/:id` ile, verilmezse boş açılır. */
   function kur(secenek: { yazma?: boolean; kayit?: YuklemePlaniDetayi } = {}): PlanDuzenleComponent {
-    api = jasmine.createSpyObj<YuklemePlanlamaService>('YuklemePlanlamaService', ['plan', 'tanimlar', 'planHesapla', 'projeAdaylari', 'yukOnizleme']);
+    api = jasmine.createSpyObj<YuklemePlanlamaService>('YuklemePlanlamaService', [
+      'plan', 'tanimlar', 'planHesapla', 'projeAdaylari', 'yukOnizleme', 'yukExcelOnizle', 'yukSablonu', 'downloadErrorMessage',
+    ]);
     api.tanimlar.and.returnValue(of(tamam(TANIMLAR)));
     api.projeAdaylari.and.returnValue(of(tamam(ADAYLAR)));
     if (secenek.kayit) api.plan.and.returnValue(of(tamam(secenek.kayit)));
     confirm = jasmine.createSpyObj<ConfirmService>('ConfirmService', ['ask']);
-    toast = jasmine.createSpyObj<ToastService>('ToastService', ['error', 'success', 'info']);
+    toast = jasmine.createSpyObj<ToastService>('ToastService', ['error', 'success', 'info', 'warning']);
     TestBed.configureTestingModule({
       imports: [PlanDuzenleComponent],
       providers: [
@@ -130,8 +135,10 @@ describe('PlanDuzenleComponent (yükleme simülasyonu)', () => {
     expect(kok().textContent).toContain('Proje seçince sandıklar burada listelenir.');
     const metin = kok().textContent!.toLocaleLowerCase('tr-TR');
     expect(['plan', 'kaydet', 'revizyon'].filter((s) => metin.includes(s))).toEqual([]);
-    // Proje seçilmeden hesaplanamaz.
+    // Proje de yük de yokken hesaplanamaz; ipucu ikisini birden söyler.
     expect(hesaplaDugmesi().disabled).toBeTrue();
+    expect(c.hesapEngeli()).toBe('Proje seçin ya da yük ekleyin.');
+    expect(kok().querySelector('.ys-hesap')?.textContent).toContain('Proje seçin ya da yük ekleyin.');
   });
 
   it('proje seçince yük listesi sunucudan önizlemeyle gelir; seçim boşalınca çağrı atılmaz ve liste boşalır', () => {
@@ -557,11 +564,12 @@ describe('PlanDuzenleComponent (yükleme simülasyonu)', () => {
       expect([c.satirlar()[1].projeId, c.satirlar()[1].projeNo]).toEqual([null, null]);
       expect(toast.info).toHaveBeenCalledTimes(1);
 
-      // Bütün projeler çıksa da elle yük listede görünür; hesap için proje gerekir.
+      // Bütün projeler çıksa da elle yük listede görünür ve projesiz hesaplanabilir.
       c.projeCikar(c.projeler()[0]);
       fixture.detectChanges();
       expect([c.satirlar().map(satirKimligi), elleSatirlar().length]).toEqual([['m:1:1'], 1]);
-      expect(c.hesapEngeli()).toBe('Önce en az bir proje seçin.');
+      expect(c.hesapEngeli()).toBeNull();
+      expect(hesaplaDugmesi().disabled).toBeFalse();
     });
 
     it('hesap gövdesinde elle yükler gider; yanıttaki elle satırlar grup numarasıyla listeye geri kurulur', async () => {
@@ -619,6 +627,282 @@ describe('PlanDuzenleComponent (yükleme simülasyonu)', () => {
       expect(kok().querySelector('.ys-elle-duzenle, .ys-elle-sil')).toBeNull();
       expect(kok().textContent).not.toContain('Elle yük ekle');
       expect(elleSatirlar().length).toBe(1);
+    });
+  });
+
+  describe('Excel ile toplu yük', () => {
+    const excelGirdi = () => kok().querySelector<HTMLInputElement>('.ys-excel-girdi')!;
+    const sorunPenceresi = () => kok().querySelector<HTMLElement>('.ys-excel-sorunlar');
+    const kararPenceresi = () => kok().querySelector<HTMLElement>('.ys-excel-karar');
+    const excelRozetleri = () => kok().querySelectorAll('.yp-yukler .ys-rozet-excel');
+
+    /** Sunucunun Excel önizlemesinden döndürdüğü yük (elle yük biçimi, projesiz). */
+    function excelYuk(kod: string, adet: number, ek: Partial<PlanManuelYukKaydi> = {}): PlanManuelYukKaydi {
+      return {
+        kod, aciklama: null, yukTuruId: 1, boyMm: 1200, enMm: 800, yukseklikMm: 900, brutKg: 400, adet, projeId: null, lokasyonId: null,
+        ozelTasimaNotu: null,
+        birimler: Array.from({ length: adet }, (_, i) => ({
+          birimNo: i + 1, dahil: true, dondurulebilirMi: true, usteKonabilirMi: true, altaKalabilirMi: true, ustYukSiniriKg: 400,
+          elleDegisenIzinler: PlanYukIzni.Dondurme,
+        })),
+        ...ek,
+      };
+    }
+
+    /** Gizli dosya kutusuna dosya verir (kullanıcının seçmesi gibi); yanıt verilmişse sunucu onu döndürür. */
+    function dosyaSec(yanit?: PlanYukExcelOnizlemesi, ad = 'yukler.xlsx'): File {
+      if (yanit) api.yukExcelOnizle.and.returnValue(of(tamam(yanit)));
+      const dosya = new File(['xlsx'], ad);
+      const aktarim = new DataTransfer();
+      aktarim.items.add(dosya);
+      excelGirdi().files = aktarim.files;
+      excelGirdi().dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      return dosya;
+    }
+
+    /** Projesiz hesabın sunucu yanıtı: kayıt "Projesiz yükler", elle satırlar istekteki sırayla 1'den numaralı. */
+    const projesizSonuc = (ek: Partial<YuklemePlaniDetayi> = {}) =>
+      sonuc({ id: 5, ad: 'Projesiz yükler', revizyonNo: 1, projeler: [], yukler: [], ...ek });
+
+    it('proje seçmeden: Excel düğmeleri boş durumda; dosya eklenir, "Excel" rozetiyle listelenir ve hemen hesaplanır', () => {
+      const c = kur();
+      expect(kok().querySelector('.yp-bos-durum .ys-excel-yukle')?.textContent).toContain('Excel\'den yük yükle');
+      expect(kok().querySelector('.yp-bos-durum .ys-sablon')?.textContent).toContain('Şablon indir');
+      const ac = spyOn(excelGirdi(), 'click');
+      kok().querySelector<HTMLButtonElement>('.yp-bos-durum .ys-excel-yukle')!.click();
+      expect(ac).toHaveBeenCalledTimes(1);
+
+      api.planHesapla.and.returnValue(of(tamam(projesizSonuc({
+        yukler: [satir(0, 0, elleSunucu(1, 1, 2, { kod: 'EX-1', projeId: null, projeNo: null })),
+          satir(0, 0, elleSunucu(1, 2, 2, { kod: 'EX-1', projeId: null, projeNo: null }))],
+      }))));
+      const dosya = dosyaSec({ yukler: [excelYuk('EX-1', 2)], sorunlar: [] });
+
+      expect(api.yukExcelOnizle).toHaveBeenCalledOnceWith(dosya);
+      // Aynı dosya yeniden seçilebilsin diye kutu sıfırlanır.
+      expect(excelGirdi().value).toBe('');
+      expect(api.planHesapla).toHaveBeenCalledTimes(1);
+      expect(sonIstek()).toEqual(jasmine.objectContaining({ planId: null, beklenenRevizyonNo: null, projeIdleri: [], sandikYukleri: [] }));
+      expect(sonIstek().manuelYukler).toEqual([{
+        kod: 'EX-1', aciklama: null, yukTuruId: 1, boyMm: 1200, enMm: 800, yukseklikMm: 900, brutKg: 400, adet: 2, projeId: null,
+        lokasyonId: null, ozelTasimaNotu: null,
+        birimler: [1, 2].map((birimNo) => ({
+          birimNo, dahil: true, dondurulebilirMi: true, usteKonabilirMi: true, altaKalabilirMi: true, ustYukSiniriKg: 400,
+          elleDegisenIzinler: PlanYukIzni.Dondurme,
+        })),
+      }]);
+      // Yanıttaki elle satırlar Excel rozetini korur (sunucu grup numarasıyla).
+      expect([c.plan()?.id, c.listeGorunumu(), c.elleBirimSayisi(), excelRozetleri().length]).toEqual([5, 'hazir', 2, 2]);
+      expect(kok().querySelector('.ys-sayac-elle')?.textContent).toContain('Elle / Excel eklenen');
+      expect(toast.info).toHaveBeenCalledWith('Excel\'den 2 yük eklendi; hesaplanıyor…');
+
+      // Excel yükü elle yük penceresinde düzenlenir (bilgiler sunucunun döndürdüğü satırdan).
+      c.elleDuzenle(c.gorunenler().find((g) => g.excel && g.grupBasi)!);
+      expect(c.elleForm()).toEqual(jasmine.objectContaining({ grupNo: 1, kod: 'EX-1', adet: 2, projeId: null, boyMm: 1000 }));
+      c.elleKapat();
+    });
+
+    it('projesiz sonuç yeniden hesaplanınca kaydın kimliği ve sırası gider (her seferinde yeni kayıt açılmaz)', async () => {
+      const c = kur();
+      api.planHesapla.and.returnValue(of(tamam(projesizSonuc({
+        yukler: [satir(0, 0, elleSunucu(1, 1, 1, { kod: 'EX-1', projeId: null, projeNo: null }))],
+      }))));
+      dosyaSec({ yukler: [excelYuk('EX-1', 1)], sorunlar: [] });
+      expect([c.ayniProjeKumesi(), excelRozetleri().length]).toEqual([true, 1]);
+
+      c.lokasyonSec(YuklemeLokasyonTercihi.LokasyonaGoreAyri);
+      api.planHesapla.and.returnValue(of(tamam(projesizSonuc({
+        revizyonNo: 2, yukler: [satir(0, 0, elleSunucu(1, 1, 1, { kod: 'EX-1', projeId: null, projeNo: null }))],
+      }))));
+      await c.hesapla();
+      expect([sonIstek().planId, sonIstek().beklenenRevizyonNo, sonIstek().projeIdleri]).toEqual([5, 1, []]);
+      expect([c.plan()?.revizyonNo, excelRozetleri().length]).toEqual([2, 1]);
+    });
+
+    it('sorunlu dosya: satır numaralı sorun tablosu açılır, liste değişmez ve hesaplanmaz', () => {
+      const c = kur();
+      api.yukOnizleme.and.returnValue(of(tamam(onizleme([satir(71, 7)]))));
+      c.projeDegistir(aday(7));
+      dosyaSec({
+        yukler: [],
+        sorunlar: [
+          { satir: 3, kod: 'EX-1', mesaj: 'Boy zorunludur.' },
+          { satir: 5, kod: null, mesaj: 'Kod zorunludur.' },
+          { satir: null, kod: null, mesaj: 'Dosyadaki yüklerin toplam adedi en fazla 2000 olabilir.' },
+        ],
+      });
+
+      expect(sorunPenceresi()?.querySelector('#excel-sorun-baslik')?.textContent).toContain('Excel dosyasında sorun var');
+      expect(sorunPenceresi()!.textContent).toContain('Hiçbir yük eklenmedi');
+      const satirlar = [...sorunPenceresi()!.querySelectorAll('tbody tr')].map((tr) =>
+        [...tr.querySelectorAll('td')].map((td) => td.textContent?.trim()));
+      expect(satirlar).toEqual([
+        ['3', 'EX-1', 'Boy zorunludur.'],
+        ['5', '—', 'Kod zorunludur.'],
+        // Satır numarası olmayan sorunda mesaj kod sütununu da kaplar.
+        ['—', 'Dosyadaki yüklerin toplam adedi en fazla 2000 olabilir.'],
+      ]);
+      expect(sorunPenceresi()!.querySelector('.ys-sorun-genel .ys-sorun-mesaj')?.getAttribute('colspan')).toBe('2');
+      expect(c.satirlar().map(satirKimligi)).toEqual(['s:71']);
+      expect(api.planHesapla).not.toHaveBeenCalled();
+
+      sorunPenceresi()!.querySelector<HTMLButtonElement>('.tz-modal__close')!.click();
+      fixture.detectChanges();
+      expect(sorunPenceresi()).toBeNull();
+    });
+
+    it('sınırlı sorun listesi: kesilmiş metin ve "… ve N sorun daha." özeti gösterilir; hücre metni HTML olarak işlenmez', () => {
+      const c = kur();
+      const sorunlar = [
+        ...Array.from({ length: 200 }, (_, i) => ({ satir: i + 3, kod: `EX-${i}`, mesaj: 'Boy zorunludur.' })),
+        { satir: null, kod: null, mesaj: '… ve 57 sorun daha.' },
+      ];
+      sorunlar[0] = { satir: 3, kod: '<b>kalin</b>…', mesaj: 'Yük türü tanınmadı: "<img src=x onerror=alert(1)>…".' };
+      dosyaSec({ yukler: [], sorunlar });
+
+      const satirlar = sorunPenceresi()!.querySelectorAll('tbody tr');
+      expect(satirlar.length).toBe(201);
+      expect(satirlar[200].textContent?.trim()).toBe('—… ve 57 sorun daha.');
+      // Sunucu metni yalnız interpolasyonla yazılır: etiket öğeye dönüşmez, metin olduğu gibi görünür.
+      expect(satirlar[0].querySelector('b, img')).toBeNull();
+      expect(satirlar[0].textContent).toContain('<b>kalin</b>…');
+      expect(satirlar[0].textContent).toContain('<img src=x onerror=alert(1)>…');
+      expect([c.satirlar().length, api.planHesapla.calls.count()]).toEqual([0, 0]);
+    });
+
+    it('okunamayan dosya tek, satırsız sorun olarak gelir: tablo açılır, liste değişmez', () => {
+      const c = kur();
+      dosyaSec({ yukler: [], sorunlar: [{ satir: null, kod: null, mesaj: 'Dosya okunamadı; şablondaki .xlsx biçimini kullanın.' }] });
+      expect(sorunPenceresi()?.querySelector('#excel-sorun-baslik')?.textContent).toContain('Excel dosyasında sorun var');
+      expect(sorunPenceresi()!.querySelector('tbody tr')?.textContent).toContain('Dosya okunamadı');
+      expect([c.satirlar().length, api.planHesapla.calls.count()]).toEqual([0, 0]);
+    });
+
+    it('çok sık yüklemede (429) sunucu mesajı gösterilir ve düğme yeniden kullanılabilir', () => {
+      const c = kur();
+      api.yukExcelOnizle.and.returnValue(of(hata<PlanYukExcelOnizlemesi>(429, 'Çok fazla istek; 30 saniye sonra yeniden deneyin.')));
+      dosyaSec();
+      expect(toast.error).toHaveBeenCalledOnceWith('Çok fazla istek; 30 saniye sonra yeniden deneyin.');
+      expect([c.excelInceleniyor(), sorunPenceresi(), c.satirlar().length]).toEqual([false, null, 0]);
+      expect(kok().querySelector<HTMLButtonElement>('.ys-excel-yukle')!.disabled).toBeFalse();
+    });
+
+    it('sonuç elle düzenlenmişse "hesaplanıyor" bildirimi onaydan sonra çıkar; vazgeçilirse yüklerin hesaplanmadığı söylenir', async () => {
+      const c = kur({ kayit: { ...sonuc(), yerlesim: { elleDuzenlendi: true, araclar: [] } } as unknown as YuklemePlaniDetayi });
+      confirm.ask.and.resolveTo(false);
+      dosyaSec({ yukler: [excelYuk('EX-1', 2)], sorunlar: [] });
+      expect(confirm.ask.calls.mostRecent().args[0].title).toBe('Yeniden hesapla');
+      expect(toast.info).not.toHaveBeenCalled();
+      await fixture.whenStable();
+      expect(toast.warning).toHaveBeenCalledOnceWith('Excel\'den 2 yük eklendi; hesaplanmadı.');
+      expect([toast.info.calls.count(), api.planHesapla.calls.count(), c.excelBirimSayisi()]).toEqual([0, 0, 2]);
+
+      // Onaylanırsa bildirim hesap başlarken çıkar.
+      confirm.ask.and.resolveTo(true);
+      api.planHesapla.and.returnValue(of(hata<YuklemePlaniDetayi>(500, 'Sunucu hatası.')));
+      dosyaSec({ yukler: [excelYuk('EX-2', 1)], sorunlar: [] });
+      kararPenceresi()!.querySelector<HTMLButtonElement>('.ys-excel-ekle')!.click();
+      expect(toast.info).not.toHaveBeenCalled();
+      await fixture.whenStable();
+      expect(toast.info).toHaveBeenCalledOnceWith('Excel\'den 1 yük eklendi; hesaplanıyor…');
+      expect(api.planHesapla).toHaveBeenCalledTimes(1);
+    });
+
+    it('dosya incelenirken ekran meşguldür: elle yerleşim açılamaz, seçimler değişmez', () => {
+      const c = kur({ kayit: sonuc() });
+      const bekleyen = new Subject<ApiResult<PlanYukExcelOnizlemesi>>();
+      api.yukExcelOnizle.and.returnValue(bekleyen);
+      dosyaSec();
+      const kart = fixture.debugElement.query((d) => d.componentInstance instanceof SahteYerlesimComponent).componentInstance as SahteYerlesimComponent;
+      expect([c.mesgul(), c.kilitli(), kart.hesaplaniyor()]).toEqual([true, true, true]);
+      c.projeDegistir(aday(9));
+      expect(c.projeIdleri()).toEqual([7, 8]);
+      bekleyen.next(tamam({ yukler: [], sorunlar: [{ satir: 3, kod: 'EX-1', mesaj: 'Boy zorunludur.' }] }));
+      fixture.detectChanges();
+      expect([c.mesgul(), kart.hesaplaniyor()]).toEqual([false, false]);
+    });
+
+    it('413 yanıtında (gövde boş) dosya kuralı gösterilir', () => {
+      kur();
+      api.yukExcelOnizle.and.returnValue(of(hata<PlanYukExcelOnizlemesi>(413, 'Http failure response: 413 Payload Too Large')));
+      dosyaSec();
+      expect(toast.error).toHaveBeenCalledOnceWith('Dosya boş olamaz ve en fazla 10 MB olabilir.');
+    });
+
+    it('listede elle yük varken üç seçenek sorulur: vazgeç, ekle, mevcutların yerine koy; sandıklara dokunulmaz', () => {
+      const c = kur();
+      api.yukOnizleme.and.returnValue(of(tamam(onizleme([satir(71, 7)]))));
+      c.projeDegistir(aday(7));
+      c.elleEkle();
+      c.elleAlan('kod', 'Elle-1');
+      c.elleSayi('boyMm', 1000);
+      c.elleSayi('enMm', 1000);
+      c.elleSayi('yukseklikMm', 1000);
+      c.elleSayi('brutKg', 300);
+      c.elleKaydet();
+      // Hesap yanıtı hata: istemcideki liste olduğu gibi kalır ve sonraki adımlar ondan sınanır.
+      api.planHesapla.and.returnValue(of(hata<YuklemePlaniDetayi>(500, 'Sunucu hatası.')));
+
+      dosyaSec({ yukler: [excelYuk('EX-1', 2)], sorunlar: [] });
+      expect(kararPenceresi()?.textContent).toContain('Dosyada 2 yük var; listede 1 elle ya da Excel\'den eklenmiş yük');
+      kararPenceresi()!.querySelector<HTMLButtonElement>('.ys-excel-vazgec')!.click();
+      fixture.detectChanges();
+      expect([kararPenceresi(), c.satirlar().map(satirKimligi)]).toEqual([null, ['s:71', 'm:1:1']]);
+      expect(api.planHesapla).not.toHaveBeenCalled();
+
+      dosyaSec({ yukler: [excelYuk('EX-1', 2)], sorunlar: [] });
+      kararPenceresi()!.querySelector<HTMLButtonElement>('.ys-excel-ekle')!.click();
+      fixture.detectChanges();
+      expect(c.satirlar().map(satirKimligi)).toEqual(['s:71', 'm:1:1', 'm:2:1', 'm:2:2']);
+      expect([...c.excelGruplari()]).toEqual([2]);
+      expect(api.planHesapla).toHaveBeenCalledTimes(1);
+      expect(sonIstek().manuelYukler.map((m) => [m.kod, m.adet])).toEqual([['Elle-1', 1], ['EX-1', 2]]);
+      expect(sonIstek().projeIdleri).toEqual([7]);
+
+      // Yerine koy: elle ve Excel yükleri gider, dosyadakiler gelir; projenin sandığı kalır.
+      dosyaSec({ yukler: [excelYuk('EX-9', 1)], sorunlar: [] });
+      kararPenceresi()!.querySelector<HTMLButtonElement>('.ys-excel-yerine')!.click();
+      fixture.detectChanges();
+      expect(c.satirlar().map(satirKimligi)).toEqual(['s:71', 'm:1:1']);
+      expect([c.satirlar()[1].kod, [...c.excelGruplari()]]).toEqual(['EX-9', [1]]);
+      expect(api.planHesapla).toHaveBeenCalledTimes(2);
+      expect(sonIstek().manuelYukler.map((m) => m.kod)).toEqual(['EX-9']);
+      expect(sonIstek().sandikYukleri.map((y) => y.sandikId)).toEqual([71]);
+    });
+
+    it('dosya incelenirken düğme meşguldür ve hesap kapalıdır; .xlsx dışı dosya gönderilmez', () => {
+      const c = kur();
+      const bekleyen = new Subject<ApiResult<PlanYukExcelOnizlemesi>>();
+      api.yukExcelOnizle.and.returnValue(bekleyen);
+      dosyaSec();
+      const dugme = kok().querySelector<HTMLButtonElement>('.ys-excel-yukle')!;
+      expect([dugme.disabled, dugme.textContent?.trim(), c.hesapEngeli()]).toEqual([true, 'Dosya inceleniyor…', 'Excel dosyası inceleniyor…']);
+      bekleyen.next(hata<PlanYukExcelOnizlemesi>(400, 'Yalnız .xlsx dosyası yüklenebilir.'));
+      fixture.detectChanges();
+      expect([c.excelInceleniyor(), c.satirlar().length]).toEqual([false, 0]);
+      expect(toast.error).toHaveBeenCalledWith('Yalnız .xlsx dosyası yüklenebilir.');
+
+      api.yukExcelOnizle.calls.reset();
+      dosyaSec(undefined, 'yukler.csv');
+      expect(api.yukExcelOnizle).not.toHaveBeenCalled();
+    });
+
+    it('şablon sunucunun verdiği adla indirilir; yazma izni yokken yalnız şablon görünür', () => {
+      kur({ yazma: false });
+      spyOn(URL, 'createObjectURL').and.returnValue('blob:sablon');
+      spyOn(URL, 'revokeObjectURL');
+      const indirilenler: string[] = [];
+      spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+        indirilenler.push(this.download);
+      });
+      api.yukSablonu.and.returnValue(of(new HttpResponse({
+        body: new Blob(['xlsx']), headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="Yukleme_Yukler_Sablon_1.xlsx"' }),
+      })));
+
+      expect(kok().querySelector('.ys-excel-yukle, .ys-elle-ekle')).toBeNull();
+      kok().querySelector<HTMLButtonElement>('.ys-sablon')!.click();
+      expect(indirilenler).toEqual(['Yukleme_Yukler_Sablon_1.xlsx']);
     });
   });
 });

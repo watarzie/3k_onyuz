@@ -481,6 +481,14 @@ input[type='checkbox'] { accent-color: var(--finance-primary); }
   color: inherit;
   font: inherit;
 }
+/* Özel iş açıklaması: uzun metin hücreyi genişletmez, satır kırar (dar ekranda tablo kaydırması korunur). */
+.work-name .work-note {
+  display: block;
+  max-width: min(320px, 70vw);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
 .work-name .attention-value {
   color: #9a6700;
   font-weight: 650;
@@ -1160,3 +1168,51 @@ input[type='checkbox'] { accent-color: var(--finance-primary); }
 .drawer-table .table th,
 .drawer-table .table td { padding-inline: 11px; }
 .drawer-table .monthly-table td:first-child { min-width: 210px; max-width: 280px; white-space: normal; }
+/* Tek Seferlik İş formunun katlanır "Sandık bilgisi" bölümü (isteğe bağlı ölçü ve kilo). */
+.ozel-sandik {
+  border: 1px solid var(--finance-border);
+  border-radius: 10px;
+  background: var(--whiteColor);
+}
+.ozel-sandik-toggle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--blackColor);
+  font-size: 12.5px;
+  font-weight: 650;
+  text-align: left;
+  i { color: var(--finance-primary); font-size: 16px; }
+  small { color: var(--bodyColor); font-size: 11px; font-weight: 500; }
+  &:hover { background: var(--finance-soft); }
+  &:focus-visible { outline: 2px solid var(--primaryColor); outline-offset: 2px; }
+}
+.ozel-sandik-ozet {
+  margin-left: auto;
+  color: var(--bodyColor);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.ozel-sandik-alanlari {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 4px 14px 14px;
+  &[hidden] { display: none; }
+}
+.ozel-sandik-not {
+  grid-column: 1/-1;
+  color: var(--bodyColor);
+  font-size: 11px;
+  line-height: 1.6;
+}
+@media (max-width: 600px) {
+  .ozel-sandik-alanlari { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ozel-sandik-ozet { flex-basis: 100%; margin-left: 0; }
+}

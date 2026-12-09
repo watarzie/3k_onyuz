@@ -5,8 +5,8 @@ import {
   kategoriKirilimKayitlari,
   kirilimSandiklari,
   projeAnahtari,
-  sandikNoKarsilastir,
 } from './finans-kirilim';
+import { sandikNoKarsilastir } from '../../../shared/utils/sandik-no';
 
 const kalem = (id: number, over: Partial<FinansSandikKirilimKalemi> = {}): FinansSandikKirilimKalemi => ({
   id, isTuru: 1, kategori: 1, kaynakBileseni: 'NET', isAdi: 'Normal Ambalaj', finansTarihi: '2026-09-20', adet: 1,
@@ -27,6 +27,13 @@ describe('Finans proje → sandık kırılımı yardımcıları', () => {
   it('sandık no doğal sırada, sandık no\'suz satır en sonda', () => {
     expect(['10', '', '2', 'S-10', 'S-9'].sort(sandikNoKarsilastir)).toEqual(['2', '10', 'S-9', 'S-10', '']);
     expect(kirilimSandiklari([sandik(null, []), sandik('10', []), sandik('2', [])]).map((x) => x.sandikNo)).toEqual(['2', '10', null]);
+  });
+
+  it('ortak karşılaştırıcıya geçişte boş sandık no önceki gibi en sonda kalır (boş, null, yalnız boşluk)', () => {
+    const sirali = kirilimSandiklari([sandik('', []), sandik('S-10', []), sandik(null, []), sandik('S-9', []), sandik('1', [])]);
+    expect(sirali.map((x) => x.sandikNo).slice(0, 3)).toEqual(['1', 'S-9', 'S-10']);
+    expect(sirali.slice(3).every((x) => !x.sandikNo)).toBeTrue();
+    expect(kirilimSandiklari([sandik('  ', []), sandik('3', [])]).map((x) => x.sandikNo)).toEqual(['3', '  ']);
   });
 
   it('ilk sekiz satır gösterilir; tümü açıkken bütün liste', () => {

@@ -44,9 +44,9 @@ describe('SidebarComponent yetki filtresi', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('sandik-yonetimi');
   });
 
-  it('iş listeleri ve Grid Sahası rotalı kalsa da kenar menüde çıkmaz; ekran proje listesindeki düğmeyle açılır', () => {
-    const dugum = (id: number, kod: string, children: MenuTreeDto[] = []): MenuTreeDto => ({
-      id, kod, labelKey: kod, icon: '', route: `/${kod}`, sira: id,
+  it('iş listeleri, Günlük Sandık Takibi, Grid Sahası ve 3K Sahası rotalı kalsa da kenar menüde çıkmaz; ekran proje listesindeki düğmeyle açılır', () => {
+    const dugum = (id: number, kod: string, children: MenuTreeDto[] = [], route = `/${kod}`): MenuTreeDto => ({
+      id, kod, labelKey: kod, icon: '', route, sira: id,
       yetkiTipiId: YetkiTipi.R, yetkiTipiMetni: YetkiTipi[YetkiTipi.R], children,
     });
     TestBed.configureTestingModule({
@@ -59,6 +59,9 @@ describe('SidebarComponent yetki filtresi', () => {
             dugum(2, YETKI.SANDIK.GRID_SAHA_GORUNUMU),
             dugum(3, YETKI.SANDIK.GRID_IS_LISTESI),
             dugum(4, YETKI.SANDIK.UCK_IS_LISTESI),
+            // 3K Sahası sunucuda rotasızdır; yanlışlıkla /uck-saha rotasıyla gelse de kenar menüye çıkmaz.
+            dugum(5, YETKI.SANDIK.UCK_SAHA_GORUNUMU, [], '/uck-saha'),
+            dugum(6, YETKI.SANDIK.GUNLUK_SANDIK_TAKIBI),
           ]),
         ]) } },
         { provide: TranslationService, useValue: { currentLang: signal('tr'), translate: (key: string) => key } },
@@ -72,6 +75,8 @@ describe('SidebarComponent yetki filtresi', () => {
     expect(fixture.componentInstance.menu().map(item => item.kod)).toEqual([YETKI.SANDIK.YONETIMI]);
     expect(fixture.componentInstance.menu()[0].children).toEqual([]);
     expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/grid-saha"]')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/uck-saha"]')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector(`a[href="/${YETKI.SANDIK.GUNLUK_SANDIK_TAKIBI}"]`)).toBeNull();
   });
 });
 
@@ -165,6 +170,64 @@ describe('SidebarComponent grupları', () => {
       .map(etiket => etiket.textContent?.trim());
     expect(etiketler(1)).toEqual([YETKI.YUKLEME_PLANLAMA.MODUL]);
     expect(etiketler(2)).toEqual([YETKI.KULLANICILAR, YETKI.ONAY.MERKEZI]);
+  });
+
+  it('rotasız izin kökleri ("Tüm projeleri görme", "Proje Müdürü Atama") menüye ve Yönetim başlığına çıkmaz', () => {
+    const { el, fixture, menuAgaci } = kur([
+      dugum(1, YETKI.DASHBOARD),
+      dugum(2, YETKI.KULLANICILAR),
+      dugum(5277, YETKI.PROJE.TUM_PROJELER, [], null),
+      dugum(5278, YETKI.PROJE_MUDURLERI, [], null),
+    ]);
+    const etiketler = (i: number) => Array.from(el.querySelectorAll('.km-bolum')[i].querySelectorAll('.km-etiket'))
+      .map(etiket => etiket.textContent?.trim());
+    expect(fixture.componentInstance.menu().map(oge => oge.kod)).toEqual([YETKI.DASHBOARD, YETKI.KULLANICILAR]);
+    expect(etiketler(1)).toEqual([YETKI.KULLANICILAR]);
+    expect(el.querySelector('a[href="/proje-mudurleri"]')).toBeNull();
+
+    // Yalnız atama iznini (W) taşıyan kullanıcıda Yönetim başlığı hiç çizilmez.
+    menuAgaci.set([dugum(1, YETKI.DASHBOARD), dugum(5278, YETKI.PROJE_MUDURLERI, [], null)]);
+    fixture.detectChanges();
+    const basliklar = Array.from(el.querySelectorAll('.km-bolum__baslik')).map(baslik => baslik.textContent?.trim());
+    expect(basliklar).toEqual(['SIDEBAR.GRUP_OPERASYON']);
+  });
+
+  it('Grid Nakliye rotasız grup olarak Lojistik başlığında çizilir; alt öğesi Araç ve Şoför Tanımları sayfasına gider', () => {
+    const { el } = kur([
+      dugum(1, YETKI.DASHBOARD),
+      dugum(2, YETKI.KULLANICILAR),
+      dugum(3, YETKI.YUKLEME_PLANLAMA.MODUL),
+      dugum(4, YETKI.GRID_NAKLIYE.MODUL, [dugum(5, YETKI.GRID_NAKLIYE.ARAC_SOFOR_TANIMLARI, [], '/arac-sofor')], null),
+    ]);
+    const basliklar = Array.from(el.querySelectorAll('.km-bolum__baslik')).map(baslik => baslik.textContent?.trim());
+    expect(basliklar).toEqual(['SIDEBAR.GRUP_OPERASYON', 'SIDEBAR.GRUP_LOJISTIK', 'SIDEBAR.GRUP_YONETIM']);
+    const lojistik = el.querySelectorAll('.km-bolum')[1];
+    expect(Array.from(lojistik.querySelectorAll('.km-etiket')).map(etiket => etiket.textContent?.trim()))
+      .toEqual([YETKI.YUKLEME_PLANLAMA.MODUL, YETKI.GRID_NAKLIYE.MODUL]);
+    const grup = lojistik.querySelector<HTMLButtonElement>('button.km-link--grup');
+    expect(grup?.textContent).withContext('rotasız grup başlığı düğmedir').toContain(YETKI.GRID_NAKLIYE.MODUL);
+    const altBaglanti = lojistik.querySelector<HTMLAnchorElement>('a.km-alt-link');
+    expect([altBaglanti?.getAttribute('href'), altBaglanti?.textContent?.trim()])
+      .toEqual(['/arac-sofor', YETKI.GRID_NAKLIYE.ARAC_SOFOR_TANIMLARI]);
+  });
+
+  it('Grid Seferleri, Grid Nakliye grubunda Araç ve Şoför Tanımları yanında çizilir; sefer detayında grup açık başlar', async () => {
+    const { fixture, el } = kur([
+      dugum(1, YETKI.DASHBOARD),
+      dugum(4, YETKI.GRID_NAKLIYE.MODUL, [
+        dugum(5, YETKI.GRID_NAKLIYE.ARAC_SOFOR_TANIMLARI, [], '/arac-sofor'),
+        // Sefer İrsaliyesi (5272) rotasız işlem iznidir: menüde ayrı öğe çizilmez, Grid Seferleri bağlantı kalır.
+        dugum(6, YETKI.GRID_NAKLIYE.GRID_SEFERLERI, [dugum(7, YETKI.GRID_NAKLIYE.GRID_SEFER_IRSALIYE, [], null)], '/grid-seferleri'),
+      ], null),
+    ], [{ path: '**', component: BosSayfaComponent }]);
+    const lojistik = el.querySelectorAll('.km-bolum')[1];
+    expect(Array.from(lojistik.querySelectorAll<HTMLAnchorElement>('a.km-alt-link')).map(a => a.getAttribute('href')))
+      .toEqual(['/arac-sofor', '/grid-seferleri']);
+    expect(lojistik.textContent).not.toContain(YETKI.GRID_NAKLIYE.GRID_SEFER_IRSALIYE);
+
+    await TestBed.inject(Router).navigateByUrl('/grid-seferleri/45');
+    fixture.detectChanges();
+    expect(lojistik.querySelector<HTMLButtonElement>('button.km-link--grup')!.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('aktif rotanın grubu açık başlar; kullanıcı kapatırsa aynı grupta gezinirken kapalı kalır', async () => {

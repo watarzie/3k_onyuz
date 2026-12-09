@@ -103,6 +103,16 @@ describe('Kontrol Paneli proje paneli', () => {
     expect(nolar()).toEqual(['2', '10']);
   });
 
+  it("sandıklar doğal sırada; sandık no'suz (boş ya da yalnız boşluk) kalemler tek satırda en sonda", () => {
+    api.genelArama.and.returnValue(of({ isSuccess: true, value: {
+      items: [kalem(1, ''), kalem(2, '10'), kalem(3, '  '), kalem(4, '2')],
+      totalCount: 4, pageNumber: 1, pageSize: 250, totalPages: 1, hasPreviousPage: false, hasNextPage: false,
+    } }) as never);
+    const { c } = olustur();
+    expect(c.sandiklar().map((x) => x.sandikNo)).toEqual(['2', '10', '']);
+    expect(c.sandiklar()[2].kalemler.map((k) => k.id)).toEqual([1, 3]);
+  });
+
   it('PO / Fatura sekmesi projenin belgelerini dönem işaretiyle gösterir; tüm dönemler proje detayını açar', () => {
     const { c, fixture, el } = olustur();
     const acilan = spyOn(c.kayitAc, 'emit');

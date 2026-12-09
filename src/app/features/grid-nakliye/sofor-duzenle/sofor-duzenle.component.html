@@ -1,0 +1,92 @@
+<div class="tz-modal-backdrop" (click)="kapat()"></div>
+<!-- appTanimPenceresi: Tab pencere içinde döner, Esc kapatır, kapanınca odak pencereyi açan öğeye döner. -->
+<div appTanimPenceresi class="tz-modal tz-modal--lg" role="dialog" aria-modal="true" aria-labelledby="sofor-duzenle-baslik"
+     tabindex="-1" (kapatIstendi)="kapat()">
+  <div class="tz-modal__header">
+    <span class="tz-modal__icon" aria-hidden="true"><i [class]="yeni() ? 'ri-user-add-line' : 'ri-edit-line'"></i></span>
+    <div class="tz-modal__title">
+      <h5 id="sofor-duzenle-baslik">{{ (yeni() ? 'ARAC_SOFOR.SOFOR_EKLE_BASLIK' : 'ARAC_SOFOR.SOFOR_DUZENLE_BASLIK') | translate }}</h5>
+      <p>{{ 'ARAC_SOFOR.SOFOR_PENCERE_ACIKLAMA' | translate }}</p>
+    </div>
+    <button type="button" class="tz-modal__close" [attr.aria-label]="'ARAC_SOFOR.KAPAT' | translate" (click)="kapat()">
+      <i class="ri-close-line" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <form class="tz-modal__body" novalidate autocomplete="off" (submit)="$event.preventDefault(); kaydet()">
+    @let f = form();
+    @let h = hatalar();
+
+    @if (hata(); as mesaj) {
+      <div class="tp-hata" role="alert">
+        <i class="ri-close-circle-line" aria-hidden="true"></i>
+        <div>
+          <strong>{{ mesaj }}</strong>
+          @if (sorunlar().length) {
+            <ul>@for (s of sorunlar(); track $index) { <li>{{ s }}</li> }</ul>
+          }
+          @if (surumEskidi()) { <span data-yeniden-ac-notu>{{ 'ARAC_SOFOR.CAKISMA_NOTU' | translate }}</span> }
+        </div>
+      </div>
+    }
+
+    <div class="tz-form">
+      <div class="tz-field-grid">
+        <label class="tz-field">
+          <span>{{ 'ARAC_SOFOR.ALAN_AD_SOYAD' | translate }} <b>*</b></span>
+          <input #ilkAlan type="text" class="form-control" data-alan="adSoyad" [attr.maxlength]="SINIR.adSoyad"
+                 [value]="f.adSoyad" [attr.aria-invalid]="h.adSoyad ? 'true' : null" (input)="alan({ adSoyad: ilkAlan.value })" />
+          @if (h.adSoyad; as anahtar) { <small class="tp-alan-hatasi">{{ anahtar | translate }}</small> }
+        </label>
+
+        <!-- TC kimlik no: düzenlemede kutu boş açılır; yer tutucu yalnız maskeli değerdir (tam numara sunucudan gelmez). -->
+        <label class="tz-field">
+          <span>{{ 'ARAC_SOFOR.ALAN_TC' | translate }} @if (tcZorunlu()) { <b>*</b> }</span>
+          <input #tc type="text" inputmode="numeric" autocomplete="off" class="form-control" data-alan="tcKimlikNo"
+                 [attr.maxlength]="TC_UZUNLUGU" [value]="f.tcKimlikNo" [attr.placeholder]="tcYerTutucu()"
+                 [attr.aria-invalid]="h.tcKimlikNo ? 'true' : null" (input)="tcYazildi(tc)" />
+          @if (h.tcKimlikNo; as anahtar) {
+            <small class="tp-alan-hatasi">{{ anahtar | translate }}</small>
+          } @else {
+            <small data-tc-notu>{{ (yeni() ? 'ARAC_SOFOR.TC_YENI_NOTU' : 'ARAC_SOFOR.TC_DEGISTIR_NOTU') | translate }}</small>
+          }
+        </label>
+      </div>
+
+      <label class="tz-field">
+        <span>{{ 'ARAC_SOFOR.ALAN_ACIKLAMA' | translate }}
+          <em class="tp-istege-bagli">· {{ 'ARAC_SOFOR.ISTEGE_BAGLI' | translate }}</em></span>
+        <textarea #aciklama class="form-control" rows="3" data-alan="aciklama" [attr.maxlength]="SINIR.aciklama"
+                  [value]="f.aciklama" [attr.aria-invalid]="h.aciklama ? 'true' : null"
+                  (input)="alan({ aciklama: aciklama.value })"></textarea>
+        @if (h.aciklama; as anahtar) { <small class="tp-alan-hatasi">{{ anahtar | translate }}</small> }
+      </label>
+
+      @if (!yeni()) {
+        <label class="tp-anahtar form-check form-switch">
+          <input #aktif type="checkbox" role="switch" class="form-check-input" data-alan="aktif" [checked]="f.aktif"
+                 (change)="alan({ aktif: aktif.checked })" />
+          <span>
+            <strong>{{ 'ARAC_SOFOR.ALAN_AKTIF' | translate }}</strong>
+            <small>{{ 'ARAC_SOFOR.AKTIF_IPUCU' | translate }}</small>
+          </span>
+        </label>
+      }
+    </div>
+    <!-- Enter ile gönderim: görünür düğmeler pencere altındadır, form dışındadır. -->
+    <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
+  </form>
+
+  <div class="tz-modal__footer">
+    <button type="button" class="tz-btn" data-vazgec [disabled]="kaydediliyor()" (click)="kapat()">
+      {{ 'ARAC_SOFOR.VAZGEC' | translate }}
+    </button>
+    <button type="button" class="tz-btn tz-btn--primary" data-kaydet [disabled]="kaydediliyor() || surumEskidi()" (click)="kaydet()">
+      @if (kaydediliyor()) {
+        <i class="ri-loader-4-line tz-spin" aria-hidden="true"></i>{{ 'ARAC_SOFOR.KAYDEDILIYOR' | translate }}
+      } @else {
+        <i class="ri-save-line" aria-hidden="true"></i>{{ 'ARAC_SOFOR.KAYDET' | translate }}
+      }
+    </button>
+  </div>
+</div>

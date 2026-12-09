@@ -1,0 +1,12 @@
+// Sandık bilgisi / açıklama penceresi: yerleşim global tz-modal, tz-field, tz-note kalıplarındadır.
+.sandik-bilgisi-hata {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--dangerColor) 30%, var(--whiteColor));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dangerColor) 6%, var(--whiteColor));
+  color: var(--dangerColor);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

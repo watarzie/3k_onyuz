@@ -1,0 +1,101 @@
+// Madde sonuçları penceresi: Trezo tz-modal; başlık altında kalite durumu hapı ve onaylayan · tarih.
+.gkd-cipler {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+}
+.gkd-hap {
+  --ton: var(--bodyColor);
+  --soft: color-mix(in srgb, var(--bodyColor) 10%, var(--whiteColor));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ton);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  &[data-ton='success'] {
+    --ton: color-mix(in srgb, var(--successColor) 80%, var(--blackColor));
+    --soft: color-mix(in srgb, var(--successColor) 10%, var(--whiteColor));
+  }
+  &[data-ton='warning'] {
+    --ton: color-mix(in srgb, var(--orangeColor) 80%, var(--blackColor));
+    --soft: color-mix(in srgb, var(--orangeColor) 10%, var(--whiteColor));
+  }
+  &[data-ton='danger'] {
+    --ton: color-mix(in srgb, var(--dangerColor) 80%, var(--blackColor));
+    --soft: color-mix(in srgb, var(--dangerColor) 10%, var(--whiteColor));
+  }
+  &[data-ton='info'] {
+    --ton: color-mix(in srgb, var(--secondaryColor) 75%, var(--blackColor));
+    --soft: color-mix(in srgb, var(--secondaryColor) 10%, var(--whiteColor));
+  }
+}
+.gkd-hap__nokta {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ton);
+}
+// Onay bilgisi: yeşil simge yalnız güncel onaylıda; değilse (kaldırılan/düşen kayıt) nötr.
+.gkd-onay {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--bodyColor);
+  font-size: 12px;
+  font-weight: 600;
+  i { color: var(--bodyColor); font-size: 14px; }
+  &.is-onayli i { color: var(--successColor); }
+}
+.gkd-onay__etiket { font-weight: 500; white-space: nowrap; }
+// Onay Alan satırında o günün onay kaydının bugünkü durumu (günlük takip listesindeki rozetle aynı tonlar).
+.gkd-kayit {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  &[data-ton='gecerli'] {
+    background: color-mix(in srgb, var(--successColor) 10%, var(--whiteColor));
+    color: color-mix(in srgb, var(--successColor) 80%, var(--blackColor));
+  }
+  &[data-ton='kaldirildi'] {
+    background: color-mix(in srgb, var(--dangerColor) 9%, var(--whiteColor));
+    color: color-mix(in srgb, var(--dangerColor) 80%, var(--blackColor));
+  }
+  &[data-ton='dustu'], &[data-ton='bilinmiyor'] {
+    background: color-mix(in srgb, var(--bodyColor) 10%, var(--whiteColor));
+    color: var(--bodyColor);
+  }
+}
+.gkd-durum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 14px;
+  border: 1px dashed var(--borderColor);
+  border-radius: 4px;
+  color: var(--bodyColor);
+  font-size: 13px;
+  &--hata {
+    border-style: solid;
+    border-color: color-mix(in srgb, var(--dangerColor) 26%, var(--borderColor));
+    color: var(--blackColor);
+    > i { color: var(--dangerColor); font-size: 17px; }
+  }
+}
+.gkd-tekrar { margin-left: auto; }
+
+@media (max-width: 575.98px) {
+  .gkd-pencere {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+}

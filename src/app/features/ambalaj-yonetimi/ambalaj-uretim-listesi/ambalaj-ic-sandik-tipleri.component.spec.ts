@@ -27,7 +27,10 @@ describe('Özel Sandıklar > İç sandık tipleri paneli', () => {
   let api: jasmine.SpyObj<AmbalajService>;
   let confirm: jasmine.SpyObj<ConfirmService>;
   let toast: jasmine.SpyObj<ToastService>;
+  /** Yazma (W) izni verilen sekmeler; W okumayı da kapsar. */
   const allowed = new Set<string>();
+  /** Yalnız okuma (R) izni verilen sekmeler. */
+  const okunan = new Set<string>();
 
   const aktifKullanilan: AmbalajIcSandikSablonDto = {
     id: 1, ad: 'Akım trafosu iç', sandikTipi: 'Ahşap Kapalı', boy: 1200, en: 800, yukseklik: 600,
@@ -45,9 +48,8 @@ describe('Özel Sandıklar > İç sandık tipleri paneli', () => {
 
   beforeEach(() => {
     allowed.clear();
-    [AMBALAJ_YETKI.KayitDuzenle, AMBALAJ_YETKI.KayitSil, AMBALAJ_YETKI.OlcuGoruntule].forEach((k) =>
-      allowed.add(k),
-    );
+    okunan.clear();
+    [AMBALAJ_YETKI.SekmeIcSandik, AMBALAJ_YETKI.SekmeOzelSandik].forEach((k) => allowed.add(k));
     api = jasmine.createSpyObj('AmbalajService', [
       'getProjeler',
       'getBagimsizSandiklar',
@@ -89,7 +91,7 @@ describe('Özel Sandıklar > İç sandık tipleri paneli', () => {
           provide: PermissionService,
           useValue: {
             loaded: () => true,
-            hasAccess: (k: string) => allowed.has(k),
+            hasAccess: (k: string) => allowed.has(k) || okunan.has(k),
             canWrite: (k: string) => allowed.has(k),
           },
         },
@@ -177,8 +179,9 @@ describe('Özel Sandıklar > İç sandık tipleri paneli', () => {
     );
   });
 
-  it('yazma izni yoksa düzenle/durum/sil/yeni düğmeleri görünmez; liste görünür', () => {
+  it('yazma izni yoksa düzenle/durum/sil/yeni düğmeleri görünmez; liste ve ölçüler görünür', () => {
     allowed.clear();
+    [AMBALAJ_YETKI.SekmeIcSandik, AMBALAJ_YETKI.SekmeOzelSandik].forEach((k) => okunan.add(k));
     const { fixture, el } = setup();
     paneliAc(fixture, el);
 
@@ -187,8 +190,39 @@ describe('Özel Sandıklar > İç sandık tipleri paneli', () => {
     expect(el.querySelector('.ic-tip-status')).toBeNull();
     expect(el.querySelector('.ic-tip-delete')).toBeNull();
     expect(el.querySelector('.ic-tip-panel .list-actions')?.textContent).not.toContain('Yeni iç sandık tipi');
-    // Ölçü görme izni yoksa ölçü sütunu da yok.
-    expect(el.querySelector('.ic-tip-table thead')?.textContent).not.toContain('Ölçüler');
+    // Alan maskesi yoktur: sekmeyi gören ölçüyü görür.
+    expect(el.querySelector('.ic-tip-table thead')?.textContent).toContain('Ölçüler');
+    expect(satir(el, 1).textContent).toContain('1200 × 800 × 600');
+  });
+
+  it('tip yazma İç Sandık veya Üretim W ister; yalnız Özel Sandıklar W yetmez', () => {
+    allowed.clear();
+    allowed.add(AMBALAJ_YETKI.SekmeOzelSandik);
+    const yalnizOzel = setup();
+    paneliAc(yalnizOzel.fixture, yalnizOzel.el);
+    expect(yalnizOzel.c.icSandikTipiYazilabilir()).toBeFalse();
+    expect(yalnizOzel.el.querySelector('.ic-tip-edit')).toBeNull();
+    expect(yalnizOzel.el.querySelector('.ic-tip-new')).toBeNull();
+
+    allowed.add(AMBALAJ_YETKI.SekmeUretim);
+    const uretimli = setup();
+    paneliAc(uretimli.fixture, uretimli.el);
+    expect(uretimli.c.icSandikTipiYazilabilir()).toBeTrue();
+    expect(uretimli.el.querySelector('.ic-tip-edit')).not.toBeNull();
+    expect(uretimli.el.querySelector('.ic-tip-new')).not.toBeNull();
+  });
+
+  it('tip listesi İç Sandık, Üretim veya Özel Sandıklar R ile istenir; hiçbiri yoksa istenmez', () => {
+    allowed.clear();
+    setup();
+    expect(api.getIcSandikSablonlari).not.toHaveBeenCalled();
+    expect(api.getTalepEdenKullanicilar).not.toHaveBeenCalled();
+
+    okunan.add(AMBALAJ_YETKI.SekmeIcSandik);
+    setup();
+    expect(api.getIcSandikSablonlari).toHaveBeenCalledTimes(1);
+    // Talep eden listesi Üretim veya Özel Sandıklar R ister.
+    expect(api.getTalepEdenKullanicilar).not.toHaveBeenCalled();
   });
 
   it('boş listede bilgi metni gösterilir', () => {
@@ -303,52 +337,31 @@ describe('Özel Sandıklar > İç sandık tipleri paneli', () => {
     expect(c.icSandikSablonlari().map((t) => t.id)).toEqual([1, 2, 3]);
   }));
 
-  describe('ölçü görme izni yok, KayitDuzenle var', () => {
-    const olcusuz: AmbalajIcSandikSablonDto = {
-      ...aktifKullanilan, boy: null, en: null, yukseklik: null,
-    };
+  it('ölçü maskesi kalktı: ölçüsü eksik tip (eski kayıt) düzenlenirken ölçü istenir, PUT çağrılmaz', () => {
+    const olcusuz: AmbalajIcSandikSablonDto = { ...aktifKullanilan, boy: null, en: null, yukseklik: null };
+    api.getIcSandikSablonlari.and.returnValue(of({ isSuccess: true, value: [olcusuz] }));
+    const { fixture, c, el } = setup();
+    paneliAc(fixture, el);
+    satir(el, 1).querySelector<HTMLButtonElement>('.ic-tip-edit')!.click();
+    fixture.detectChanges();
+    c.sablonKaydet();
 
-    beforeEach(() => {
-      allowed.delete(AMBALAJ_YETKI.OlcuGoruntule);
-      api.getIcSandikSablonlari.and.returnValue(of({ isSuccess: true, value: [olcusuz] }));
-    });
-
-    it('maskeli ölçülü tip düzenlenir: PUT ölçüleri 0 gönderir, uyarı verilmez', () => {
-      api.icSandikSablonuGuncelle.and.returnValue(of({ isSuccess: true, value: olcusuz }));
-      const { fixture, c, el } = setup();
-      paneliAc(fixture, el);
-      satir(el, 1).querySelector<HTMLButtonElement>('.ic-tip-edit')!.click();
-      fixture.detectChanges();
-      c.sablonKaydet();
-
-      expect(toast.warning).not.toHaveBeenCalled();
-      expect(api.icSandikSablonuGuncelle).toHaveBeenCalledOnceWith(
-        1, jasmine.objectContaining({ boy: 0, en: 0, yukseklik: 0 }),
-      );
-    });
-
-    it('yeni tip düğmesi görünmez; yeni tipte ölçü yoksa uyarı verilir ve POST çağrılmaz', () => {
-      const { fixture, c, el } = setup();
-      paneliAc(fixture, el);
-      expect(el.querySelector('.ic-tip-new')).toBeNull();
-
-      c.yeniSablonFormuAc();
-      c.sablonForm.ad = 'Ölçüsüz yeni';
-      c.sablonKaydet();
-
-      expect(toast.warning).toHaveBeenCalledWith('Tip adı, sandık tipi ve ölçüler zorunludur.');
-      expect(api.icSandikSablonuEkle).not.toHaveBeenCalled();
-    });
-
-    it('boş satır ölçü sütunu gizliyken 5 sütunu kaplar', () => {
-      api.getIcSandikSablonlari.and.returnValue(of({ isSuccess: true, value: [] }));
-      const { fixture, el } = setup();
-      paneliAc(fixture, el);
-      expect(el.querySelector('.ic-tip-table .empty-state')?.getAttribute('colspan')).toBe('5');
-    });
+    expect(toast.warning).toHaveBeenCalledWith('Tip adı, sandık tipi ve ölçüler zorunludur.');
+    expect(api.icSandikSablonuGuncelle).not.toHaveBeenCalled();
   });
 
-  it('ölçü izni varken boş satır 6 sütunu kaplar ve yeni tip düğmesi görünür', () => {
+  it('yeni tipte ölçü yoksa uyarı verilir ve POST çağrılmaz', () => {
+    const { fixture, c, el } = setup();
+    paneliAc(fixture, el);
+    c.yeniSablonFormuAc();
+    c.sablonForm.ad = 'Ölçüsüz yeni';
+    c.sablonKaydet();
+
+    expect(toast.warning).toHaveBeenCalledWith('Tip adı, sandık tipi ve ölçüler zorunludur.');
+    expect(api.icSandikSablonuEkle).not.toHaveBeenCalled();
+  });
+
+  it('boş satır 6 sütunu kaplar ve yeni tip düğmesi görünür', () => {
     api.getIcSandikSablonlari.and.returnValue(of({ isSuccess: true, value: [] }));
     const { fixture, el } = setup();
     paneliAc(fixture, el);

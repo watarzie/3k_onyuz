@@ -1,0 +1,194 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+// Proje sandığı satırının altındaki iç sandıklar: üst satıra bağlı, girintili ve sade.
+.ic-alt {
+  display: grid;
+  gap: 10px;
+  padding: 2px 0 4px 30px;
+}
+
+.ic-alt__liste {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ic-alt__satir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--borderColor);
+  border-radius: 8px;
+  background: var(--whiteColor);
+}
+
+.ic-alt__ok {
+  color: var(--bodyColor);
+  font-size: 16px;
+}
+
+.ic-alt__bilgi {
+  display: flex;
+  flex: 1 1 220px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.ic-alt__no {
+  color: var(--blackColor);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ic-alt__ad {
+  color: var(--blackColor);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.ic-alt__tip {
+  color: var(--bodyColor);
+  font-size: 11.5px;
+}
+
+// Durum hapı: renkli nokta + yumuşak zemin.
+.ic-alt__rozet {
+  --ton: var(--bodyColor);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 7px;
+  border: 1px solid color-mix(in srgb, var(--ton) 24%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ton) 9%, var(--whiteColor));
+  color: color-mix(in srgb, var(--ton) 70%, var(--blackColor));
+  font-size: 11.5px;
+  font-weight: 650;
+  white-space: nowrap;
+
+  &::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ton);
+  }
+
+  &.is-finansta { --ton: var(--successColor); }
+  &.is-bekliyor { --ton: var(--warningColor); }
+}
+
+.ic-alt__ac {
+  margin-left: auto;
+}
+
+.ic-alt__not,
+.ic-alt__bos {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--bodyColor);
+  font-size: 11.5px;
+  line-height: 1.5;
+
+  i {
+    color: var(--primaryColor);
+    font-size: 14px;
+  }
+}
+
+.ic-alt__form {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--primaryColor) 22%, var(--borderColor));
+  border-radius: 10px;
+  background: var(--whiteColor);
+}
+
+.ic-alt__form-baslik {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  strong {
+    display: block;
+    color: var(--blackColor);
+    font-size: 13px;
+  }
+
+  small {
+    display: block;
+    color: var(--bodyColor);
+    font-size: 11.5px;
+  }
+}
+
+.ic-alt__form-ikon {
+  display: inline-flex;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--primaryColor) 9%, transparent);
+  color: var(--primaryColor);
+  font-size: 16px;
+}
+
+.ic-alt__alanlar {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(90px, 0.6fr) minmax(0, 1.4fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.ic-alt__manuel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding-left: 0;
+  font-weight: 500;
+
+  .form-check-input {
+    float: none;
+    margin: 0;
+  }
+}
+
+.ic-alt__islemler {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+// Dar ekranda tablo yatay kayar; iç sandık listesi ve formu görünür alanda kalsın diye kaydırma alanının
+// (üst bileşendeki ic-plan-tablo kapsayıcısı) solunda sabitlenir ve genişliği görünür alana sığar.
+@container ic-plan-tablo (max-width: 760px) {
+  .ic-alt {
+    position: sticky;
+    left: 0;
+    width: calc(100cqi - 22px);
+    padding-left: 0;
+  }
+
+  .ic-alt__alanlar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ic-alt__ac {
+    margin-left: 0;
+  }
+}

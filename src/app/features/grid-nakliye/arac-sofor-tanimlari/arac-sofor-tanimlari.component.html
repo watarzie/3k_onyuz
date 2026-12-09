@@ -1,0 +1,42 @@
+<div class="page-title-area mb-4">
+  <div class="d-flex align-items-start justify-content-between flex-wrap gap-3">
+    <div class="sayfa-baslik">
+      <span class="sayfa-ikon"><i class="ri-truck-line" aria-hidden="true"></i></span>
+      <div>
+        <h2 class="fw-bold mb-1">{{ 'ARAC_SOFOR.BASLIK' | translate }}</h2>
+        <app-breadcrumb [items]="breadcrumb()" />
+      </div>
+    </div>
+    <app-readonly-banner [menuKod]="izin.ARAC_SOFOR_TANIMLARI" />
+  </div>
+</div>
+
+<section class="trezo-card border-0 bg-white ast-kart">
+  <header class="ast-kart__baslik">
+    <div class="ast-kart__metin">
+      <span class="ast-kart__ikon" aria-hidden="true">
+        <i [class]="sekme() === 'araclar' ? 'ri-truck-line' : 'ri-steering-2-line'"></i>
+      </span>
+      <div>
+        <h3>{{ (sekme() === 'araclar' ? 'ARAC_SOFOR.SEKME_ARACLAR' : 'ARAC_SOFOR.SEKME_SOFORLER') | translate }}</h3>
+        <p>{{ (sekme() === 'araclar' ? 'ARAC_SOFOR.ALT_BASLIK_ARAC' : 'ARAC_SOFOR.ALT_BASLIK_SOFOR') | translate }}</p>
+      </div>
+    </div>
+    <!-- Görünüm seçimi: basılı düğme (aria-pressed) hangi listenin açık olduğunu söyler; iki düğme de Tab sırasındadır. -->
+    <div class="tz-segmented ast-sekmeler" role="group" [attr.aria-label]="'ARAC_SOFOR.SEKMELER' | translate">
+      <button type="button" data-sekme="araclar" [class.active]="sekme() === 'araclar'"
+              [attr.aria-pressed]="sekme() === 'araclar'" (click)="sekmeDegistir('araclar')">
+        <i class="ri-truck-line" aria-hidden="true"></i>{{ 'ARAC_SOFOR.SEKME_ARACLAR' | translate }}
+      </button>
+      <button type="button" data-sekme="soforler" [class.active]="sekme() === 'soforler'"
+              [attr.aria-pressed]="sekme() === 'soforler'" (click)="sekmeDegistir('soforler')">
+        <i class="ri-steering-2-line" aria-hidden="true"></i>{{ 'ARAC_SOFOR.SEKME_SOFORLER' | translate }}
+      </button>
+    </div>
+  </header>
+
+  @switch (sekme()) {
+    @case ('araclar') { <app-arac-listesi /> }
+    @case ('soforler') { <app-sofor-listesi /> }
+  }
+</section>

@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpResponse } from '@angular/common/http';
 import { BaseApiService } from './base-api.service';
 import { API } from '../constants/api-endpoints';
 import { ProjeTipi } from '../constants/enums';
@@ -38,9 +39,12 @@ export class PdfService {
     return this.api.downloadPostFile(API.PDF.TOPLU_EKSIK_URUNLER_EXCEL, { projeIds, projeTipi });
   }
 
-  /** G4 / G-110: seçili projelerde Grid eksiği olup 3K kalanı süren ürünler, kalan miktarıyla tek sayfalık talep formu Excel'inde (salt okunur). */
-  topluTalepFormuExcel(projeIds: number[], projeTipi: ProjeTipi = ProjeTipi.Normal): Observable<Blob> {
-    return this.api.downloadPostFile(API.PDF.TOPLU_TALEP_FORMU_EXCEL, { projeIds, projeTipi });
+  /**
+   * G4 / G-110: seçili projelerde Grid eksiği olup 3K kalanı süren ürünler, kalan miktarıyla tek sayfalık talep formu
+   * Excel'inde (salt okunur). Dosya adını (proje numaraları, 100 karakter sınırı) sunucu `Content-Disposition` ile verir.
+   */
+  topluTalepFormuExcel(projeIds: number[], projeTipi: ProjeTipi = ProjeTipi.Normal): Observable<HttpResponse<Blob>> {
+    return this.api.downloadPostFileResponse(API.PDF.TOPLU_TALEP_FORMU_EXCEL, { projeIds, projeTipi });
   }
 
   downloadErrorMessage(error: unknown, fallback: string): Promise<string> {
@@ -70,6 +74,14 @@ export class PdfService {
 
   uckSandikDurumPdf(projeId: number): Observable<Blob> {
     return this.api.downloadFile(API.PDF.UCK_SANDIK_DURUM(projeId));
+  }
+
+  /**
+   * Proje sandık malzeme raporu (R-09; sandik-malzeme-kullanimi R). Dosya adını ({ProjeNo}_SandikMalzemeRaporu) sunucu
+   * `Content-Disposition` ile verir; dışa aktarım sınırı aşılırsa 429.
+   */
+  sandikMalzemeRaporu(projeId: number, format: 'pdf' | 'excel'): Observable<HttpResponse<Blob>> {
+    return this.api.downloadFileResponse(API.PDF.SANDIK_MALZEME(projeId, format));
   }
 
   /** Stok raporu; durum verilirse yalnız o sekmenin kayıtları basılır. */

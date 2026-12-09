@@ -1,0 +1,132 @@
+// Proje müdürü atama penceresinin ekleri; pencere global tz-modal / tz-field kalıbıdır. Renkler token'lardan.
+.pmd-ozet {
+  --tz-ton: var(--primaryColor);
+
+  .pmd-mevcut {
+    margin-top: 4px;
+
+    b {
+      color: var(--blackColor);
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+.pmd-not {
+  margin: 0 0 16px;
+
+  span { overflow-wrap: anywhere; }
+}
+
+.pmd-hata {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--dangerColor) 25%, var(--borderColor));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dangerColor) 6%, var(--whiteColor));
+  color: color-mix(in srgb, var(--dangerColor) 85%, var(--blackColor));
+  font-size: 12.5px;
+  line-height: 1.5;
+
+  > i { font-size: 16px; }
+  strong { overflow-wrap: anywhere; }
+}
+
+.pmd-liste-kap {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+// Aday listesi: pencere içinde kendi kaydırması olan, en fazla 50 satırlık seçim listesi.
+.pmd-kullanicilar {
+  display: grid;
+  max-height: 280px;
+  overflow-y: auto;
+  border: 1px solid var(--borderColor);
+  border-radius: 10px;
+  background: var(--whiteColor);
+
+  &[aria-invalid='true'] { border-color: var(--dangerColor); }
+}
+
+.pmd-kullanici {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--borderColor);
+  cursor: pointer;
+
+  &:last-child { border-bottom: 0; }
+  &:hover { background: color-mix(in srgb, var(--primaryColor) 4%, var(--whiteColor)); }
+  &.is-secili { background: color-mix(in srgb, var(--primaryColor) 9%, var(--whiteColor)); }
+
+  input {
+    flex: 0 0 auto;
+    margin: 0;
+    accent-color: var(--primaryColor);
+  }
+}
+
+.pmd-kullanici__metin {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+
+  strong {
+    color: var(--blackColor);
+    font-size: 13.5px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  small {
+    color: var(--bodyColor);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+}
+
+.pmd-mevcut-hap {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--secondaryColor) 12%, var(--whiteColor));
+  color: var(--secondaryColor);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pmd-durum {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 12px;
+  color: var(--bodyColor);
+  font-size: 12.5px;
+
+  &--hata { color: var(--dangerColor); }
+}
+
+.pmd-sinir {
+  color: var(--bodyColor);
+  font-size: 12px;
+}
+
+.pmd-alan-hatasi {
+  color: var(--dangerColor);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@media (max-width: 575.98px) {
+  .pmd-kullanicilar { max-height: 45vh; }
+}

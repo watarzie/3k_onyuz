@@ -9,7 +9,26 @@
         </div>
       </div>
       <div class="gs-head-actions">
-        <app-readonly-banner [menuKod]="izin.GRID_SAHA_GORUNUMU" />
+        <!-- Ekran salt okunur olsa da grid-seferleri W ile irsaliye işlemleri yapılabilir: rozet o durumda gösterilmez. -->
+        @if (!seferYazabilir()) { <app-readonly-banner [menuKod]="izin.GRID_SAHA_GORUNUMU" /> }
+        @if (seferYazabilir()) {
+          <!-- İrsaliye (= sefer) seçilen ürünlerden oluşturulur; seçim sayfalar ve süzgeçler arasında korunur. -->
+          <div class="tz-btn-group gs-irsaliye-grubu" role="group" [attr.aria-label]="t('GRID_SAHA.IRS_GRUP')"
+            [class.has-selection]="sepetSayisi() > 0" data-irsaliye-grubu>
+            <span class="tz-btn-group__label"><span class="tz-btn-group__count" data-sepet-sayisi>{{ sepetSayisi() }}</span>{{ t('GRID_SAHA.IRS_SECILI') }}</span>
+            <button type="button" class="tz-btn" data-secilenler (click)="cekmeceAcik.set(true)">
+              <i class="ri-shopping-basket-2-line tz-ico-primary" aria-hidden="true"></i>{{ t('GRID_SAHA.IRS_SECILENLER') }} ({{ sepetSayisi() }})
+            </button>
+            <button type="button" class="tz-btn" data-mevcuta-ekle [disabled]="sepetIslemEngeli() !== null"
+              [title]="sepetIslemEngeli() ? t(sepetIslemEngeli()!) : ''" (click)="pencereAc('ek')">
+              <i class="ri-file-add-line tz-ico-primary" aria-hidden="true"></i>{{ t('GRID_SAHA.IRS_MEVCUTA_EKLE') }}
+            </button>
+            <button type="button" class="tz-btn tz-btn--primary" data-irsaliye-olustur [disabled]="sepetIslemEngeli() !== null"
+              [title]="sepetIslemEngeli() ? t(sepetIslemEngeli()!) : ''" (click)="pencereAc('yeni')">
+              <i class="ri-file-list-3-line" aria-hidden="true"></i>{{ t('GRID_SAHA.IRS_OLUSTUR') }}
+            </button>
+          </div>
+        }
         <button type="button" class="tz-btn gs-yenile" [disabled]="urunYukleniyor()" (click)="yukle()">
           <i class="ri-refresh-line tz-ico-primary" [class.tz-spin]="urunYukleniyor()" aria-hidden="true"></i>{{ t('GRID_SAHA.REFRESH') }}
         </button>
@@ -36,8 +55,8 @@
       <div class="gs-card__title">
         <span class="gs-card__icon" aria-hidden="true"><i class="ri-truck-line"></i></span>
         <div>
-          <h3>{{ t(sekme() === 'urunler' ? 'GRID_SAHA.TAB_PRODUCTS' : 'GRID_SAHA.TAB_RECEIPTS') }}</h3>
-          <p>{{ t(sekme() === 'urunler' ? 'GRID_SAHA.SUBTITLE' : 'GRID_SAHA.RECEIPT_SUBTITLE') }}</p>
+          <h3>{{ t(sekme() === 'urunler' ? 'GRID_SAHA.TAB_PRODUCTS' : sekme() === 'malKabul' ? 'GRID_SAHA.TAB_RECEIPTS' : 'GRID_SAHA.TAB_UNWAYBILLED') }}</h3>
+          <p>{{ t(sekme() === 'urunler' ? 'GRID_SAHA.SUBTITLE' : sekme() === 'malKabul' ? 'GRID_SAHA.RECEIPT_SUBTITLE' : 'GRID_SAHA.UNWAYBILLED_SUBTITLE') }}</p>
         </div>
       </div>
       <div class="tz-segmented gs-sekmeler" role="tablist">
@@ -48,6 +67,11 @@
         <button type="button" role="tab" class="gs-sekme-mal-kabul" [class.active]="sekme() === 'malKabul'"
           [attr.aria-selected]="sekme() === 'malKabul'" (click)="sekmeDegistir('malKabul')">
           <i class="ri-history-line" aria-hidden="true"></i>{{ t('GRID_SAHA.TAB_RECEIPTS') }}
+        </button>
+        <button type="button" role="tab" class="gs-sekme-irsaliyesiz" [class.active]="sekme() === 'irsaliyesiz'"
+          [attr.aria-selected]="sekme() === 'irsaliyesiz'" (click)="sekmeDegistir('irsaliyesiz')">
+          <i class="ri-links-line" aria-hidden="true"></i>{{ t('GRID_SAHA.TAB_UNWAYBILLED') }}
+          @if (ozet()?.irsaliyesizSevkSayisi; as n) { <span class="gs-sekme-sayi" data-irsaliyesiz-sayisi>{{ n }}</span> }
         </button>
       </div>
     </header>
@@ -62,6 +86,8 @@
                 [title]="t('GRID_SAHA.SCOPE_WAITING_HINT')" (click)="kapsamDegisti('bekleyen')">{{ t('GRID_SAHA.SCOPE_WAITING') }}</button>
               <button type="button" class="gs-kapsam-tumu" [class.active]="kapsam() === 'tumu'" [attr.aria-pressed]="kapsam() === 'tumu'"
                 [title]="t('GRID_SAHA.SCOPE_ALL_HINT')" (click)="kapsamDegisti('tumu')">{{ t('GRID_SAHA.SCOPE_ALL') }}</button>
+              <button type="button" class="gs-kapsam-irsaliyesiz" [class.active]="kapsam() === 'irsaliyesiz'" [attr.aria-pressed]="kapsam() === 'irsaliyesiz'"
+                [title]="t('GRID_SAHA.SCOPE_UNWAYBILLED_HINT')" (click)="kapsamDegisti('irsaliyesiz')">{{ t('GRID_SAHA.SCOPE_UNWAYBILLED') }}</button>
             </div>
           </div>
           <label class="search-box gs-arama">
@@ -141,13 +167,20 @@
           <div class="gs-empty">
             <span class="gs-empty__icon" aria-hidden="true"><i class="ri-inbox-line"></i></span>
             <h4>{{ t('GRID_SAHA.EMPTY_TITLE') }}</h4>
-            <p>{{ t(filtreVar() ? 'GRID_SAHA.EMPTY_FILTERED' : kapsam() === 'tumu' ? 'GRID_SAHA.EMPTY_ALL' : 'GRID_SAHA.EMPTY') }}</p>
+            <p>{{ t(filtreVar() ? 'GRID_SAHA.EMPTY_FILTERED' : kapsam() === 'tumu' ? 'GRID_SAHA.EMPTY_ALL' : kapsam() === 'irsaliyesiz' ? 'GRID_SAHA.EMPTY_UNWAYBILLED' : 'GRID_SAHA.EMPTY') }}</p>
           </div>
         } @else {
           <div class="table-responsive">
             <table class="gs-table gs-urunler">
               <thead>
                 <tr>
+                  @if (seferYazabilir()) {
+                    <th class="gs-sec">
+                      <input type="checkbox" class="form-check-input" data-sayfayi-sec [checked]="sayfaSecimi().hepsi"
+                        [indeterminate]="sayfaSecimi().bazisi" [disabled]="!sayfaSecimi().var"
+                        [attr.aria-label]="t('GRID_SAHA.IRS_SAYFAYI_SEC')" [title]="t('GRID_SAHA.IRS_SAYFAYI_SEC')" (change)="sayfayiSec()" />
+                    </th>
+                  }
                   <th>{{ t('GRID_SAHA.COL_PROJECT') }}</th>
                   <th>{{ t('GRID_SAHA.COL_CRATE') }}</th>
                   <th class="text-end">{{ t('GRID_SAHA.COL_ROW') }}</th>
@@ -159,6 +192,7 @@
                   <th class="text-end">{{ t('GRID_SAHA.COL_SENT_3K') }}</th>
                   <th class="text-end">{{ t('GRID_SAHA.COL_IN_TRANSIT') }}</th>
                   <th class="text-end gs-th-bekleyen">{{ t('GRID_SAHA.COL_WAITING') }}</th>
+                  @if (seferYazabilir()) { <th class="text-end gs-th-girebilir" [title]="t('GRID_SAHA.COL_WAYBILL_READY_HINT')">{{ t('GRID_SAHA.COL_WAYBILL_READY') }}</th> }
                   <th>{{ t('GRID_SAHA.COL_STATUS') }}</th>
                   <th>{{ t('GRID_SAHA.COL_SHIP_STATUS') }}</th>
                   <th>{{ t('GRID_SAHA.COL_LAST_RECEIPT') }}</th>
@@ -167,7 +201,16 @@
               </thead>
               <tbody>
                 @for (satir of satirlar(); track satir.cekiSatiriId) {
-                  <tr class="gs-satir" [attr.data-proje-tipi]="satir.projeTipiId">
+                  @let secim = secimler().get(satir.cekiSatiriId);
+                  <tr class="gs-satir" [class.gs-satir--secili]="secim?.secili" [attr.data-proje-tipi]="satir.projeTipiId">
+                    @if (seferYazabilir()) {
+                      <td class="gs-sec">
+                        <input #secimKutusu type="checkbox" class="form-check-input" data-satir-sec [checked]="secim?.secili"
+                          [disabled]="!secim?.secilebilir && !secim?.secili" [title]="secim?.ipucu ?? ''"
+                          [attr.aria-label]="t('GRID_SAHA.IRS_SEC') + ': ' + satir.projeNo + ' ' + satir.barkodNo"
+                          (change)="satirSecimDegisti(satir, secimKutusu.checked, secimKutusu)" />
+                      </td>
+                    }
                     <td>
                       <div class="gs-proje">
                         @if (gridRotasi(satir); as rota) {
@@ -196,8 +239,28 @@
                       @if (satir.trafoSevkAdet > 0) { {{ satir.trafoSevkAdet | number: '1.0-4' }} } @else { <span class="gs-yok">—</span> }
                     </td>
                     <td class="text-end">{{ satir.ucKGelenMiktar | number: '1.0-4' }}</td>
-                    <td class="text-end">{{ satir.yoldakiMiktar | number: '1.0-4' }}</td>
+                    <td class="text-end gs-yolda">
+                      {{ satir.yoldakiMiktar | number: '1.0-4' }}
+                      <!-- Aktif sevk partisinin hangi irsaliye/araçla gittiği; yalnız gösterim. -->
+                      <app-grid-sefer-rozeti [seferler]="satir.aktifSevkSeferleri" />
+                    </td>
                     <td class="text-end gs-bekleyen"><strong>{{ satir.griddeBekleyenMiktar | number: '1.0-4' }}</strong></td>
+                    @if (seferYazabilir()) {
+                      <td class="text-end gs-girebilir" data-girebilir>
+                        @if (satir.irsaliyeyeGirebilirMiktar > 0) { <strong>{{ satir.irsaliyeyeGirebilirMiktar | number: '1.0-4' }}</strong> }
+                        @else { <span class="gs-yok">—</span> }
+                        @if (satir.irsaliyesizYoldaMiktar > 0) {
+                          <small class="gs-irsaliyesiz" data-irsaliyesiz-miktar [title]="t('GRID_SAHA.IRS_IRSALIYESIZ_HINT')">
+                            {{ t('GRID_SAHA.IRS_IRSALIYESIZ_KISA', { n: (satir.irsaliyesizYoldaMiktar | number: '1.0-4') ?? '' }) }}
+                          </small>
+                        }
+                        @if (satir.irsaliyeEngeli) {
+                          <small class="gs-engel" data-irsaliye-engeli [title]="satir.irsaliyeEngeli">
+                            <i class="ri-error-warning-line" aria-hidden="true"></i>{{ satir.irsaliyeEngeli }}
+                          </small>
+                        }
+                      </td>
+                    }
                     <td>
                       <span class="gs-hap" [attr.data-ton]="durumTonu(satir.gridDurumuId)">
                         <span class="gs-hap__nokta" aria-hidden="true"></span>{{ satir.gridDurumuMetni }}
@@ -398,6 +461,28 @@
           </div>
         }
       }
+
+      @case ('irsaliyesiz') {
+        <app-irsaliyesiz-sevkler [secimAcik]="seferYazabilir()" [yazilabilirTipler]="yazilabilirTipler()"
+          [sepettekiKayitlar]="sepettekiKayitlar()" [yenileme]="irsaliyesizYenileme()"
+          (ekle)="kayitEkle($event)" (cikar)="kayitCikar($event)" />
+      }
     }
   </section>
 </div>
+
+@if (cekmeceAcik() && seferYazabilir()) {
+  <app-irsaliye-sepeti [sepet]="sepet()" [engeller]="engeller()" (kapandi)="cekmeceAcik.set(false)"
+    (miktarDegisti)="miktarDegisti($event)" (kayitMiktarDegisti)="kayitMiktarDegisti($event)"
+    (irsaliyesizDegisti)="irsaliyesizDegisti($event)"
+    (satirCikar)="satirCikar($event)" (kayitCikar)="kayitCikar($event)" (temizle)="sepetiTemizle()"
+    (yeniIrsaliyesizEkle)="yeniIrsaliyesizEkle($event)"
+    (irsaliyeOlustur)="pencereAc('yeni')" (mevcutaEkle)="pencereAc('ek')" />
+}
+
+@if (pencereKipi(); as kip) {
+  <app-irsaliye-penceresi [kip]="kip" [sepet]="sepet()" [anahtarSaglayici]="anahtarSaglayici" [kilitli]="gonderimKilitli()"
+    [satirEngelleri]="engeller()" (miktarDegisti)="miktarDegisti($event)" (kayitMiktarDegisti)="kayitMiktarDegisti($event)"
+    (tamamlandi)="irsaliyeTamamlandi($event)" (engellendi)="irsaliyeEngellendi($event)" (cakisma)="yukle()"
+    (yasaklandi)="irsaliyeYasaklandi()" (sonucuBilinmiyor)="irsaliyeSonucuBilinmiyor()" (kapandi)="pencereKipi.set(null)" />
+}

@@ -1,0 +1,147 @@
+// Kalite kontrol maddesi tanımları düzenleyicisi: Kalite Kontrol penceresindeki madde listesinin
+// yerini alır; satırlar madde satırlarıyla aynı keskin (4px) köşeli kabukta, işlemler sağda.
+:host {
+  display: block;
+}
+
+.kmt-aciklama {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 12px;
+  color: var(--bodyColor);
+  font-size: 12.5px;
+  line-height: 1.5;
+
+  i {
+    margin-top: 1px;
+    color: var(--secondaryColor);
+    font-size: 14px;
+  }
+}
+
+.kmt-liste {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kmt-satir {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--borderColor);
+  border-radius: 4px;
+  background: var(--whiteColor);
+
+  &.is-bekliyor { background: var(--brandSurface); }
+
+  &--yeni {
+    margin-top: 8px;
+    border-style: dashed;
+    border-color: var(--brandColorLine);
+  }
+}
+
+.kmt-sira {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  background: var(--brandSurface);
+  color: var(--brandMuted);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.kmt-metin {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kmt-baslik {
+  color: var(--blackColor);
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.kmt-madde-aciklama {
+  color: var(--bodyColor);
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.kmt-islemler {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.kmt-yukleniyor {
+  margin-right: 4px;
+  color: var(--primaryColor);
+}
+
+.kmt-form {
+  flex: 1;
+  min-width: 0;
+}
+
+.kmt-form__dugmeler {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.kmt-alt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.kmt-sinir {
+  color: var(--bodyColor);
+  font-size: 12px;
+}
+
+.kmt-durum {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--borderColor);
+  border-radius: 4px;
+  color: var(--bodyColor);
+  font-size: 13px;
+
+  &--hata {
+    border-color: color-mix(in srgb, var(--dangerColor) 30%, var(--borderColor));
+    color: color-mix(in srgb, var(--dangerColor) 72%, var(--blackColor));
+  }
+}
+
+.kmt-tekrar { margin-left: auto; }
+
+// Dar ekran: işlemler metnin altına iner.
+@media (max-width: 576px) {
+  .kmt-satir { flex-wrap: wrap; }
+
+  .kmt-islemler {
+    justify-content: flex-end;
+    width: 100%;
+  }
+}

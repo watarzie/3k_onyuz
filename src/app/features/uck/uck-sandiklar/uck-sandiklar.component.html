@@ -38,6 +38,24 @@
           Sandık Durum Raporu
         </button>
         }
+        @if (canSeeMalzeme()) {
+        <button type="button" class="us-diger-malzeme-pdf" (click)="indirSandikMalzemeRaporu('pdf')" [disabled]="malzemeRaporuIndiriliyor() !== null">
+          @if (malzemeRaporuIndiriliyor() === 'pdf') {
+            <span class="spinner-border spinner-border-sm"></span>
+          } @else {
+            <i class="ri-file-pdf-2-line tz-ico-danger"></i>
+          }
+          {{ 'SANDIK_MALZEME.RAPOR_PDF' | translate }}
+        </button>
+        <button type="button" class="us-diger-malzeme-excel" (click)="indirSandikMalzemeRaporu('excel')" [disabled]="malzemeRaporuIndiriliyor() !== null">
+          @if (malzemeRaporuIndiriliyor() === 'excel') {
+            <span class="spinner-border spinner-border-sm"></span>
+          } @else {
+            <i class="ri-file-excel-2-line tz-ico-success"></i>
+          }
+          {{ 'SANDIK_MALZEME.RAPOR_EXCEL' | translate }}
+        </button>
+        }
         @if (canSeeSandikAcilisIstatistigi()) {
         <a routerLink="/sandik-acilis-istatistigi" [queryParams]="{ proje: mevcutProje()?.projeNo ?? null }" class="us-diger-acilis-istatistigi">
           <i class="ri-bar-chart-box-line tz-ico-primary"></i>Açılış/Kapanış İstatistiği
@@ -54,14 +72,17 @@
 </div>
 
 <!-- Stat Cards -->
+<!-- Geniş ekranda tek satır (eskisi gibi); dar ekranda ikişerli, beş kart sıkışmaz. -->
 <div class="row g-3 mb-4">
-  <div class="col"><app-stat-card [value]="sandiklar().length" label="Toplam Sandık" icon="ri-archive-stack-line"
+  <div class="col-6 col-xl"><app-stat-card [value]="sandiklar().length" label="Toplam Sandık" icon="ri-archive-stack-line"
       color="primary" /></div>
-  <div class="col"><app-stat-card [value]="hazirCount" label="Kapandı" icon="ri-lock-line" color="success" /></div>
-  <div class="col"><app-stat-card [value]="hazirlaniyorCount" label="Hazırlanıyor" icon="ri-settings-3-line"
+  <div class="col-6 col-xl"><app-stat-card [value]="hazirCount" label="Kapandı" icon="ri-lock-line" color="success" /></div>
+  <div class="col-6 col-xl"><app-stat-card [value]="hazirlaniyorCount" label="Hazırlanıyor" icon="ri-settings-3-line"
       color="warning" /></div>
-  <div class="col"><app-stat-card [value]="sevkedildiCount" label="Sevk Edildi" icon="ri-truck-line" color="info" />
+  <div class="col-6 col-xl"><app-stat-card [value]="sevkedildiCount" label="Sevk Edildi" icon="ri-truck-line" color="info" />
   </div>
+  <div class="col-6 col-xl"><app-stat-card [value]="kaliteOnayliCount()" label="Kalite Onaylı" icon="ri-shield-check-line"
+      color="success" class="us-kalite-sayim" /></div>
 </div>
 
 <!-- Sandık Grid -->
@@ -77,6 +98,20 @@
           <i class="ri-map-pin-line me-1"></i> {{ loc }}
         </button>
         }
+      </div>
+      }
+      @if (sandiklar().length > 0) {
+      <div class="d-flex gap-1" role="group" aria-label="Kalite onayı süzgeci">
+        <button type="button" class="btn btn-sm btn-filter us-suzgec-kalite-onayli"
+          [ngClass]="{'active': kaliteSuzgeci() === 'onayli'}" [attr.aria-pressed]="kaliteSuzgeci() === 'onayli'"
+          (click)="toggleKaliteSuzgeci('onayli')">
+          <i class="ri-shield-check-line me-1"></i> Kalite onaylı ({{ kaliteOnayliCount() }})
+        </button>
+        <button type="button" class="btn btn-sm btn-filter us-suzgec-onay-bekleyen"
+          [ngClass]="{'active': kaliteSuzgeci() === 'bekleyen'}" [attr.aria-pressed]="kaliteSuzgeci() === 'bekleyen'"
+          (click)="toggleKaliteSuzgeci('bekleyen')" [title]="'KALITE_KONTROL.SUZGEC_BEKLEYEN_IPUCU' | translate">
+          <i class="ri-shield-line me-1"></i> Onay bekleyen ({{ kaliteBekleyenCount() }})
+        </button>
       </div>
       }
 
@@ -109,6 +144,18 @@
         @if (canAssignLocation()) {
         <button type="button" class="tz-btn" [disabled]="selectedSandikIds().size === 0" (click)="topluLokasyonAtaModal()">
           <i class="ri-map-pin-add-line tz-ico-info"></i>Toplu Lokasyon
+        </button>
+        }
+        @if (canKaliteOnayla()) {
+        <button type="button" class="tz-btn us-toplu-kalite-onayla"
+          [disabled]="topluKaliteSaving() || selectedSandikIds().size === 0" (click)="seciliSandiklariKaliteOnayla()"
+          title="Seçili kapalı sandıklara kalite onayı verir">
+          @if (topluKaliteSaving()) {
+          <span class="spinner-border spinner-border-sm"></span>
+          } @else {
+          <i class="ri-shield-check-line tz-ico-success"></i>
+          }
+          Seçilenleri Onayla
         </button>
         }
       </div>
@@ -147,52 +194,66 @@
           [queryParams]="isSandikKilitli(s) ? null : { sandikId: s.id }" class="sandik-card h-100"
           [ngClass]="'s-' + s.durumMetni.toLowerCase()" [class.is-closed]="isSandikKapandi(s)" [class.is-shipped]="isSandikSevkEdildi(s)"
           [class.is-shipment-correction]="isSandikDuzeltmeyeAcik(s)" [class.is-field-transferred]="isSandikSahayaAktarildi(s)"
+          [class.is-preparing]="s.durumId === sandikDurum.Hazirlaniyor"
           [attr.aria-disabled]="isSandikKilitli(s)" (click)="onSandikCardClick($event, s)"
           style="padding-top: 1.5rem;" role="link" [attr.tabindex]="isSandikKilitli(s) ? -1 : 0">
           <!-- Üst — Numara + Ok -->
           <div class="card-top">
             <div class="d-flex align-items-center">
               <span class="sandik-no ms-3">{{ getDisplayNo(s.sandikNo) }}</span>
-              <!-- Sevk edilmiş sandık (düzeltmeye açık olsa da) kapatılmaz/geri alınmaz; sevkli kalır. -->
-              @if (canWriteSandik() && !isSandikKilitli(s) && !isSandikSevkEdildi(s)) {
+              <!-- Sevk edilmiş sandık (düzeltmeye açık olsa da) kapatılmaz/geri alınmaz; sevkli kalır. İzin yoksa
+                   (yalnız R) düğme gizlenmez: soluk, aria-disabled ve odaklanabilir; neden görünmez metinle
+                   okunur (kartın dışındaki span); işleyici izni denetler, istek/pencere çıkmaz. -->
+              @if (!isSandikKilitli(s) && !isSandikSevkEdildi(s)) {
               <button type="button" class="card-state-btn ms-2"
                 [class.is-undo]="s.durumMetni === 'Kapandı'"
+                [class.is-yetkisiz]="!canWriteSandik()" [attr.aria-disabled]="canWriteSandik() ? null : true"
+                [attr.aria-describedby]="canWriteSandik() ? null : 'uck-yetkisiz-' + s.id"
                 (click)="toggleSandikDurum($event, s)"
-                title="Tekli Kapatma">
+                [title]="canWriteSandik() ? 'Tekli Kapatma' : ('COMMON.YETKI_YOK_ISLEM' | translate)">
                 <i [class]="s.durumMetni === 'Kapandı' ? 'ri-arrow-go-back-line' : 'ri-lock-line'" aria-hidden="true"></i>
                 {{ s.durumMetni === 'Kapandı' ? 'Geri Al' : 'Kapat' }}
               </button>
               }
             </div>
-            @if (canWriteSandik() && s.silinebilirMi && !isSandikKilitli(s)) {
+            @if (s.silinebilirMi && !isSandikKilitli(s)) {
             <div class="card-top-actions">
               <button
+                type="button"
                 class="card-icon-btn card-delete-btn"
+                [class.is-yetkisiz]="!canWriteSandik()" [attr.aria-disabled]="canWriteSandik() ? null : true"
+                [attr.aria-describedby]="canWriteSandik() ? null : 'uck-yetkisiz-' + s.id"
                 (click)="sandikSil($event, s)"
-                title="Sandığı Sil"
+                [title]="canWriteSandik() ? 'Sandığı Sil' : ('COMMON.YETKI_YOK_ISLEM' | translate)"
                 aria-label="Sandığı Sil">
                 <i class="ri-delete-bin-line"></i>
               </button>
             </div>
             }
-            @if (canWriteSevk() && isSandikKilitli(s) && !isSandikSahayaAktarildi(s) && !isSandikSahaUzerindenSevkEdildi(s)) {
+            @if (isSandikKilitli(s) && !isSandikSahayaAktarildi(s) && !isSandikSahaUzerindenSevkEdildi(s)) {
             <div class="card-top-actions">
               <button
+                type="button"
                 class="card-icon-btn card-unlock-btn"
+                [class.is-yetkisiz]="!canWriteSevk()" [attr.aria-disabled]="canWriteSevk() ? null : true"
+                [attr.aria-describedby]="canWriteSevk() ? null : 'uck-yetkisiz-' + s.id"
                 (click)="sandikKilidiAc($event, s)"
-                title="Sandık Kilidini Aç"
+                [title]="canWriteSevk() ? 'Sandık Kilidini Aç' : ('COMMON.YETKI_YOK_ISLEM' | translate)"
                 aria-label="Sandık Kilidini Aç">
                 <i class="ri-lock-unlock-line"></i>
               </button>
             </div>
             }
-            @if (canWriteSevk() && isSandikDuzeltmeyeAcik(s)) {
+            @if (isSandikDuzeltmeyeAcik(s)) {
             <div class="card-top-actions">
               <button
+                type="button"
                 class="card-icon-btn card-complete-correction-btn"
+                [class.is-yetkisiz]="!canWriteSevk()" [attr.aria-disabled]="canWriteSevk() ? null : true"
+                [attr.aria-describedby]="canWriteSevk() ? null : 'uck-yetkisiz-' + s.id"
                 (click)="sandikDuzeltmeyiTamamla($event, s)"
                 [disabled]="isDuzeltmeTamamlaSaving(s)"
-                title="Düzeltmeyi Tamamla"
+                [title]="canWriteSevk() ? 'Düzeltmeyi Tamamla' : ('COMMON.YETKI_YOK_ISLEM' | translate)"
                 aria-label="Düzeltmeyi Tamamla">
                 @if (isDuzeltmeTamamlaSaving(s)) {
                   <span class="spinner-border spinner-border-sm"></span>
@@ -214,14 +275,26 @@
           }
           <!-- Durum -->
           <div class="card-status mt-2">
-            <span class="status-dot" [style.background]="getCardDurumColor(s)"></span>
-            <span class="status-text" [style.color]="getCardDurumColor(s)">{{ getCardDurumLabel(s) }}</span>
+            <!-- Renk durum sınıfından (ortak kart stili, --durum); Grid kartıyla aynı. -->
+            <span class="status-dot"></span>
+            <span class="status-text">{{ getCardDurumLabel(s) }}</span>
           </div>
-          <!-- Kapanma zamanı (kapalı ve sevkli sandıkta) ve eksik uyarısı (sandık detayındaki satır eksiğiyle aynı hesap). -->
+          <!-- Kapanma zamanı (kapalı ve sevkli sandıkta), kalite kutusu ve eksik uyarısı (sandık detayındaki satır
+               eksiğiyle aynı hesap). -->
           @if (sandikTarihMetni(s.kapanmaTarihi); as kapanma) {
           <div class="card-kapanma" [title]="'Kapanma: ' + kapanma">
             <i class="ri-lock-2-line" aria-hidden="true"></i>{{ kapanma }}
           </div>
+          }
+          <!-- Kalite kutusu (Grid kartıyla aynı ortak bileşen): onaylıda "Kontrol edildi" herkese (kilitli/sevkli kartta
+               da); onaysızda "Kalite kontrol bekliyor" pencereyi açabilene ya da madde sonucu varken. Pencereyi
+               açabilende kutu düğmedir (kontrol maddeleri, onay ve geçmiş; onay bekleyen sandıkta onaycıya vurgulu),
+               sandık detayına gitmez. Onay bu sayfada yeni verildiyse pencere kapanınca yeşil kutu bir kez giriş
+               animasyonuyla gelir. Malzeme kartta yok: Sandık Özellikleri penceresinden girilir. -->
+          @if (kaliteKutulari().get(s.id); as kalite) {
+          <app-sandik-kalite-kutusu [kutu]="kalite" [vurgulu]="canKaliteOnayla() && isKaliteOnaylanabilir(s)"
+            [damga]="damgaliSandikIds().has(s.id) && kaliteKontrolSandikId() !== s.id"
+            (ac)="kaliteKontrolunuAc($event, s)" (damgaBitti)="kaliteDamgasiBitti(s.id)" />
           }
           @if (sandikEksikMetni(s); as eksik) {
           <div class="card-eksik" role="status" [title]="eksik + ' — ayrıntı sandık detayında'">
@@ -236,12 +309,18 @@
               <span style="white-space: nowrap;" class="text-truncate" [title]="s.depoLokasyonMetni"><i
                   class="ri-map-pin-line flex-shrink-0"></i> {{ s.depoLokasyonMetni }}</span>
             </div>
-            @if (((canAssignLocation() && !isSandikSevkEdildi(s)) || canWriteSandik()) && !isSandikKilitli(s)) {
+            <!-- İzin yoksa (yalnız R) mini düğmeler gizlenmez: soluk, aria-disabled ve odaklanabilir; tıklama
+                 karta düşmez ve işlem yapmaz. Kilitli kartta hiç çizilmez. -->
+            @if (!isSandikKilitli(s)) {
             <div class="d-flex gap-1 ms-auto mt-1 flex-shrink-0">
-              @if (canAssignLocation() && !isSandikSevkEdildi(s)) {
+              @if (!isSandikSevkEdildi(s)) {
               <button type="button" class="card-mini-btn"
+                [class.is-yetkisiz]="!canAssignLocation()"
+                [attr.aria-disabled]="canAssignLocation() ? null : true"
+                [attr.aria-describedby]="canAssignLocation() ? null : 'uck-yetkisiz-' + s.id"
                 (click)="openLokasyonModal($event, s)"
-                title="Lokasyon Ekle/Değiştir" aria-label="Lokasyon Ekle/Değiştir">
+                [title]="canAssignLocation() ? 'Lokasyon Ekle/Değiştir' : ('COMMON.YETKI_YOK_ISLEM' | translate)"
+                aria-label="Lokasyon Ekle/Değiştir">
                 <i class="ri-map-pin-add-line"></i>
               </button>
               }
@@ -252,11 +331,23 @@
                 title="Sandık İçerik Yönetimi" aria-label="Sandık İçerik Yönetimi">
                 <i class="ri-settings-3-line"></i>
               </a>
+              } @else {
+              <button type="button" class="card-mini-btn is-yetkisiz" aria-disabled="true"
+                [attr.aria-describedby]="'uck-yetkisiz-' + s.id"
+                (click)="$event.preventDefault(); $event.stopPropagation()"
+                [title]="'COMMON.YETKI_YOK_ISLEM' | translate" aria-label="Sandık İçerik Yönetimi">
+                <i class="ri-settings-3-line"></i>
+              </button>
               }
             </div>
             }
           </div>
         </div>
+        <!-- Yetkisiz kart düğmelerinin nedeni (aria-describedby, sandık başına tek id). Kartın dışında durur;
+             böylece kartın bağlantı adına karışmaz. -->
+        @if (!canWriteSandik() || !canWriteSevk() || !canAssignLocation()) {
+        <span class="visually-hidden" [id]="'uck-yetkisiz-' + s.id">{{ 'COMMON.YETKI_YOK_ISLEM' | translate }}</span>
+        }
       </div>
       }
     </div>
@@ -573,6 +664,13 @@
     </button>
   </div>
 </div>
+}
+
+<!-- ===== Sandık Kalite Kontrol (kontrol maddeleri, onay, geçmiş) ===== -->
+@if (kaliteKontrolSandigi(); as ks) {
+<app-sandik-kalite-kontrol-penceresi [sandik]="ks" [kilitli]="isSandikKilitli(ks)" [durumEtiketi]="getCardDurumLabel(ks)"
+  [gecmisGorunur]="canSeeKaliteGecmisi()"
+  (kapat)="kaliteKontrolSandikId.set(null)" (guncellendi)="kaliteKontrolGuncellendi($event)" />
 }
 
 <!-- ===== Sandık Geri Açma (sebep zorunlu) ===== -->

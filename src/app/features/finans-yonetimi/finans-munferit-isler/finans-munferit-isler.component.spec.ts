@@ -29,7 +29,7 @@ describe('Finans Münferit İşler sekmesi', () => {
     okuma.clear();
     yazma.clear();
     [FINANS_YETKI.Modul, FINANS_YETKI.SekmeMunferitIsler].forEach((k) => okuma.add(k));
-    api = jasmine.createSpyObj<FinansService>('FinansService', ['munferitIsler', 'munferitIsOlustur', 'urunSecenekleri', 'ozelIsIptal', 'ozelIsGeriAl']);
+    api = jasmine.createSpyObj<FinansService>('FinansService', ['munferitIsler', 'munferitIsOlustur', 'urunSecenekleri', 'ozelIsIptal', 'ozelIsGeriAl', 'ozelIsSandikBilgisiGuncelle']);
     api.munferitIsler.and.returnValue(of({ isSuccess: true, value: sayfa([kayit(1), kayit(2, { iptalEdildi: true })]) }));
     api.urunSecenekleri.and.returnValue(of({ isSuccess: true, value: [
       // Sekme R izniyle tarife fiyatı her zaman gelir (alan maskesi yoktur).
@@ -186,4 +186,83 @@ describe('Finans Münferit İşler sekmesi', () => {
     c.poAc(kayit(1));
     expect(acilan).toEqual([[1]]);
   });
+
+  it('İş hücresinde ölçü · net/brüt kg ve açıklama görünür; ölçüden m³ yazılmaz', () => {
+    api.munferitIsler.and.returnValue(of({ isSuccess: true, value: sayfa([
+      kayit(1, { boy: 1200, en: 800, yukseklik: 900, netKg: 85, grossKg: 95,
+        aciklama: 'Forklift ile yüklenecek, üstüne istif yapılmaz.' }),
+      kayit(2, { grossKg: 40 }),
+      kayit(3),
+      kayit(4, { netKg: 12.5 }),
+    ]) }));
+    const { el } = olustur();
+    const satirlar = el.querySelectorAll('tr.adhoc-row');
+    expect(satirlar[0].querySelector('.adhoc-size')?.textContent?.trim()).toBe('1.200 × 800 × 900 mm · Net 85 / Brüt 95 kg');
+    expect(satirlar[0].querySelector('.adhoc-note')?.textContent).toContain('Forklift ile yüklenecek');
+    expect(satirlar[0].querySelector('td')?.textContent).not.toContain('m³');
+    expect(satirlar[1].querySelector('.adhoc-size')?.textContent?.trim()).toBe('Brüt 40 kg');
+    expect(satirlar[1].querySelector('.adhoc-note')).toBeNull();
+    expect(satirlar[2].querySelector('.adhoc-size')).toBeNull();
+    expect(satirlar[3].querySelector('.adhoc-size')?.textContent?.trim()).toBe('Net 12,5 kg');
+  });
+
+  it('"Sandık bilgisi / açıklama" iptal edilmemiş işte iş düzenleme W izniyle açılır; kaydedince liste yenilenir', () => {
+    const dolu = kayit(1, { boy: 1200, en: 800, yukseklik: 900, netKg: 85, grossKg: 95, aciklama: 'Not', projeNo: 'PA-3' });
+    api.munferitIsler.and.returnValue(of({ isSuccess: true, value: sayfa([dolu, kayit(2, { iptalEdildi: true })]) }));
+    api.ozelIsSandikBilgisiGuncelle.and.returnValue(of({ isSuccess: true, value: dolu }));
+    const { fixture, c, el } = olustur();
+    // Yalnız R: düğme yok, açılmaz.
+    expect(el.querySelector('.adhoc-crate-info')).toBeNull();
+    c.sandikBilgisiAc(dolu);
+    expect(c.sandikBilgisiKaydi()).toBeNull();
+
+    // İş Takibi W da iş düzenleme sekmesidir (iptal/geri al ile aynı küme).
+    yazma.add(FINANS_YETKI.SekmeIsTakibi);
+    fixture.detectChanges();
+    const satirlar = el.querySelectorAll('tr.adhoc-row');
+    expect(satirlar[0].querySelector('.adhoc-crate-info')).not.toBeNull();
+    expect(satirlar[1].querySelector('.adhoc-crate-info')).toBeNull();
+    c.sandikBilgisiAc(kayit(2, { iptalEdildi: true }));
+    expect(c.sandikBilgisiKaydi()).toBeNull();
+
+    (satirlar[0].querySelector('.adhoc-crate-info') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(c.sandikBilgisiDegeri()).toEqual({ boy: 1200, en: 800, yukseklik: 900, netKg: 85, grossKg: 95, aciklama: 'Not' });
+    const pencere = el.querySelector('app-finans-sandik-bilgisi-penceresi') as HTMLElement;
+    expect(pencere).not.toBeNull();
+    expect(pencere.querySelector('.tz-summary')?.textContent).toContain('PA-3 · GE Vernova');
+    const oncekiCagri = api.munferitIsler.calls.count();
+    (pencere.querySelector('.sandik-bilgisi-kaydet') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(api.ozelIsSandikBilgisiGuncelle).toHaveBeenCalledOnceWith(1,
+      { boy: 1200, en: 800, yukseklik: 900, netKg: 85, grossKg: 95, aciklama: 'Not' });
+    expect(c.sandikBilgisiKaydi()).toBeNull();
+    expect(el.querySelector('app-finans-sandik-bilgisi-penceresi')).toBeNull();
+    expect(api.munferitIsler.calls.count()).toBe(oncekiCagri + 1);
+  });
+
+  it('serbest projede proje no ile müşteri aynıysa alt başlık tekrar etmez', () => {
+    yazma.add(FINANS_YETKI.SekmeMunferitIsler);
+    const { fixture, c, el } = olustur();
+    c.sandikBilgisiAc(kayit(5, { projeNo: 'PA-3', musteri: 'PA-3' }));
+    fixture.detectChanges();
+    expect(el.querySelector('app-finans-sandik-bilgisi-penceresi .tz-summary span')?.textContent?.trim()).toBe('PA-3');
+  });
+
+  it('PUT 409 (başka oturumda iptal edildi): pencere hatayla açık kalır, liste yenilenir', () => {
+    yazma.add(FINANS_YETKI.SekmeMunferitIsler);
+    api.ozelIsSandikBilgisiGuncelle.and.returnValue(of({
+      isSuccess: false, statusCode: 409, error: 'İptal edilmiş özel işin sandık bilgisi ve açıklaması değiştirilemez.',
+    } as ApiResult<FinansIsKaydi>));
+    const { fixture, c, el } = olustur();
+    c.sandikBilgisiAc(kayit(1));
+    fixture.detectChanges();
+    const oncekiCagri = api.munferitIsler.calls.count();
+    (el.querySelector('app-finans-sandik-bilgisi-penceresi .sandik-bilgisi-kaydet') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(api.munferitIsler.calls.count()).toBe(oncekiCagri + 1);
+    expect(c.sandikBilgisiKaydi()).not.toBeNull();
+    expect(el.querySelector('app-finans-sandik-bilgisi-penceresi .sandik-bilgisi-hata')?.textContent).toContain('İptal edilmiş');
+  });
 });
+

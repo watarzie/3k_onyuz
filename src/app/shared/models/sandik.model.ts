@@ -1,4 +1,4 @@
-import { UrunAciklamaAlani } from '../../core/constants/enums';
+import { SandikKaliteDurumu, UrunAciklamaAlani } from '../../core/constants/enums';
 
 // ===== Sandik =====
 
@@ -31,11 +31,38 @@ export interface SandikDto {
   /** Eksiği olan satır sayısı ve toplam eksik adet; sandık detayındaki satır eksiğiyle aynı hesap. */
   eksikUrunSayisi?: number;
   eksikAdet?: number;
+  /** Kalite onayı: yalnız kapalı sandığa verilir, bilgi amaçlıdır; sevkte korunur. */
+  kaliteOnayliMi: boolean;
+  kaliteOnayTarihi?: string | null;
+  kaliteOnaylayanAdi?: string | null;
+  /** Geçerli Uygun aktif kalite kontrol maddesi sayısı (C-21; "x/N" payı). */
+  kaliteMaddeSayisi?: number;
+  /** Geçerli Uygun değil aktif kalite kontrol maddesi sayısı (C-21). */
+  kaliteUygunsuzSayisi?: number;
+  /** Sunucunun hesapladığı kalite durumu (C-21); açık sandıkta boş. */
+  kaliteDurumu?: SandikKaliteDurumu | null;
+  /**
+   * Aktif kalite kontrol maddesi sayısı ("x/N" paydası). Yalnız proje sandık listesinde dolar; başka yanıtta 0'dır
+   * (rozet gösterilmez). Onaylı sandık sonradan eklenen madde yüzünden N'den az işaretle de onaylı kalır.
+   */
+  kaliteMaddeToplam?: number;
+  /**
+   * Sandığı şimdiki kapanışında Grid mi kapattı (C-23; sunucuda `bool GridKapattiMi`): Grid
+   * kartındaki kalite işlemleri yalnız bunda açılır. 3K açıp yeniden kapatınca düşer, sevkte
+   * korunur. Yalnız proje sandık listesinde dolar; başka yanıtta false (gelmeyen alan false sayılır).
+   */
+  gridKapattiMi?: boolean;
   en?: number;
   boy?: number;
   yukseklik?: number;
   netKg?: number;
   grossKg?: number;
+}
+
+/** Kalite onayı (tekli/toplu) sonucu: onaylanan ve zaten onaylı olduğu için atlanan sandık sayısı. */
+export interface SandikKaliteOnaySonucDto {
+  onaylananSayisi: number;
+  zatenOnayliSayisi: number;
 }
 
 export interface SandikDetayDto {

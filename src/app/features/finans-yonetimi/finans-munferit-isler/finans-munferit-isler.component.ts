@@ -14,6 +14,7 @@ import { onayaAlindi } from '../../../shared/models/common.model';
 import {
   FinansIsKaydi,
   FinansMunferitIsKaydetRequest,
+  FinansOzelIsSandikBilgisiRequest,
   FinansSayfaliSonuc,
   FinansUrunSecenegi,
 } from '../../../shared/models/finans.model';
@@ -21,6 +22,8 @@ import { FinansVarlikTuru } from '../../../shared/models/finans-v2.model';
 import { FinansProjeSeciciComponent } from '../finans-proje-secici/finans-proje-secici.component';
 import { finansHacimBilesik, finansHacimGecerli } from '../ortak/finans-hacim';
 import { finansIsDuzenlenebilir, finansPoGirilebilir, finansSekmeYazilabilir } from '../ortak/finans-izinleri';
+import { finansIsAltBasligi, finansSandikOlcuAgirlikMetni } from '../ortak/finans-sandik-bilgisi';
+import { FinansSandikBilgisiPenceresiComponent } from '../ortak/finans-sandik-bilgisi-penceresi.component';
 
 /** Münferit iş formu: proje sistemden seçilir ya da serbest ad yazılır; miktar tarifenin birimine göredir. */
 interface MunferitIsFormu {
@@ -40,7 +43,10 @@ interface MunferitIsFormu {
 @Component({
   selector: 'app-finans-munferit-isler',
   standalone: true,
-  imports: [FormsModule, DatePipe, DecimalPipe, ServerPagerComponent, IslemlerMenusuComponent, FinansProjeSeciciComponent],
+  imports: [
+    FormsModule, DatePipe, DecimalPipe, ServerPagerComponent, IslemlerMenusuComponent, FinansProjeSeciciComponent,
+    FinansSandikBilgisiPenceresiComponent,
+  ],
   templateUrl: './finans-munferit-isler.component.html',
   styleUrl: '../ortak/finans-v2.scss',
 })
@@ -63,6 +69,18 @@ export class FinansMunferitIslerComponent implements OnInit {
   /** İptal/geri alma: İş Takibi veya Münferit İşler sekmesinin W izni (iş kaydı düzenleme). */
   readonly iptalEdebilir = computed(() => finansIsDuzenlenebilir(this.permissions));
   readonly poAcabilir = computed(() => finansPoGirilebilir(this.permissions));
+
+  /** "Sandık bilgisi / açıklama" penceresi: iptal edilmemiş iş; izin iptal/geri al ile aynı (iş düzenleme sekmeleri). */
+  readonly sandikBilgisiKaydi = signal<FinansIsKaydi | null>(null);
+  readonly sandikBilgisiDegeri = computed<FinansOzelIsSandikBilgisiRequest | null>(() => {
+    const kayit = this.sandikBilgisiKaydi();
+    return kayit
+      ? {
+          boy: kayit.boy ?? null, en: kayit.en ?? null, yukseklik: kayit.yukseklik ?? null, netKg: kayit.netKg ?? null,
+          grossKg: kayit.grossKg ?? null, aciklama: kayit.aciklama ?? null,
+        }
+      : null;
+  });
 
   // Liste
   baslangic = '';
@@ -281,6 +299,26 @@ export class FinansMunferitIslerComponent implements OnInit {
   }
   poAc(kayit: FinansIsKaydi): void {
     if (this.poAcabilir()) this.siparisAc.emit([kayit.id]);
+  }
+  /** Satırın "B × E × Y mm · Net N / Brüt G kg" metni (ölçüden m³ hesaplanmaz). */
+  olcuAgirlikMetni(kayit: FinansIsKaydi): string | null {
+    const etiketler = { net: this.t('CRATE_INFO_NET'), brut: this.t('CRATE_INFO_GROSS') };
+    return finansSandikOlcuAgirlikMetni(kayit, etiketler);
+  }
+  sandikBilgisiAc(kayit: FinansIsKaydi): void {
+    if (this.iptalEdebilir() && !kayit.iptalEdildi) this.sandikBilgisiKaydi.set(kayit);
+  }
+  sandikBilgisiKaydedildi(): void {
+    this.sandikBilgisiKaydi.set(null);
+    this.listeIstekleri.next();
+  }
+  /** Kayıt sunucuda değişmiş (404/409, ör. başka oturumda iptal edildi): pencere hatayı gösterir, liste yenilenir. */
+  sandikBilgisiKaydiDegisti(): void {
+    this.listeIstekleri.next();
+  }
+  /** Pencere başlığındaki ikinci satır: proje no / müşteri (tekrar eden parça bir kez). */
+  sandikBilgisiAltBasligi(kayit: FinansIsKaydi): string {
+    return finansIsAltBasligi(kayit.projeNo, kayit.musteri);
   }
 
   private sonucuBildir(r: { isSuccess: boolean; error?: string; statusCode?: number }, basari: string): void {

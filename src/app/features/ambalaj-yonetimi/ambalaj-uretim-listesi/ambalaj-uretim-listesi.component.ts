@@ -14,6 +14,11 @@ import { AmbalajService } from '../../../core/services/ambalaj.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { UretimYasamDongusuComponent } from '../uretim-yasam-dongusu/uretim-yasam-dongusu.component';
+import { PlanIcSandiklariComponent } from '../plan-ic-sandiklari/plan-ic-sandiklari.component';
+import {
+  icSandikEklenebilirMi,
+  ustSandigaGoreIcSandiklar,
+} from '../plan-ic-sandiklari/plan-ic-sandiklari';
 import { CanWriteDirective } from '../../../shared/directives/can-write.directive';
 import { CanAccessDirective } from '../../../shared/directives/can-access.directive';
 import {
@@ -42,7 +47,14 @@ import {
   onayaAlindi,
   OzelSandikFinansDurumu,
 } from '../../../shared/models';
-import { AMBALAJ_YETKI } from '../../../core/constants/yetki-kodlari';
+import { AMBALAJ_SEKME_KUMELERI, AMBALAJ_YETKI } from '../../../core/constants/yetki-kodlari';
+import {
+  ambalajHerhangiOkunur,
+  ambalajHerhangiYazilabilir,
+  ambalajIlkKuyruk,
+  ambalajKritikIslemYapilabilir,
+  ambalajKuyrukAcik,
+} from '../ortak/ambalaj-izinleri';
 import { projeTipiBaglami } from '../../../core/constants/proje-tipi';
 import { dosyayiKaydet } from '../../../core/services/dosya-kaydet';
 import { ConfirmService, duzMetin } from '../../../core/services/confirm.service';
@@ -54,10 +66,21 @@ import {
   turunSandikTipleri,
 } from './ic-sandik-tipleri';
 
+/** Sunucunun engel nedeni (API değeri) → URETIM_V2 çeviri anahtarı; enum adı ekranda gösterilmez. */
+const ENGEL_NEDENI_ANAHTARI: Readonly<Record<AmbalajTamamlamaEngeli['neden'], string>> = {
+  FormYok: 'BLOCK_NO_FORM',
+  UretimeAlinmadi: 'BLOCK_NOT_IN_PRODUCTION',
+  OlcuEksik: 'BLOCK_MEASURE',
+  FinansaAktarilmadi: 'BLOCK_NOT_TRANSFERRED',
+  Tamamlandi: 'BLOCK_COMPLETED',
+  PoGecmisi: 'BLOCK_PO_HISTORY',
+};
+
 @Component({
   selector: 'app-ambalaj-uretim-listesi',
   standalone: true,
-  imports: [BreadcrumbComponent, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, ServerPagerComponent, StatCardComponent, StatusBadgeComponent, UretimYasamDongusuComponent, CanWriteDirective, CanAccessDirective, IslemlerMenusuComponent],
+  imports: [BreadcrumbComponent, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, ServerPagerComponent, StatCardComponent, StatusBadgeComponent, UretimYasamDongusuComponent, CanWriteDirective, CanAccessDirective, IslemlerMenusuComponent,
+    PlanIcSandiklariComponent],
   templateUrl: './ambalaj-uretim-listesi.component.html',
   styleUrl: './ambalaj-uretim-listesi.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -65,6 +88,36 @@ import {
 export class AmbalajUretimListesiComponent implements OnInit {
   readonly permissions = inject(PermissionService);
   readonly izin = AMBALAJ_YETKI;
+  /** Üretim sekmesi: proje listeleri (bütün durumlar), plan, form; W plan/karar/kalem/durum/form işlemleri. */
+  readonly uretimYazilabilir = computed(() => this.permissions.canWrite(AMBALAJ_YETKI.SekmeUretim));
+  /** Üretim kalemi silme ve tamamlanmayı geri alma: Üretim W ve kritik işlem W. */
+  readonly uretimKritikYazilabilir = computed(() =>
+    ambalajKritikIslemYapilabilir(this.permissions, AMBALAJ_YETKI.SekmeUretim));
+  /** Özel Sandıklar sekmesi W: özel sandık kaydetme ve plandaki iç sandık ekleme. */
+  readonly ozelYazilabilir = computed(() => this.permissions.canWrite(AMBALAJ_YETKI.SekmeOzelSandik));
+  /** Özel sandık silme: Özel Sandıklar W ve kritik işlem W. */
+  readonly ozelKritikYazilabilir = computed(() =>
+    ambalajKritikIslemYapilabilir(this.permissions, AMBALAJ_YETKI.SekmeOzelSandik));
+  /** İç sandık tipi ekleme/güncelleme/aktif-pasif/silme. */
+  readonly icSandikTipiYazilabilir = computed(() =>
+    ambalajHerhangiYazilabilir(this.permissions, AMBALAJ_SEKME_KUMELERI.IcSandikTipiYazma));
+  /** Özel sandık PDF raporu. */
+  readonly ozelRaporIndirilebilir = computed(() =>
+    ambalajHerhangiOkunur(this.permissions, AMBALAJ_SEKME_KUMELERI.OzelSandikRaporu));
+  /** Özel sandığın proje üretim formu (özel kayıt formu Üretim veya Özel Sandıklar R ile indirilir). */
+  readonly ozelUretimFormuIndirilebilir = computed(() =>
+    ambalajHerhangiOkunur(this.permissions, AMBALAJ_SEKME_KUMELERI.UretimVeOzelSandik));
+  /** Ekrandaki liste sekmeleri; her biri kendi sekme düğümünün R izniyle görünür. */
+  readonly kuyrukGorunur = computed(() => ({
+    normal: ambalajKuyrukAcik(this.permissions, 'normal'),
+    tamamlanan: ambalajKuyrukAcik(this.permissions, 'tamamlanan'),
+    ozel: ambalajKuyrukAcik(this.permissions, 'ozel'),
+  }));
+  /** Görünür liste sekmesi yoksa (ör. yalnız Raporlar izni) liste yüklenmez, boş durum gösterilir. */
+  readonly listeSekmesiVar = computed(() => {
+    const gorunur = this.kuyrukGorunur();
+    return gorunur.normal || gorunur.tamamlanan || gorunur.ozel;
+  });
   private readonly translation = inject(TranslationService);
   t(key: string): string { return this.translation.translate(`URETIM_V2.${key}`); }
   /** Özel sandık/kalem düzenleme formunun gerekçesi; yalnız forma alınmış kayıttaki kritik değişiklikte zorunludur. */
@@ -83,6 +136,10 @@ export class AmbalajUretimListesiComponent implements OnInit {
     this.sunucuPlani = plan;
     this.plan.set(plan);
     this.giderilenEngelleriDusur(plan);
+    // Plandaki iç sandıktan açılan finans paneli güncel kayıtla yenilenir.
+    const yasam = this.bagimsizYasam();
+    const guncel = yasam && plan.icSandiklar?.find(sandik => sandik.id === yasam.id);
+    if (guncel) this.bagimsizYasam.set(guncel);
   }
   /**
    * Üretim formu öncesi adım (A2): fırın parti numarası değiştirilip plan kaydedilmediyse, planın kayıtlı seçimi
@@ -202,6 +259,13 @@ export class AmbalajUretimListesiComponent implements OnInit {
   projeDurumuKaydediliyor = signal<number | null>(null);
   geriAlinacakProje = signal<AmbalajProjeOzetDto | null>(null);
   geriAlGerekcesi = '';
+  /** A7 "Üretimi geri al" penceresi açık olan proje, gerekçesi ve son 409 reddindeki engelleyen sandıklar. */
+  uretimiGeriAlinacakProje = signal<AmbalajProjeOzetDto | null>(null);
+  uretimGeriAlGerekcesi = '';
+  uretimGeriAlmaEngelleri = signal<AmbalajTamamlamaEngeli[]>([]);
+  /** A8 "Ölçüleri sandıktan güncelle" penceresi açık olan tamamlanmış proje ve gerekçesi. */
+  olculeriGuncellenecekProje = signal<AmbalajProjeOzetDto | null>(null);
+  olcuGuncellemeGerekcesi = '';
   bagimsizFormOpen = signal(false);
   editingBagimsizSandikId = signal<number | null>(null);
   ozelTurFiltresi = signal<OzelSandikTur | 0>(0);
@@ -267,14 +331,48 @@ export class AmbalajUretimListesiComponent implements OnInit {
     const engel = this.tamamlamaEngelleri();
     return engel && engel.projeId === this.plan()?.projeId ? engel.engeller : [];
   });
+  /** İç sandık ekleme formu açık olan proje sandığı (kaynak sandık kimliği); aynı anda tek form açılır. */
+  icFormKaynakSandikId = signal<number | null>(null);
+  /**
+   * "İç sandık ekle" yalnız Normal Projeler sekmesinde, yeni özel sandık ucunun istediği Özel Sandıklar yazma izni
+   * varken gösterilir. Gizlemek yalnız deneyimdir; kural sunucudadır.
+   */
+  private icSandikEklemeBaglami = computed(() => ({
+    normalSekme: this.aktifKuyruk() === 'normal',
+    ozelSandikYazma: this.ozelYazilabilir(),
+  }));
+  /** Proje sandıkları tablosunun satır modeli: kaynak satırı, altındaki iç sandıklar ve ekleme durumu. */
+  kaynakSatirlari = computed(() => {
+    const gruplar = ustSandigaGoreIcSandiklar(this.plan()?.icSandiklar);
+    const baglam = this.icSandikEklemeBaglami();
+    const acikForm = this.icFormKaynakSandikId();
+    return this.kaynakKalemler().map(kalem => {
+      const icEklenebilir = icSandikEklenebilirMi(kalem, baglam);
+      return {
+        kalem,
+        icSandiklar: gruplar.get(kalem.kaynakSandikId!) ?? [],
+        icEklenebilir,
+        icFormAcik: icEklenebilir && acikForm === kalem.kaynakSandikId,
+      };
+    });
+  });
   ilaveKalemSayisi = computed(() => this.plan()?.kalemler.filter(k => k.tur === 2).length ?? 0);
   icKalemSayisi = computed(() => this.plan()?.kalemler.filter(k => k.tur === 3).length ?? 0);
 
   ngOnInit(): void {
     this.listeAkislariniBaslat();
-    this.loadProjects();
-    this.icSandikSablonlariniYukle();
-    this.talepEdenKullanicilariniYukle();
+    // Açılış sekmesi okunabilen ilk liste sekmesidir; yalnız izni olan listelerin verisi istenir.
+    const ilk = ambalajIlkKuyruk(this.permissions, ['normal', 'tamamlanan', 'ozel']);
+    if (ilk) this.aktifKuyruk.set(ilk);
+    if (ilk === 'ozel') this.bagimsizSandiklariYukle();
+    else if (ilk) this.loadProjects();
+    else this.loading.set(false);
+    if (ambalajHerhangiOkunur(this.permissions, AMBALAJ_SEKME_KUMELERI.IcSandikTipleri)) {
+      this.icSandikSablonlariniYukle();
+    }
+    if (ambalajHerhangiOkunur(this.permissions, AMBALAJ_SEKME_KUMELERI.UretimVeOzelSandik)) {
+      this.talepEdenKullanicilariniYukle();
+    }
   }
 
   @HostListener('document:click')
@@ -502,28 +600,15 @@ export class AmbalajUretimListesiComponent implements OnInit {
     };
   }
 
-  /** A2: FB listesindeki "Tamamla" düğmesi görünür mü (tamamlanacak sandık, tamamlama ve durum düzenleme izni). */
+  /**
+   * A2: FB listesindeki "Tamamla" düğmesi görünür mü (tamamlanacak sandık ve Üretim sekmesi yazma izni). Kaynak
+   * modülden gelen kayda müdahale de Üretim W ister; ayrı izin yoktur.
+   */
   projeTamamlamaGorunur(proje: AmbalajProjeOzetDto): boolean {
     return this.aktifKuyruk() === 'normal'
       && (proje.gerekliSandikAdedi ?? 0) > 0
       && (proje.tamamlananSandikAdedi ?? 0) < (proje.gerekliSandikAdedi ?? 0)
-      && this.permissions.canWrite(AMBALAJ_YETKI.UretimiTamamla)
-      && this.permissions.canWrite(AMBALAJ_YETKI.DurumDuzenle);
-  }
-
-  /**
-   * Sunucu kaynak modülden gelen sandıkları tamamlarken kaynak müdahalesi yazma izni de ister; izin yoksa düğme
-   * gizlenmez, nedeniyle birlikte devre dışı kalır. Planda dahil kaynak sandık varsa proje kaynaklı sayılır.
-   */
-  projeTamamlamaEngeli(proje: AmbalajProjeOzetDto): string | null {
-    return (proje.toplamSandikAdedi ?? 0) > 0 && !this.permissions.canWrite(AMBALAJ_YETKI.KaynakMudahalesi)
-      ? this.t('COMPLETE_SOURCE_FORBIDDEN')
-      : null;
-  }
-
-  /** A2: FB listesindeki "Tamamla"; projenin ambalaja dahil bütün sandıklarının üretimini tamamlar. */
-  projeTamamlanabilir(proje: AmbalajProjeOzetDto): boolean {
-    return this.projeTamamlamaGorunur(proje) && !this.projeTamamlamaEngeli(proje);
+      && this.uretimYazilabilir();
   }
 
   /** "X / Y gerekli sandık" ipucu: Y'nin grup kırılımı (Normal, İlave, İç, özel sandık) ve tamamlananlar. */
@@ -533,16 +618,16 @@ export class AmbalajUretimListesiComponent implements OnInit {
       .join(' · ');
   }
 
-  /** A3: tamamlanan projenin geri alınması; finans kalemleri PO/faturaya bağlıysa sunucu engeller. */
+  /**
+   * A3: tamamlanan projenin geri alınması (kritik işlem: Üretim W ve kritik işlem W); finans kalemleri PO/faturaya
+   * bağlıysa sunucu engeller.
+   */
   projeGeriAlinabilir(): boolean {
-    return this.aktifKuyruk() === 'tamamlanan'
-      && this.permissions.canWrite(AMBALAJ_YETKI.DurumDuzenle)
-      && this.permissions.canWrite(AMBALAJ_YETKI.DurumuGeriAl)
-      && this.permissions.canWrite(AMBALAJ_YETKI.UretimiYenidenAc);
+    return this.aktifKuyruk() === 'tamamlanan' && this.uretimKritikYazilabilir();
   }
 
   async projeyiTamamla(proje: AmbalajProjeOzetDto): Promise<void> {
-    if (!this.projeTamamlanabilir(proje) || this.projeDurumuKaydediliyor() !== null) return;
+    if (!this.projeTamamlamaGorunur(proje) || this.projeDurumuKaydediliyor() !== null) return;
     const gerekce = await this.confirmService.askWithReason({
       reason: { label: 'Açıklama (isteğe bağlı)', hint: 'Kritik değişiklik sayılan durumlarda zorunludur.' },
       title: 'Proje Üretimini Tamamla',
@@ -598,6 +683,131 @@ export class AmbalajUretimListesiComponent implements OnInit {
       });
   }
 
+  /**
+   * A7: Normal sekmede üretimdeki projenin "Üretimi geri al" işlemi (kritik işlem: Üretim W ve kritik işlem W). Geri
+   * alınacak sandık olup olmadığına, tamamlanmış ve PO/fatura geçmişli engellere sunucu karar verir.
+   */
+  projeUretimiGeriAlinabilir(proje: AmbalajProjeOzetDto): boolean {
+    return this.aktifKuyruk() === 'normal'
+      && proje.genelUretimDurumu === 2
+      && this.uretimKritikYazilabilir();
+  }
+
+  projeUretimiGeriAlmaFormunuAc(proje: AmbalajProjeOzetDto): void {
+    if (!this.projeUretimiGeriAlinabilir(proje)) return;
+    this.uretimGeriAlGerekcesi = '';
+    this.uretimGeriAlmaEngelleri.set([]);
+    this.uretimiGeriAlinacakProje.set(proje);
+  }
+
+  uretimGeriAlmaFormunuKapat(): void {
+    if (this.projeDurumuKaydediliyor() !== null) return;
+    this.uretimiGeriAlinacakProje.set(null);
+    this.uretimGeriAlmaEngelleri.set([]);
+  }
+
+  projeUretiminiGeriAl(): void {
+    const proje = this.uretimiGeriAlinacakProje();
+    if (!proje || this.projeDurumuKaydediliyor() !== null) return;
+    const gerekce = this.uretimGeriAlGerekcesi.trim();
+    if (!gerekce) {
+      this.toastService.warning(this.t('REASON_REQUIRED'));
+      return;
+    }
+    this.projeDurumuKaydediliyor.set(proje.projeId);
+    this.ambalajService.projeUretiminiGeriAl(proje.projeId, gerekce)
+      .pipe(finalize(() => this.projeDurumuKaydediliyor.set(null)))
+      .subscribe(result => {
+        if (this.onayaAlindiysaBildir(result)) {
+          this.uretimiGeriAlinacakProje.set(null);
+          return;
+        }
+        if (!result.isSuccess) {
+          // 409: hiçbir sandık değişmedi; engeller pencerede listelenir, kullanıcı gerekçeyi kaybetmez.
+          this.uretimGeriAlmaEngelleri.set(this.engelleriOku(result));
+          this.toastService.error(result.error ?? this.t('REVERT_PRODUCTION_FAILED'));
+          return;
+        }
+        this.toastService.success(this.t('REVERT_PRODUCTION_DONE')
+          .replace('{n}', String(result.value?.degisenKayit ?? 0)));
+        this.uretimiGeriAlinacakProje.set(null);
+        this.uretimGeriAlmaEngelleri.set([]);
+        this.loadProjects();
+      });
+  }
+
+  /**
+   * A8: Üretimi Tamamlanan sekmesinde "Ölçüleri sandıktan güncelle" (kritik düzeltme: Üretim W ve kritik işlem W).
+   * Kayıt seçimi yoktur; sunucu projedeki bütün tamamlanmış kaynaklı kayıtlara bakar.
+   */
+  tamamlananOlculerGuncellenebilir(): boolean {
+    return this.aktifKuyruk() === 'tamamlanan' && this.uretimKritikYazilabilir();
+  }
+
+  olcuGuncellemeFormunuAc(proje: AmbalajProjeOzetDto): void {
+    if (!this.tamamlananOlculerGuncellenebilir()) return;
+    this.olcuGuncellemeGerekcesi = '';
+    this.olculeriGuncellenecekProje.set(proje);
+  }
+
+  olcuGuncellemeFormunuKapat(): void {
+    if (this.projeDurumuKaydediliyor() !== null) return;
+    this.olculeriGuncellenecekProje.set(null);
+  }
+
+  tamamlananOlculeriGuncelle(): void {
+    const proje = this.olculeriGuncellenecekProje();
+    if (!proje || this.projeDurumuKaydediliyor() !== null) return;
+    const gerekce = this.olcuGuncellemeGerekcesi.trim();
+    if (!gerekce) {
+      this.toastService.warning(this.t('REASON_REQUIRED'));
+      return;
+    }
+    this.projeDurumuKaydediliyor.set(proje.projeId);
+    this.ambalajService.tamamlananOlculeriGuncelle(proje.projeId, gerekce)
+      .pipe(finalize(() => this.projeDurumuKaydediliyor.set(null)))
+      .subscribe(result => {
+        if (this.onayaAlindiysaBildir(result)) {
+          this.olculeriGuncellenecekProje.set(null);
+          return;
+        }
+        if (!result.isSuccess || !result.value) {
+          this.toastService.error(result.error ?? this.t('MEASURES_UPDATE_FAILED'));
+          return;
+        }
+        this.olculeriGuncellenecekProje.set(null);
+        const sonuc = result.value;
+        if (sonuc.guncellenenKayit === 0) {
+          // Sunucu hiçbir şey yazmadı; liste değişmediği için yenilenmez.
+          this.toastService.info(this.t('MEASURES_NO_CHANGE'));
+          return;
+        }
+        const elleMiktarlilar = sonuc.finanstaElleMiktarliSandikNolari ?? [];
+        if (elleMiktarlilar.length > 0) {
+          // Ölçü Ambalaj'da güncellendi ama bu sandıkların m³'ü Finans'a yansımadı (Finans'ta elle miktarlı).
+          this.toastService.warning(this.t('MEASURES_UPDATED_FINANCE_MANUAL')
+            .replace('{n}', String(sonuc.guncellenenKayit))
+            .replace('{nolar}', elleMiktarlilar.join(', ')));
+        } else {
+          this.toastService.success(this.t('MEASURES_UPDATED')
+            .replace('{n}', String(sonuc.guncellenenKayit))
+            .replace('{nolar}', sonuc.guncellenenSandikNolari.join(', ')));
+        }
+        this.loadProjects();
+      });
+  }
+
+  /**
+   * A7 kayıt bazında "Üretimi geri al" (plan çekmecesi): üretimdeki, ambalaja dahil kayıt ve Üretim W + kritik işlem
+   * W. Tamamlanmış kayıt bu yolla değil "Tamamlanmayı geri al" ile üretime döner.
+   */
+  kayitUretimiGeriAlinabilir(kalem: AmbalajUretimKalemDto): boolean {
+    return kalem.id > 0
+      && kalem.uretimDurumu === 2
+      && kalem.ambalajaDahilMi !== false
+      && this.uretimKritikYazilabilir();
+  }
+
   /** 409 yanıtındaki engel listesi; beklenmeyen biçimdeki öğeler atlanır. */
   private engelleriOku(result: AmbalajProjeUretimDurumuApiResult): AmbalajTamamlamaEngeli[] {
     return Array.isArray(result.issues)
@@ -613,8 +823,7 @@ export class AmbalajUretimListesiComponent implements OnInit {
   }
 
   engelNedeni(engel: AmbalajTamamlamaEngeli): string {
-    return this.t(engel.neden === 'FormYok' ? 'BLOCK_NO_FORM' : engel.neden === 'UretimeAlinmadi' ? 'BLOCK_NOT_IN_PRODUCTION'
-      : engel.neden === 'FinansaAktarilmadi' ? 'BLOCK_NOT_TRANSFERRED' : 'BLOCK_MEASURE');
+    return this.t(ENGEL_NEDENI_ANAHTARI[engel.neden] ?? 'BLOCK_MEASURE');
   }
 
   /**
@@ -706,14 +915,10 @@ export class AmbalajUretimListesiComponent implements OnInit {
       this.toastService.warning('Kayıtlı bir iç sandık tipi seçin veya “Elle gir” seçeneğini işaretleyin.');
       return;
     }
-    // RR Q1 (A): ölçü görme izni olmayan kullanıcı mevcut kaydı (veya dönüştürülen kaynak sandığı) düzenlerken
-    // ölçüler maskelidir; sunucu kayıtlı ölçüleri korur, istemci ölçü doğrulamasını atlar.
-    const olcuKorunur = !this.permissions.hasAccess(AMBALAJ_YETKI.OlcuGoruntule)
-      && (!!this.editingBagimsizSandikId() || (this.ozelForm.tur === 2 && !!this.ozelForm.kaynakSandikId));
     if (!this.ozelForm.projeId || !this.ozelForm.ad?.trim() || !this.ozelForm.talimatVeren.trim()
       || (this.ozelForm.tur === 3 && !this.ozelForm.ustKaynakSandikId)
       || this.ozelForm.adet <= 0
-      || (!olcuKorunur && ((this.ozelForm.boy ?? 0) <= 0 || (this.ozelForm.en ?? 0) <= 0 || (this.ozelForm.yukseklik ?? 0) <= 0))) {
+      || (this.ozelForm.boy ?? 0) <= 0 || (this.ozelForm.en ?? 0) <= 0 || (this.ozelForm.yukseklik ?? 0) <= 0) {
       this.toastService.warning('Proje, sandık adı, tipi, adet, ölçüler ve isteyen kişi zorunludur. İç sandıkta dış sandık da seçilmelidir.');
       return;
     }
@@ -721,7 +926,6 @@ export class AmbalajUretimListesiComponent implements OnInit {
     this.bagimsizSaving.set(true);
     const request: AmbalajOzelSandikKaydetRequest = {
       ...this.ozelForm,
-      ...(olcuKorunur ? { boy: 0, en: 0, yukseklik: 0 } : {}),
       gerekce: this.formGerekcesi.trim(),
       kaynakSandikId: this.ozelForm.tur === 2 ? this.ozelForm.kaynakSandikId : undefined,
     };
@@ -1021,6 +1225,7 @@ export class AmbalajUretimListesiComponent implements OnInit {
     this.plan.set(null);
     this.sunucuPlani = null;
     this.kalemFormOpen.set(false);
+    this.icFormKaynakSandikId.set(null);
     this.ambalajService.getPlan(proje.projeId, this.kaynakProjeTipiId(), this.planGrup())
       .pipe(finalize(() => this.planLoading.set(false)))
       .subscribe(result => {
@@ -1038,6 +1243,52 @@ export class AmbalajUretimListesiComponent implements OnInit {
     this.plan.set(null);
     this.sunucuPlani = null;
     this.kalemFormOpen.set(false);
+    this.icFormKaynakSandikId.set(null);
+  }
+
+  /** Satırdaki "İç sandık ekle": formu açar/kapatır; talep eden listesi yoksa yeniden yüklenir. */
+  icSandikFormunuAcKapat(kalem: AmbalajUretimKalemDto): void {
+    if (!kalem.kaynakSandikId) return;
+    if (this.icFormKaynakSandikId() === kalem.kaynakSandikId) {
+      this.icFormKaynakSandikId.set(null);
+      return;
+    }
+    if (!this.talepEdenKullanicilariLoading()
+      && (this.talepEdenKullanicilariHatasi() || this.talepEdenKullanicilari().length === 0)) {
+      this.talepEdenKullanicilariniYukle();
+    }
+    this.icFormKaynakSandikId.set(kalem.kaynakSandikId);
+  }
+
+  /** İç sandık kaydı uygulandı (202 değil): plan, proje sayaçları ve sonraki Özel Sandıklar listesi yenilenir. */
+  icSandikEklendi(): void {
+    const plan = this.plan();
+    this.icFormKaynakSandikId.set(null);
+    this.bagimsizListeYuklendi = false;
+    if (plan) this.planYenile(plan.projeId);
+    this.loadProjects();
+  }
+
+  /**
+   * Plandaki iç sandığın Özel Sandıklar finans panelini (finansa aktar / finanstan geri al) plan penceresinin üstünde
+   * açar. Sekme, arama kutusu ve Özel Sandıklar filtreleri değişmez; kayıt plan yanıtındaki iç sandıktır.
+   */
+  icSandikFinansPaneliniAc(sandik: AmbalajBagimsizSandikDto): void {
+    this.bagimsizYasam.set(sandik);
+  }
+
+  /**
+   * Finans panelinde işlem uygulandı: Özel Sandıklar sekmesindeyse liste, plan penceresi açıksa plan ve proje
+   * sayaçları yenilenir; diğer durumda Özel Sandıklar listesi sonraki açılışta yeniden yüklenir.
+   */
+  bagimsizYasamDegisti(): void {
+    if (this.bagimsizKuyruk()) this.bagimsizSandiklariYukle();
+    else this.bagimsizListeYuklendi = false;
+    const plan = this.plan();
+    if (this.planOpen() && plan) {
+      this.planYenile(plan.projeId);
+      this.loadProjects();
+    }
   }
 
   firinPartiDegistir(value: string): void {
@@ -1150,15 +1401,13 @@ export class AmbalajUretimListesiComponent implements OnInit {
   kalemKaydet(): void {
     const plan = this.plan();
     if (!plan) return;
-    // RR Q1 (A): ölçü izni olmadan mevcut kalem düzenlenirken kayıtlı ölçüler sunucuda korunur.
-    const olcuKorunur = !!this.editingKalemId() && !this.permissions.hasAccess(AMBALAJ_YETKI.OlcuGoruntule);
     if (!this.kalemForm.ad?.trim() || !this.kalemForm.talimatVeren.trim() || this.kalemForm.adet <= 0
-      || (!olcuKorunur && ((this.kalemForm.boy ?? 0) <= 0 || (this.kalemForm.en ?? 0) <= 0 || (this.kalemForm.yukseklik ?? 0) <= 0))) {
+      || (this.kalemForm.boy ?? 0) <= 0 || (this.kalemForm.en ?? 0) <= 0 || (this.kalemForm.yukseklik ?? 0) <= 0) {
       this.toastService.warning('Sandık adı, tipi, adet, ölçüler ve talimat veren zorunludur.');
       return;
     }
     this.planSaving.set(true);
-    const request = { ...this.kalemForm, ...(olcuKorunur ? { boy: 0, en: 0, yukseklik: 0 } : {}), gerekce: this.formGerekcesi.trim() };
+    const request = { ...this.kalemForm, gerekce: this.formGerekcesi.trim() };
     const operation = this.editingKalemId()
       ? this.ambalajService.kalemGuncelle(this.editingKalemId()!, request)
       : this.ambalajService.kalemEkle(plan.projeId, request);
@@ -1278,10 +1527,8 @@ export class AmbalajUretimListesiComponent implements OnInit {
 
   sablonKaydet(): void {
     const duzenlenenId = this.duzenlenenSablonId();
-    // Ölçü görme izni olmayan kullanıcı ölçüleri maskeli görür; düzenlemede sunucu kayıtlı ölçüleri korur (RR Q1).
-    const olcuKorunur = duzenlenenId !== null && !this.permissions.hasAccess(AMBALAJ_YETKI.OlcuGoruntule);
     const olcuEksik = (this.sablonForm.boy ?? 0) <= 0 || (this.sablonForm.en ?? 0) <= 0 || (this.sablonForm.yukseklik ?? 0) <= 0;
-    if (!this.sablonForm.ad.trim() || (!olcuKorunur && olcuEksik)) {
+    if (!this.sablonForm.ad.trim() || olcuEksik) {
       this.toastService.warning(this.t('IC_TYPE_REQUIRED'));
       return;
     }
@@ -1290,7 +1537,7 @@ export class AmbalajUretimListesiComponent implements OnInit {
       ? this.ambalajService.icSandikSablonuEkle(this.sablonForm)
       : this.ambalajService.icSandikSablonuGuncelle(duzenlenenId, {
           ...this.sablonForm,
-          // Maskeli ölçü null gelir; sunucu decimal bekler ve izinsiz kullanıcıda kayıtlı ölçüyü korur.
+          // Sunucu decimal bekler; doğrulamadan geçen formda ölçüler doludur.
           boy: this.sablonForm.boy ?? 0, en: this.sablonForm.en ?? 0, yukseklik: this.sablonForm.yukseklik ?? 0
         });
     this.sablonSaving.set(true);

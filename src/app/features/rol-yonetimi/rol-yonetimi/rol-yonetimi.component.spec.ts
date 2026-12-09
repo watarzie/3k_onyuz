@@ -141,4 +141,56 @@ describe('RolYonetimiComponent yetki kaydı', () => {
     expect(reloadedCheckbox.indeterminate).toBeFalse();
     expect(reloadedCheckbox.checked).toBeFalse();
   });
+
+  it('rotasız kök izinler (proje-tum-projeler 5277, proje-mudurleri 5278) ağaçta görünür ve kayıtta diğer izinlerle birlikte geri gönderilir', () => {
+    const item = (id: number, kod: string, permission: YetkiTipi, route?: string,
+      children: MenuTreeDto[] = []): MenuTreeDto => ({
+      id, kod, labelKey: '', icon: '', route, sira: id,
+      yetkiTipiId: permission, yetkiTipiMetni: YetkiTipi[permission], children,
+    });
+    const detail: RolDetayDto = {
+      id: 9,
+      ad: 'Proje müdürü rolü',
+      menuAgaci: [
+        item(1, 'aktif-projeler', YetkiTipi.R, '/projeler'),
+        item(5277, 'proje-tum-projeler', YetkiTipi.R),
+        item(5278, 'proje-mudurleri', YetkiTipi.W),
+      ],
+    };
+    const rolService = jasmine.createSpyObj<RolService>('RolService', [
+      'getRoller', 'getRolDetay', 'rolGuncelle',
+    ]);
+    rolService.getRoller.and.returnValue(of([{ id: detail.id, ad: detail.ad }]));
+    rolService.getRolDetay.and.returnValue(of(detail));
+    rolService.rolGuncelle.and.returnValue(of(detail));
+
+    TestBed.configureTestingModule({
+      imports: [RolYonetimiComponent],
+      providers: [
+        provideRouter([]),
+        { provide: RolService, useValue: rolService },
+        { provide: PermissionService, useValue: { canWrite: () => true, notifyPermissionsChanged: () => {} } },
+        { provide: ToastService, useValue: { success: () => {}, error: () => {} } },
+        { provide: ConfirmService, useValue: { ask: () => Promise.resolve(true) } },
+        { provide: TranslationService, useValue: { translate: (key: string) => key } },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(RolYonetimiComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.onSelectRole({ id: detail.id, ad: detail.ad });
+    fixture.detectChanges();
+    // Rotasız kök rol ekranında da işaretlenebilir bir düğüm olarak çizilir.
+    expect((fixture.nativeElement as HTMLElement)
+      .querySelectorAll('app-menu-tree input[type="checkbox"]').length).toBe(3);
+
+    component.savePermissions();
+    const sent = rolService.rolGuncelle.calls.mostRecent().args[0].yetkiler;
+    expect(sent).toEqual([
+      { menuTanimiId: 1, yetkiTipiId: YetkiTipi.R },
+      { menuTanimiId: 5277, yetkiTipiId: YetkiTipi.R },
+      { menuTanimiId: 5278, yetkiTipiId: YetkiTipi.W },
+    ]);
+  });
 });

@@ -106,4 +106,24 @@ describe('AmbalajService referans sözleşmesi', () => {
     expect(api.get.calls.mostRecent().args[0] as string)
       .toMatch(/\/api\/ambalaj\/talep-eden-kullanicilar$/i);
   });
+
+  it('üretimi geri almayı proje ucuna gerekçeyle POST eder (A7)', () => {
+    api.post.and.returnValue(of({ isSuccess: true }));
+    service.projeUretiminiGeriAl(77, '  Yanlış forma alındı ').subscribe();
+
+    expect(api.post.calls.mostRecent().args[0] as string)
+      .toMatch(/\/api\/ambalaj\/projeler\/77\/uretimi-geri-al$/i);
+    expect(api.post.calls.mostRecent().args[1]).toEqual({ aciklama: 'Yanlış forma alındı' });
+  });
+
+  it('tamamlanan ölçüleri proje ucuna PUT eder; boş seçim gövdeye yazılmaz (A8)', () => {
+    service.tamamlananOlculeriGuncelle(77, ' Ölçü düzeltildi ').subscribe();
+
+    expect(api.put.calls.mostRecent().args[0] as string)
+      .toMatch(/\/api\/ambalaj\/projeler\/77\/tamamlanan-olculer$/i);
+    expect(api.put.calls.mostRecent().args[1]).toEqual({ gerekce: 'Ölçü düzeltildi' });
+
+    service.tamamlananOlculeriGuncelle(77, 'Seçili', [5, 9]).subscribe();
+    expect(api.put.calls.mostRecent().args[1]).toEqual({ gerekce: 'Seçili', kayitIdleri: [5, 9] });
+  });
 });

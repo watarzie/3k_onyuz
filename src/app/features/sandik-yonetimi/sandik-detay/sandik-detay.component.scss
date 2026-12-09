@@ -500,3 +500,13 @@ table tr.bulk-selected td { background: color-mix(in srgb, var(--primaryColor) 7
   }
   &__not { flex-basis: 100%; margin: 2px 0 0; font-size: 12.5px; color: #475569; white-space: pre-wrap; overflow-wrap: anywhere; }
 }
+
+// Sandık Özellikleri penceresi: "Kullanılan malzemeler" bölümü varken genişler (malzeme tablosu 760px).
+.ozellik-pencere.is-malzemeli {
+  width: min(880px, calc(100vw - 32px));
+}
+
+// Gömülü malzeme listesi kaydedilirken arka plana basmak pencereyi kapatmaz.
+.tz-modal-backdrop.is-mesgul {
+  cursor: progress;
+}

@@ -3,16 +3,10 @@ import {
   FinansSandikKirilimKalemi,
   FinansSandikKirilimSatiri,
 } from '../../../shared/models/finans.model';
+import { sandikNoKarsilastir } from '../../../shared/utils/sandik-no';
 
 /** Kırılım tabloları ilk açılışta bu kadar satır gösterir; gerisi "Tümünü göster" ile açılır (panel detay kalıbı). */
 export const KIRILIM_ILK_SATIR = 8;
-
-/** Sandık no doğal sırası (1, 2, …, 10); sandık no'su olmayan satırlar en sonda. */
-export function sandikNoKarsilastir(a: string | null | undefined, b: string | null | undefined): number {
-  if (!a) return b ? 1 : 0;
-  if (!b) return -1;
-  return a.localeCompare(b, 'tr-TR', { numeric: true });
-}
 
 /** Uzun listelerde ilk satırlar; "Tümünü göster" açıksa liste olduğu gibi. */
 export function ilkSatirlar<T>(liste: readonly T[], tumu: boolean, sinir = KIRILIM_ILK_SATIR): readonly T[] {

@@ -1,0 +1,270 @@
+// Geçmiş doldurma penceresi: global tz-modal kalıbı; özet hapları (süzgeç), sayfalı tablo, sonuç kutuları.
+// Renkler token'lardan türetilir; dar ekranda tablo satırları etiketli kartlara dönüşür.
+.gd-pencere {
+  max-height: calc(100vh - 32px);
+}
+
+// Satırlar içerik boyunda kalır: kaydırma kabı olan tablo sıkışıp kendi içinde kaymasın, gövde bütün olarak kaysın
+// (dar ekranda haplar ve sayfalayıcı tabloya yer bırakmıyordu).
+.gd-govde {
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: 14px;
+  align-content: start;
+}
+
+// Ton eşlemesi: rozet, hap ve sonuç kutusu aynı `data-ton` değerini kullanır.
+[data-ton] {
+  --gd-ton: var(--bodyColor);
+}
+[data-ton='primary'] { --gd-ton: var(--primaryColor); }
+[data-ton='warning'] { --gd-ton: color-mix(in srgb, var(--warningColor) 55%, var(--orangeColor)); }
+[data-ton='danger'] { --gd-ton: var(--dangerColor); }
+[data-ton='info'] { --gd-ton: var(--secondaryColor); }
+
+.gd-bilgi {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    color: var(--blackColor);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  i {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--primaryColor) 9%, var(--whiteColor));
+    color: var(--primaryColor);
+    font-size: 15px;
+  }
+}
+
+.gd-not {
+  margin: 0;
+
+  &--basari {
+    background: color-mix(in srgb, var(--primaryColor) 8%, var(--whiteColor));
+    color: var(--primaryColor);
+  }
+}
+
+.gd-durum,
+.gd-hata {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+
+  > i { font-size: 16px; line-height: 1.3; }
+  span { overflow-wrap: anywhere; }
+}
+
+.gd-durum {
+  align-items: center;
+  border: 1px solid color-mix(in srgb, var(--primaryColor) 20%, var(--borderColor));
+  background: color-mix(in srgb, var(--primaryColor) 5%, var(--whiteColor));
+  color: var(--primaryColor);
+  font-weight: 600;
+}
+
+.gd-hata {
+  border: 1px solid color-mix(in srgb, var(--dangerColor) 25%, var(--borderColor));
+  background: color-mix(in srgb, var(--dangerColor) 6%, var(--whiteColor));
+  color: color-mix(in srgb, var(--dangerColor) 85%, var(--blackColor));
+
+  small { margin-top: 2px; color: var(--blackColor); font-weight: 500; }
+}
+
+// Özet hapları
+.gd-ozet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gd-hap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid color-mix(in srgb, var(--gd-ton) 22%, var(--borderColor));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gd-ton) 6%, var(--whiteColor));
+  color: var(--blackColor);
+  font-size: 12.5px;
+  line-height: 1.2;
+  transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+
+  strong { color: var(--gd-ton); font-size: 14px; font-weight: 700; }
+  span { font-weight: 600; }
+
+  &:is(button) {
+    cursor: pointer;
+
+    &:hover:not(:disabled) { border-color: color-mix(in srgb, var(--gd-ton) 50%, var(--borderColor)); }
+    &:focus-visible {
+      outline: 0;
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--gd-ton) 20%, transparent);
+    }
+    &:disabled { cursor: not-allowed; opacity: .6; }
+  }
+
+  &.is-secili {
+    border-color: var(--gd-ton);
+    background: color-mix(in srgb, var(--gd-ton) 14%, var(--whiteColor));
+    box-shadow: inset 0 0 0 1px var(--gd-ton);
+  }
+}
+
+.gd-ipucu {
+  margin: -6px 0 0;
+  color: var(--bodyColor);
+  font-size: 11.5px;
+}
+
+// Tablo
+.gd-tablo-kap {
+  border: 1px solid var(--borderColor);
+  border-radius: 12px;
+}
+
+.gd-tablo {
+  th {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--borderColor);
+    background: color-mix(in srgb, var(--bodyColor) 4%, var(--whiteColor));
+    color: var(--bodyColor);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--borderColor);
+    color: var(--blackColor);
+    font-size: 13px;
+  }
+
+  tbody tr:last-child td { border-bottom: 0; }
+}
+
+.gd-proje { font-weight: 700; white-space: nowrap; }
+.gd-metin { max-width: 260px; overflow-wrap: anywhere; }
+.gd-yok { color: var(--bodyColor); }
+
+.gd-rozet {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gd-ton) 12%, var(--whiteColor));
+  color: var(--gd-ton);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Eşleşme türü hapı (Ad Soyad / Hatırlanan yazılış / Kaynak proje): kullanıcı adının yanında, nötr ton. */
+.gd-eslesme {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--secondaryColor) 12%, var(--whiteColor));
+  color: var(--secondaryColor);
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+
+.gd-bos {
+  margin: 0;
+  padding: 18px;
+  border: 1px dashed var(--borderColor);
+  border-radius: 12px;
+  color: var(--bodyColor);
+  font-size: 13px;
+  text-align: center;
+}
+
+// Sonuç
+.gd-sonuc {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.gd-sonuc__kutu {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--gd-ton) 22%, var(--borderColor));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gd-ton) 5%, var(--whiteColor));
+
+  strong { color: var(--gd-ton); font-size: 24px; font-weight: 700; line-height: 1.1; }
+  span { color: var(--bodyColor); font-size: 12px; font-weight: 600; }
+}
+
+@media (max-width: 767.98px) {
+  .gd-sonuc { grid-template-columns: minmax(0, 1fr); }
+
+  .gd-tablo-kap { border: 0; }
+  .gd-tablo,
+  .gd-tablo tbody { display: block; min-width: 0; }
+  .gd-tablo thead { display: none; }
+
+  .gd-tablo tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    margin-bottom: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--borderColor);
+    border-radius: 12px;
+
+    > td {
+      display: block;
+      min-width: 0;
+      max-width: none;
+      padding: 0;
+      border: 0;
+    }
+    > td.gd-proje { grid-column: 1 / -1; font-size: 14px; }
+    > td.gd-metin { grid-column: 1 / -1; }
+    > td[data-label]:not(.gd-proje)::before {
+      content: attr(data-label);
+      display: block;
+      margin-bottom: 4px;
+      color: var(--bodyColor);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+  }
+}
+
+@media (max-width: 575.98px) {
+  .gd-altlik { flex-wrap: wrap; }
+  .gd-altlik > .tz-btn { flex: 1 1 100%; }
+}

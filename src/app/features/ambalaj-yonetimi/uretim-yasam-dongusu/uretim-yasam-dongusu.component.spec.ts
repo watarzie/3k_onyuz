@@ -5,6 +5,7 @@ import { UretimYasamDongusuComponent } from './uretim-yasam-dongusu.component';
 import { AmbalajYasamDongusuService } from '../../../core/services/ambalaj-yasam-dongusu.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AmbalajUretimPlanDto, ApiResult } from '../../../shared/models';
 import { AmbalajFormSurumu, AmbalajGerceklesenRapor } from '../../../shared/models/ambalaj-yasam-dongusu.model';
@@ -14,6 +15,7 @@ describe('Üretim V2 gerçek işlem UI sözleşmesi', () => {
   let component: UretimYasamDongusuComponent;
   let api: jasmine.SpyObj<AmbalajYasamDongusuService>;
   let toast: jasmine.SpyObj<ToastService>;
+  let confirm: jasmine.SpyObj<ConfirmService>;
   /** Testin kapattığı izinler (okuma ve yazma); diğerleri açıktır. */
   const reddedilen = new Set<string>();
   const plan: AmbalajUretimPlanDto = {
@@ -64,6 +66,8 @@ describe('Üretim V2 gerçek işlem UI sözleşmesi', () => {
     api.formOlustur.and.returnValue(of({ isSuccess: false, error: 'Geçici hata' }));
     api.durum.and.returnValue(of({ isSuccess: true, statusCode: 202 }));
     toast = jasmine.createSpyObj('ToastService', ['success', 'error', 'warning', 'info']);
+    confirm = jasmine.createSpyObj('ConfirmService', ['ask', 'askWithReason']);
+    confirm.askWithReason.and.returnValue(Promise.resolve(null));
     TestBed.configureTestingModule({
       imports: [UretimYasamDongusuComponent],
       providers: [
@@ -73,6 +77,7 @@ describe('Üretim V2 gerçek işlem UI sözleşmesi', () => {
           useValue: { hasAccess: (kod: string) => !reddedilen.has(kod), canWrite: (kod: string) => !reddedilen.has(kod) },
         },
         { provide: ToastService, useValue: toast },
+        { provide: ConfirmService, useValue: confirm },
         {
           provide: TranslationService,
           useValue: {
@@ -223,9 +228,21 @@ describe('Üretim V2 gerçek işlem UI sözleşmesi', () => {
       expect(component.tekilDurum()).toBe('tamamlandi');
       expect(el.querySelector('.ozel-finanstan-geri-al')).toBeNull();
 
-      reddedilen.add(AMBALAJ_YETKI.DurumDuzenle);
+      reddedilen.add(AMBALAJ_YETKI.SekmeOzelSandik);
       el = ac({ uretimeAlindi: false, uretimDurumu: 1 });
       expect(el.querySelector('.ozel-finansa-aktar')).toBeNull();
+    });
+
+    it('Finansa aktar Özel Sandıklar W ister; Finanstan geri al ayrıca kritik işlem W ister', () => {
+      let el = ac({ uretimeAlindi: false, uretimDurumu: 1 });
+      expect(el.querySelector('.ozel-finansa-aktar')).not.toBeNull();
+
+      reddedilen.add(AMBALAJ_YETKI.KritikIslem);
+      el = ac({ uretimeAlindi: true, uretimDurumu: 2 });
+      expect(component.ozelGeriAlYetkili()).toBeFalse();
+      expect(el.querySelector('.ozel-finanstan-geri-al')).toBeNull();
+      el = ac({ uretimeAlindi: false, uretimDurumu: 1 });
+      expect(el.querySelector('.ozel-finansa-aktar')).not.toBeNull();
     });
   });
 
@@ -274,7 +291,7 @@ describe('Üretim V2 gerçek işlem UI sözleşmesi', () => {
 
   it('üretilen çam grafiği yalnız ahşap/kafes net m³ değerlerini aylara toplar (A5)', () => {
     api.rapor.and.returnValue(of({ isSuccess: true, value: {
-      m3Tanimi: '', m3Gorunur: true, sarfGorunur: true, baslangic: '', bitis: '', tarihiBelirsizEskiKayitSayisi: 0,
+      m3Tanimi: '', baslangic: '', bitis: '', tarihiBelirsizEskiKayitSayisi: 0,
       toplam: { anahtar: '', adet: 0, netM3: 0, sarfM3: 0, sarfDahilM3: 0 }, projeler: [], gunler: [], aylar: [], cinsler: [],
       kayitlar: [
         { id: 1, gerceklesmeKimligi: 'a', surum: 1, kayitId: 1, tarih: '2026-08-05', projeId: 1, projeNo: 'P', sandikNo: '1', sandikCinsi: 1, tur: 1, adet: 1, m3HesaplanabilirMi: true, netM3: 1.5, sarfM3: 0.2, sarfDahilM3: 1.7 },
@@ -394,21 +411,19 @@ describe('Üretim V2 gerçek işlem UI sözleşmesi', () => {
       expect(el.querySelector('.latest-form')).toBeNull();
     });
 
-    it('tek biçim izni varsa doğrudan o biçimde indirir; indirme izni yoksa yalnız oluşturur', () => {
-      reddedilen.add(AMBALAJ_YETKI.ExcelIndir);
-      let el = yenidenOlustur();
-      expect(el.querySelector('app-islemler-menusu')).toBeNull();
-      (el.querySelector('.form-actions .primary-action') as HTMLButtonElement).click();
-      expect(api.formIndir).toHaveBeenCalledOnceWith(15, 'pdf');
+    it('form PDF ve Excel olarak Üretim R ile indirilir; Üretim izni yoksa oluşturma ve seçim kapalıdır', () => {
+      expect(component.indirmeBicimleri()).toEqual(['pdf', 'xlsx']);
+      expect(component.secimYetkili()).toBeTrue();
 
-      reddedilen.add(AMBALAJ_YETKI.FormIndir);
-      api.formIndir.calls.reset();
-      toast.success.calls.reset();
-      el = yenidenOlustur();
-      (el.querySelector('.form-actions .primary-action') as HTMLButtonElement).click();
-      expect(api.formOlustur).toHaveBeenCalledTimes(2);
-      expect(api.formIndir).not.toHaveBeenCalled();
-      expect(toast.success).toHaveBeenCalledOnceWith('URETIM_V2.FORM_SAVED');
+      reddedilen.add(AMBALAJ_YETKI.SekmeUretim);
+      api.formlar.calls.reset();
+      const el = yenidenOlustur();
+      expect(component.indirmeBicimleri()).toEqual([]);
+      expect(component.secimYetkili()).toBeFalse();
+      expect(component.formYetkili()).toBeFalse();
+      expect(el.querySelector('.form-actions app-islemler-menusu')).toBeNull();
+      expect(el.querySelector('.form-actions .primary-action')).toBeNull();
+      expect(api.formlar).not.toHaveBeenCalledWith({ projeId: 1 });
     });
 
     it('form öncesi adım false dönerse form oluşturulmaz; true dönerse oluşturma devam eder', () => {
@@ -439,6 +454,79 @@ describe('Üretim V2 gerçek işlem UI sözleşmesi', () => {
       expect(indirilenler).toEqual([]);
       expect(component.islemde()).toBeFalse();
     });
+  });
+
+  /** İzin değişince bileşen yeniden kurulur (izin computed'ları sahte serviste sinyale bağlı değildir). */
+  function durumlu(uretimDurumu: 1 | 2 | 3): string[] {
+    const f = TestBed.createComponent(UretimYasamDongusuComponent);
+    f.componentRef.setInput('plan', { ...plan, kalemler: [{ ...plan.kalemler[0], uretimDurumu }] });
+    f.detectChanges();
+    return Array.from((f.nativeElement as HTMLElement).querySelectorAll('.row-actions button')).map((b) =>
+      b.textContent!.trim(),
+    );
+  }
+
+  it('sandık durumunda Tamamla Üretim W, Bekleyene al ve Yeniden aç ayrıca kritik işlem W ister', () => {
+    expect(durumlu(2)).toEqual(['URETIM_V2.COMPLETE', 'URETIM_V2.BACKWARD']);
+    expect(durumlu(3)).toEqual(['URETIM_V2.REOPEN']);
+    reddedilen.add(AMBALAJ_YETKI.KritikIslem);
+    expect(durumlu(2)).toEqual(['URETIM_V2.COMPLETE']);
+    expect(durumlu(3)).toEqual([]);
+  });
+
+  describe('kayıt bazında Üretimi geri al (A7)', () => {
+    const uretimde = { id: 1, sandikNo: '<b>7</b>', uretimDurumu: 2 };
+
+    it('gerekçeyi onay penceresinde ister ve durum 1 ile gönderir', async () => {
+      confirm.askWithReason.and.returnValue(Promise.resolve('Yanlış forma alındı'));
+      api.durum.and.returnValue(of({ isSuccess: true, value: {} }));
+      const changed = spyOn(component.degisti, 'emit');
+      await component.uretimiGeriAl(uretimde);
+      const secenek = confirm.askWithReason.calls.mostRecent().args[0];
+      expect(secenek.title).toBe('URETIM_V2.REVERT_PRODUCTION');
+      expect(secenek.reason.label).toBe('URETIM_V2.REASON_MANDATORY');
+      expect(api.durum).toHaveBeenCalledWith(1, 1, 'Yanlış forma alındı');
+      expect(toast.success).toHaveBeenCalledWith('URETIM_V2.REVERT_PRODUCTION_ROW_DONE');
+      expect(changed).toHaveBeenCalled();
+    });
+
+    it('gerekçesiz onayda ve vazgeçince istek gitmez', async () => {
+      confirm.askWithReason.and.returnValue(Promise.resolve(''));
+      await component.uretimiGeriAl(uretimde);
+      expect(api.durum).not.toHaveBeenCalled();
+      expect(toast.warning).toHaveBeenCalledWith('URETIM_V2.REASON_REQUIRED');
+      confirm.askWithReason.and.returnValue(Promise.resolve(null));
+      await component.uretimiGeriAl(uretimde);
+      expect(api.durum).not.toHaveBeenCalled();
+    });
+
+    it('kritik işlem W yoksa ya da kayıt tamamlanmışsa pencere açılmaz', async () => {
+      await component.uretimiGeriAl({ ...uretimde, uretimDurumu: 3 });
+      expect(confirm.askWithReason).not.toHaveBeenCalled();
+      reddedilen.add(AMBALAJ_YETKI.KritikIslem);
+      await component.uretimiGeriAl(uretimde);
+      expect(confirm.askWithReason).not.toHaveBeenCalled();
+      expect(api.durum).not.toHaveBeenCalled();
+    });
+
+    it('409 reddi hata olarak gösterilir, plan yenilenmez', async () => {
+      confirm.askWithReason.and.returnValue(Promise.resolve('Gerekçe'));
+      api.durum.and.returnValue(of({ isSuccess: false, statusCode: 409, error: 'PO geçmişi var · Takip: abc-123' }));
+      const changed = spyOn(component.degisti, 'emit');
+      await component.uretimiGeriAl(uretimde);
+      expect(toast.error).toHaveBeenCalledWith('PO geçmişi var · Takip: abc-123');
+      expect(changed).not.toHaveBeenCalled();
+    });
+  });
+
+  it('gerçekleşen rapor Raporlar, Üretim veya Özel Sandıklar R ile açılır', () => {
+    const raporOkunur = () => TestBed.createComponent(UretimYasamDongusuComponent).componentInstance.raporOkunur();
+    expect(raporOkunur()).toBeTrue();
+    reddedilen.add(AMBALAJ_YETKI.SekmeRaporlar);
+    reddedilen.add(AMBALAJ_YETKI.SekmeUretim);
+    expect(raporOkunur()).toBeTrue();
+    reddedilen.add(AMBALAJ_YETKI.SekmeOzelSandik);
+    expect(raporOkunur()).toBeFalse();
   });
 
   it('hızlı tarih değişiminde eski rapor yanıtı yeni raporu ezmez', () => {

@@ -1,0 +1,261 @@
+@use '../../../shared/styles/sandik-karti' as kart;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.trezo-card {
+  background: var(--whiteColor);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.card-header {
+  padding: 18px 24px;
+  background: transparent;
+  border-bottom: 1px solid var(--borderColor);
+}
+
+.card-body {
+  padding: 20px 24px 24px;
+}
+
+h5 {
+  color: var(--blackColor);
+  font-size: 15px;
+}
+
+// ===== Süzgeç hapları ve arama (Grid ürün listesindeki süzgeçlerle aynı ölçü) =====
+.gs-suzgecler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gs-hap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--borderColor);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bodyColor);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .2px;
+  transition: border-color .15s ease, color .15s ease, background .15s ease;
+
+  &:hover:not(.active) {
+    border-color: var(--primaryColor);
+    color: var(--primaryColor);
+  }
+
+  &.active {
+    border-color: var(--primaryColor);
+    background: var(--primaryColor);
+    color: var(--whiteColor);
+
+    .gs-hap__sayi {
+      background: color-mix(in srgb, var(--whiteColor) 22%, transparent);
+      color: var(--whiteColor);
+    }
+  }
+}
+
+.gs-hap__sayi {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--brandSurface);
+  color: var(--blackColor);
+  font-size: 10.5px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.search-box {
+  input {
+    width: 220px;
+    height: 38px;
+    padding-left: 36px;
+    border: 1px solid var(--borderColor);
+    border-radius: 8px;
+    background: var(--brandSurface);
+    font-size: 13px;
+
+    &:focus {
+      border-color: var(--primaryColor);
+      box-shadow: none;
+    }
+  }
+
+  i {
+    left: 12px;
+    color: var(--bodyColor);
+  }
+}
+
+.gs-uyari {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--orangeColor) 30%, var(--whiteColor));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--orangeColor) 6%, var(--whiteColor));
+  color: color-mix(in srgb, var(--orangeColor) 70%, var(--blackColor));
+  font-size: 13px;
+
+  i { font-size: 16px; }
+}
+
+.gs-bos__ikon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto;
+  border-radius: 16px;
+  background: var(--brandSurface);
+
+  i {
+    color: var(--bodyColor);
+    font-size: 28px;
+  }
+}
+
+// ===== Sandık kartı: 3K sandık kartıyla aynı (ortak mixin, shared/styles/_sandik-karti.scss) =====
+.sandik-grid {
+  @include kart.sandik-grid('.sandik-hucre');
+}
+
+.sandik-card {
+  // Durum rengi (Boş / kayıtsız gri, Hazırlanıyor turuncu, kapalı / sevk / saha) ortak kart
+  // stilindedir; 3K kartıyla aynı sınıflar (`is-preparing`, `is-closed`, `is-shipped`,
+  // `is-field-transferred`).
+  @include kart.sandik-karti;
+
+  // Tıklama listeyi o sandığa süzer; 3K kartının hover'ı. Numarasız ve Grid satırı olmayan kart
+  // açılmaz (hover yok).
+  &.is-acilabilir {
+    cursor: pointer;
+
+    @include kart.sandik-karti-hover;
+
+    &:focus-visible {
+      outline: 2px solid var(--primaryColor);
+      outline-offset: 2px;
+    }
+  }
+
+  // Sandık kaydı olmayan numara / numarasız satırlar: aynı kabuk, kesik çizgili.
+  &[data-tur='kayitsiz'],
+  &[data-tur='numarasiz'] {
+    border-style: dashed;
+    border-color: #CBD5E1;
+    background: #FAFBFC;
+
+    .sandik-no { color: #64748B; }
+  }
+
+  &[data-tur='numarasiz'] .sandik-no {
+    font-size: 15px;
+    letter-spacing: 0;
+  }
+}
+
+@include kart.sandik-karti-ogeleri;
+
+// Kalite kutusu: ortak bileşen (shared/components/sandik-kalite-kutusu), 3K kartıyla aynı.
+
+// Grid'e özgü: uzun numara kısalır; Kapat kararı yokken (yükleniyor) pasif. İzin yokken pasif hâl
+// (`is-yetkisiz`, soluk ve tıklanamaz) ortak kart stilindedir.
+.sandik-no {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-state-btn {
+  flex-shrink: 0;
+
+  &:disabled {
+    opacity: .6;
+    cursor: wait;
+  }
+}
+
+// 3K'da ad, numaranın girintisiyle hizalı bir sarmalayıcıdadır (.sandik-ismi-wrap: 0 .75rem).
+.sandik-ismi {
+  margin-top: 4px;
+  padding: 0 .75rem;
+}
+
+.card-status { margin-top: .5rem; }
+
+// Meta: kartın altına hizalı (satır içi kart yükseklikleri eşittir); Grid satırı, sevk ve durum
+// dağılımı alt alta.
+.card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: .5rem;
+}
+
+.card-meta__satir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+}
+
+// Grid durum dağılımı: ince, keskin, segmentli çubuk (satır adedi).
+.gs-dagilim {
+  display: flex;
+  gap: 1px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: #E2E8F0;
+}
+
+.gs-dagilim__dilim {
+  flex-basis: 0;
+  min-width: 3px;
+}
+
+.sandik-card .card-meta .gs-oran {
+  color: #64748B;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sandik-card .card-meta .gs-grid-yok {
+  color: #94A3B8;
+  font-style: italic;
+}
+
+@media (max-width: 767.98px) {
+  .card-header {
+    padding: 14px 16px;
+  }
+
+  .card-body {
+    padding: 14px 12px 16px;
+  }
+
+  .search-box {
+    width: 100%;
+
+    input { width: 100%; }
+  }
+}
+
+@include kart.sandik-karti-dar-ekran;
