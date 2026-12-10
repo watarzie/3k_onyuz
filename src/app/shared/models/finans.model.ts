@@ -238,6 +238,11 @@ export interface FinansIsKaydi {
   birim?: string;
   birimM3: number;
   toplamM3: number;
+  /**
+   * m³ ile tutar hesabında m³'ün yuvarlandığı basamak (sunucudaki FinansIsKaydiModel.M3FiyatBasamagi): 3 yeni kural
+   * (yeni ve PO'suz eski kayıtlar), 6 aktif PO'lu eski kayıt. Saklanan ve gösterilen m³'ü değiştirmez.
+   */
+  m3FiyatBasamagi: number;
   /** Ahşap ve kontra m³ payı (F11); m³ izni yoksa sunucudan null gelir. */
   ahsapM3?: number | null;
   kontraM3?: number | null;

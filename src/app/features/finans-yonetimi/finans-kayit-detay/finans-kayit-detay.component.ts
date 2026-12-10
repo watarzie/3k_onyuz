@@ -42,7 +42,17 @@ import {
   uretimKategorisi,
 } from '../ortak/finans-etiketleri';
 import { TranslationService } from '../../../core/services/translation.service';
-import { finansAhsapUretimden, finansHacimBilesik, finansHacimElleGirilir, finansHacimGecerli, finansKontraGosterilir } from '../ortak/finans-hacim';
+import {
+  finansAhsapUretimden,
+  finansHacimBilesik,
+  finansHacimElleGirilir,
+  finansHacimGecerli,
+  finansKontraGosterilir,
+  finansM3Bicimi,
+  finansM3FiyatBasamagi,
+  finansM3Neti,
+  finansM3Yuvarla,
+} from '../ortak/finans-hacim';
 import { FinansIsKategorisi, FinansSandikMalzemesi } from '../../../core/constants/enums';
 
 import { onayaAlindi } from '../../../shared/models';
@@ -207,16 +217,31 @@ export class FinansKayitDetayComponent implements OnInit {
   }
   /**
    * Girilen hacmin tarifeyle tutarı. Malzemeli fiyatta (ahşap ve kontra ayrı tarife) kontra m³ × kontra fiyatı +
-   * ahşap m³ × ahşap fiyatı; değilse (ahşap + kontra) m³ × birim fiyat. Kayıt sunucuda güncel tarifeyle yeniden fiyatlanır.
+   * ahşap m³ × ahşap fiyatı; değilse (ahşap + kontra) m³ × birim fiyat. m³ çarpımda kaydın basamağına (m3FiyatBasamagi;
+   * yoksa 3) yuvarlanır ve formülde bu değerler o basamakla gösterilir. Kayıt sunucuda güncel tarifeyle yeniden fiyatlanır.
    */
-  hacimOnizleme(): { birimFiyat: number; ahsapBirimFiyat: number | null; paraBirimi: string; tutar: number } | null {
+  hacimOnizleme(): {
+    birimFiyat: number;
+    ahsapBirimFiyat: number | null;
+    paraBirimi: string;
+    ahsapM3: number;
+    kontraM3: number;
+    m3Bicimi: string;
+    tutar: number;
+  } | null {
     const k = this.kayit();
     if (!k || k.fiyatlandirmaBirimi !== 2 || !(k.birimFiyat && k.birimFiyat > 0)) return null;
     const ahsapFiyat = k.ahsapBirimFiyat ?? null;
-    const tutar = ahsapFiyat !== null
-      ? k.birimFiyat * (Number(this.hacim.kontraM3) || 0) + ahsapFiyat * (Number(this.hacim.ahsapM3) || 0)
-      : k.birimFiyat * finansHacimBilesik(this.hacim.ahsapM3, this.hacim.kontraM3);
-    return { birimFiyat: k.birimFiyat, ahsapBirimFiyat: ahsapFiyat, paraBirimi: k.paraBirimi ?? '', tutar: Math.round(tutar * 100) / 100 };
+    const basamak = finansM3FiyatBasamagi(k.m3FiyatBasamagi);
+    return {
+      birimFiyat: k.birimFiyat,
+      ahsapBirimFiyat: ahsapFiyat,
+      paraBirimi: k.paraBirimi ?? '',
+      ahsapM3: finansM3Yuvarla(this.hacim.ahsapM3, basamak),
+      kontraM3: finansM3Yuvarla(this.hacim.kontraM3, basamak),
+      m3Bicimi: finansM3Bicimi(basamak),
+      tutar: finansM3Neti(k.birimFiyat, ahsapFiyat, this.hacim.ahsapM3, this.hacim.kontraM3, basamak),
+    };
   }
   /** İş adet/sabit bedelle fiyatlanıyorsa girilen m³ fiyatı değiştirmez; yalnız raporlanır. */
   hacimFiyataEtkisiz(): boolean {

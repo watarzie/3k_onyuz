@@ -117,6 +117,23 @@ describe('Finans Münferit İşler sekmesi', () => {
     expect(c.formAcik()).toBeFalse();
   }));
 
+  it('m³ tarifesinde önizleme bileşik m³\'ü (ahşap + kontra) 3 basamağa yuvarlayıp çarpar (sunucudaki yeni kayıt kuralı)', fakeAsync(() => {
+    yazma.add(FINANS_YETKI.SekmeMunferitIsler);
+    api.urunSecenekleri.and.returnValue(of({ isSuccess: true, value: [
+      { id: 8, kod: 'SKIT-M3', ad: 'SKIT kontra', fiyatlandirmaBirimi: 2, birimFiyat: 561, paraBirimi: 'EUR' },
+    ] }));
+    const { c } = olustur();
+    c.yeniAc();
+    tick(300);
+    c.urunSecId(8);
+    // 6,0406 + 5,0406 = 11,0812 m³ → 11,081 × 561 = 6.216,44 (6 basamakla 6.216,55 olurdu).
+    c.form = { ...c.form, ahsapM3: 6.0406, kontraM3: 5.0406 };
+    expect(c.onizlemeTutari()).toBe(6216.44);
+    // Ayrı ayrı yuvarlansa 0 olurdu; bileşik 0,0005 yarımı sıfırdan uzağa 0,001'e gider.
+    c.form = { ...c.form, ahsapM3: 0.0002, kontraM3: 0.0003 };
+    expect(c.onizlemeTutari()).toBe(0.56);
+  }));
+
   it('adet tarifesinde sistem projesiyle adet gönderilir; tarih değişince fiyat o tarihe göre yenilenir, tarifesiz tarih engellenir', fakeAsync(() => {
     yazma.add(FINANS_YETKI.SekmeMunferitIsler);
     api.urunSecenekleri.and.returnValue(of({ isSuccess: true, value: [

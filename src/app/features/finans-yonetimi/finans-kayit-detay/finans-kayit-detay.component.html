@@ -409,10 +409,10 @@
             <p class="v2-note hacim-onizleme">
               <i class="ri-calculator-line" aria-hidden="true"></i>{{ t('VOLUME_PRICE_PREVIEW') }}:
               @if (o.ahsapBirimFiyat !== null) {
-                {{ t('PLYWOOD_M3') }} {{ (hacim.kontraM3 || 0) | number: '1.0-6' }} × {{ o.birimFiyat | number: '1.2-4' }} +
-                {{ t('WOOD_M3') }} {{ (hacim.ahsapM3 || 0) | number: '1.0-6' }} × {{ o.ahsapBirimFiyat | number: '1.2-4' }} {{ o.paraBirimi }}/m³ =
+                {{ t('PLYWOOD_M3') }} {{ o.kontraM3 | number: o.m3Bicimi }} × {{ o.birimFiyat | number: '1.2-4' }} +
+                {{ t('WOOD_M3') }} {{ o.ahsapM3 | number: o.m3Bicimi }} × {{ o.ahsapBirimFiyat | number: '1.2-4' }} {{ o.paraBirimi }}/m³ =
               } @else {
-                {{ o.birimFiyat | number: '1.2-4' }} {{ o.paraBirimi }}/m³ × ({{ t('WOOD_M3') }} {{ (hacim.ahsapM3 || 0) | number: '1.0-6' }}@if ((hacim.kontraM3 || 0) > 0) { + {{ t('PLYWOOD_M3') }} {{ hacim.kontraM3 | number: '1.0-6' }} }) =
+                {{ o.birimFiyat | number: '1.2-4' }} {{ o.paraBirimi }}/m³ × ({{ t('WOOD_M3') }} {{ o.ahsapM3 | number: o.m3Bicimi }}@if ((hacim.kontraM3 || 0) > 0) { + {{ t('PLYWOOD_M3') }} {{ o.kontraM3 | number: o.m3Bicimi }} }) =
               }
               <strong>{{ o.tutar | number: '1.2-2' }} {{ o.paraBirimi }}</strong>
             </p>

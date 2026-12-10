@@ -120,6 +120,7 @@ describe('Finans kayıt detayı revizyon ve kalıcı silme', () => {
     adet: 1,
     birimM3: 0,
     toplamM3: 0,
+    m3FiyatBasamagi: 3,
     siparisAdedi: 0,
     siparisM3: 0,
     siparisBekleyenAdet: 1,
@@ -292,6 +293,44 @@ describe('Finans kayıt detayı revizyon ve kalıcı silme', () => {
       expect(component.hacimOnizleme()?.tutar).toBe(420);
       expect((fixture.nativeElement as HTMLElement).querySelector('.hacim-onizleme')?.textContent).toContain('420.00');
       expect((fixture.nativeElement as HTMLElement).querySelector('.hacim-ahsap-tarifesiz')).toBeNull();
+    });
+
+    it('m³ çarpımda kaydın basamağına yuvarlanır: basamak 3 yeni kural, 6 aktif PO\'lu eski kayıt; formül o basamakla gösterilir', () => {
+      // PA600-27: 11,0812 m³ × 561 → basamak 3: 11,081 × 561 = 6.216,44; basamak 6: 6.216,55.
+      api.isDetay.and.returnValue(of({ isSuccess: true, value: { ...kontraIs, birimFiyat: 561, m3FiyatBasamagi: 3 } }));
+      const yeni = setup('IsKaydi');
+      yeni.component.tab('fiyat');
+      yeni.component.hacim = { ahsapM3: 0, kontraM3: 11.0812, aciklama: '' };
+      yeni.fixture.detectChanges();
+      expect(yeni.component.hacimOnizleme()?.tutar).toBe(6216.44);
+      const yeniMetin = (yeni.fixture.nativeElement as HTMLElement).querySelector('.hacim-onizleme')?.textContent ?? '';
+      expect(yeniMetin).toContain('11.081');
+      expect(yeniMetin).not.toContain('11.0812');
+      expect(yeniMetin).toContain('6,216.44');
+
+      api.isDetay.and.returnValue(of({ isSuccess: true, value: { ...kontraIs, birimFiyat: 561, m3FiyatBasamagi: 6 } }));
+      const eski = setup('IsKaydi');
+      eski.component.tab('fiyat');
+      eski.component.hacim = { ahsapM3: 0, kontraM3: 11.0812, aciklama: '' };
+      eski.fixture.detectChanges();
+      expect(eski.component.hacimOnizleme()?.tutar).toBe(6216.55);
+      const eskiMetin = (eski.fixture.nativeElement as HTMLElement).querySelector('.hacim-onizleme')?.textContent ?? '';
+      expect(eskiMetin).toContain('11.0812');
+      expect(eskiMetin).toContain('6,216.55');
+    });
+
+    it('malzemeli fiyatta kontra ve ahşap m³ ayrı ayrı yuvarlanır; basamak alanı gelmezse 3 kullanılır', () => {
+      const { m3FiyatBasamagi: _, ...basamaksiz } = { ...kontraIs, birimFiyat: 1000, ahsapBirimFiyat: 1000 };
+      api.isDetay.and.returnValue(of({ isSuccess: true, value: basamaksiz as FinansIsKaydi }));
+      const { component } = setup('IsKaydi');
+      component.tab('fiyat');
+      // 0,0005 → 0,001 ve 1,0005 → 1,001 (yarım sıfırdan uzağa): 1000 × 0,001 + 1000 × 1,001 = 1.002,00.
+      component.hacim = { ahsapM3: 1.0005, kontraM3: 0.0005, aciklama: '' };
+      const o = component.hacimOnizleme();
+      expect(o?.kontraM3).toBe(0.001);
+      expect(o?.ahsapM3).toBe(1.001);
+      expect(o?.m3Bicimi).toBe('1.0-3');
+      expect(o?.tutar).toBe(1002);
     });
 
     it('malzemeli fiyatta ahşap tarifesi yoksa (ahşap fiyatı 0) ahşap m³ girilince uyarı gösterilir', () => {

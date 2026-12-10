@@ -20,7 +20,7 @@ import {
 } from '../../../shared/models/finans.model';
 import { FinansVarlikTuru } from '../../../shared/models/finans-v2.model';
 import { FinansProjeSeciciComponent } from '../finans-proje-secici/finans-proje-secici.component';
-import { finansHacimBilesik, finansHacimGecerli } from '../ortak/finans-hacim';
+import { FINANS_M3_FIYAT_BASAMAGI, finansHacimGecerli, finansM3Neti } from '../ortak/finans-hacim';
 import { finansIsDuzenlenebilir, finansPoGirilebilir, finansSekmeYazilabilir } from '../ortak/finans-izinleri';
 import { finansIsAltBasligi, finansSandikOlcuAgirlikMetni } from '../ortak/finans-sandik-bilgisi';
 import { FinansSandikBilgisiPenceresiComponent } from '../ortak/finans-sandik-bilgisi-penceresi.component';
@@ -232,13 +232,17 @@ export class FinansMunferitIslerComponent implements OnInit {
     const urun = this.secilenUrun();
     return !!urun && urun.birimFiyat == null;
   }
-  /** Önizleme tutarı: tarife fiyatı × fiyatlandırma miktarı (adet, bileşik m³ ya da sabit tutar için 1). */
+  /**
+   * Önizleme tutarı: tarife fiyatı × fiyatlandırma miktarı (adet, bileşik m³ ya da sabit tutar için 1). m³ tarifesinde
+   * sunucu bileşik toplamı (ahşap + kontra) kaydın m³'ü yapar ve yeni kayıt olduğu için 3 basamağa yuvarlayıp çarpar.
+   */
   onizlemeTutari(): number | null {
     const urun = this.secilenUrun();
     if (!urun || urun.birimFiyat == null) return null;
-    const miktar = urun.fiyatlandirmaBirimi === 1
-      ? Number(this.form.adet) || 0
-      : urun.fiyatlandirmaBirimi === 2 ? finansHacimBilesik(this.form.ahsapM3, this.form.kontraM3) : 1;
+    if (urun.fiyatlandirmaBirimi === 2) {
+      return finansM3Neti(urun.birimFiyat, null, this.form.ahsapM3, this.form.kontraM3, FINANS_M3_FIYAT_BASAMAGI);
+    }
+    const miktar = urun.fiyatlandirmaBirimi === 1 ? Number(this.form.adet) || 0 : 1;
     return Math.round(urun.birimFiyat * miktar * 100) / 100;
   }
 
