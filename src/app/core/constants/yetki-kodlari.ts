@@ -123,7 +123,15 @@ export const YETKI = {
     PROJE_SIL: 'yedek-proje-sil',
     PLANLANAN_SEVK_TARIHI: 'yedek-planlanan-sevk-tarihi',
   },
-  ONAY: { MERKEZI: 'islem-onay-merkezi', KURALLARI_YONET: 'onay-kurallari-yonet' },
+  ONAY: {
+    MERKEZI: 'islem-onay-merkezi',
+    KURALLARI_YONET: 'onay-kurallari-yonet',
+    /**
+     * Bütün onay geçmişini görme (R): İşlem Onayları'nda başkasının talebi ve kararı da listelenir. Süzgeç sunucudadır;
+     * ön yüzde koşul yoktur. Kök düzeyde rotasız düğüm (kenar menüde görünmez), etiket Roller ekranı içindir.
+     */
+    GECMISI_TUMU: 'onay-gecmisi-tumu',
+  },
   /** Yükleme planlama (sunucu: YetkiKodlari.YuklemePlanlama). Doğrulama, kitaplığın altındaki ayrı işlem iznidir. */
   YUKLEME_PLANLAMA: {
     MODUL: 'yukleme-planlama',
