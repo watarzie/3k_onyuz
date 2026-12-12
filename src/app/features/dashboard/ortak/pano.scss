@@ -1,0 +1,261 @@
+// Yönetim panosunun ortak tasarım dili: Trezo kartı (beyaz zemin, ince kenarlık, 12px köşe) + 3K çam yeşili.
+// Renkler :host üzerindeki --pano-* değişkenlerinden okunur; body.dark-theme geldiğinde Trezo koyu tema yüzeylerine
+// (#0A0E19 sayfa, #0C1427 kart, #15203c ikincil, #172036 kenarlık) geçer. Grafik renkleri açık/koyu zeminde ayrı
+// ayrı renk körlüğü denetiminden geçmiştir. Açık temada marka renkleri styles.scss belirteçlerinden okunur (yeşil #0E7A4E / mavi #3584FC; koyu: #2FAE78 / #5B9DFF).
+
+:host {
+  --pano-yuzey: #ffffff;
+  --pano-yuzey-2: #f7f9fb;
+  --pano-kenar: var(--brandCardBorder, #e7ebef);
+  --pano-murekkep: var(--brandInk, #0f1b2d);
+  --pano-metin: #475569;
+  --pano-soluk: var(--brandMuted, #5b6b80);
+  --pano-cizgi: #eef1f5;
+  --pano-golge: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --pano-golge-ust: 0 1px 2px rgba(16, 24, 40, 0.05), 0 16px 32px -18px rgba(16, 24, 40, 0.18);
+
+  --pano-yesil: var(--brandColor, #0e7a4e);
+  --pano-yesil-yumusak: var(--brandColorSoft, #eaf5ef);
+  --pano-mavi: #3584fc;
+  --pano-mavi-yumusak: #eef5ff;
+  --pano-kirmizi: #d92d20;
+  --pano-kirmizi-yumusak: #fff1ef;
+  --pano-turuncu: #b54708;
+  --pano-turuncu-yumusak: #fff6e8;
+  --pano-mor: #7a5af8;
+  --pano-mor-yumusak: #f4f1ff;
+
+  // Durum renkleri (sandık akışı ve proje portföyü): kategorik, açık ve koyu zeminde renk körlüğü denetiminden geçti.
+  // 1 Boş / Eksik sevk, 2 Hazırlanıyor, 3 Kapandı / Tamamlandı, 4 Sevk edildi. Etiket her zaman yanında yazılır.
+  --pano-durum-1: #8b7cf6;
+  --pano-durum-2: #f2a600;
+  --pano-durum-3: #3584fc;
+  --pano-durum-4: var(--brandColor, #0e7a4e);
+
+  // Depo renkleri: depo kimliğine bağlı kategorik dizi.
+  --pano-depo-1: #00b894;
+  --pano-depo-2: #8b7cf6;
+  --pano-depo-3: #f47230;
+  --pano-depo-4: #3584fc;
+  --pano-depo-5: #e24d8b;
+
+  display: block;
+  color: var(--pano-metin);
+}
+
+:host-context(body.dark-theme) {
+  --pano-yuzey: #0c1427;
+  --pano-yuzey-2: #15203c;
+  --pano-kenar: #172036;
+  --pano-murekkep: #f1f5f9;
+  --pano-metin: #a3b1c6;
+  --pano-soluk: #8695aa;
+  --pano-cizgi: #1a2540;
+  --pano-golge: none;
+  --pano-golge-ust: none;
+
+  --pano-yesil: #2fae78;
+  --pano-yesil-yumusak: rgba(47, 174, 120, 0.14);
+  --pano-mavi: #5b9dff;
+  --pano-mavi-yumusak: rgba(91, 157, 255, 0.14);
+  --pano-kirmizi: #ff6b5b;
+  --pano-kirmizi-yumusak: rgba(255, 107, 91, 0.14);
+  --pano-turuncu: #f6a243;
+  --pano-turuncu-yumusak: rgba(246, 162, 67, 0.14);
+  --pano-mor: #a48afb;
+  --pano-mor-yumusak: rgba(164, 138, 251, 0.14);
+
+  --pano-durum-1: #9887ef;
+  --pano-durum-2: #d28e05;
+  --pano-durum-3: #5b9dff;
+  --pano-durum-4: #2fae78;
+
+  --pano-depo-1: #00a888;
+  --pano-depo-2: #9887ef;
+  --pano-depo-3: #e76624;
+  --pano-depo-4: #5b9dff;
+  --pano-depo-5: #e24d8b;
+}
+
+// ── Kart ──────────────────────────────────────────────────────────────────────────────────────
+.pano-kart {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--pano-yuzey);
+  border: 1px solid var(--pano-kenar);
+  border-radius: 12px;
+  box-shadow: var(--pano-golge);
+  min-width: 0;
+}
+
+.pano-kart__bas {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 22px 0;
+}
+
+.pano-kart__baslik {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+
+  h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--pano-murekkep);
+    letter-spacing: -0.005em;
+  }
+
+  p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: var(--pano-soluk);
+  }
+}
+
+.pano-kart__ikon {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  background: var(--pano-yesil-yumusak);
+  color: var(--pano-yesil);
+
+  &[data-ton='mavi'] { background: var(--pano-mavi-yumusak); color: var(--pano-mavi); }
+  &[data-ton='kirmizi'] { background: var(--pano-kirmizi-yumusak); color: var(--pano-kirmizi); }
+  &[data-ton='turuncu'] { background: var(--pano-turuncu-yumusak); color: var(--pano-turuncu); }
+  &[data-ton='mor'] { background: var(--pano-mor-yumusak); color: var(--pano-mor); }
+}
+
+.pano-kart__govde {
+  padding: 16px 22px 20px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pano-kart__alt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--pano-kenar);
+  font-size: 12.5px;
+  color: var(--pano-soluk);
+}
+
+// ── Bağlantı düğmesi (kart başlığı/altı) ─────────────────────────────────────────────────────────
+.pano-baglanti {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--pano-yesil);
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: 6px;
+  padding: 2px 4px;
+  margin: -2px -4px;
+
+  i { font-size: 15px; transition: transform 0.15s ease; }
+  &:hover i { transform: translateX(2px); }
+  &:focus-visible { outline: 2px solid var(--pano-yesil); outline-offset: 2px; }
+}
+
+// ── Rozet (nokta + yumuşak zemin) ──────────────────────────────────────────────────────────────
+.pano-rozet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  background: var(--pano-yuzey-2);
+  color: var(--pano-metin);
+
+  &::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  &--yalin::before { display: none; }
+  &[data-ton='danger'] { background: var(--pano-kirmizi-yumusak); color: var(--pano-kirmizi); }
+  &[data-ton='warning'] { background: var(--pano-turuncu-yumusak); color: var(--pano-turuncu); }
+  &[data-ton='info'] { background: var(--pano-mavi-yumusak); color: var(--pano-mavi); }
+  &[data-ton='success'] { background: var(--pano-yesil-yumusak); color: var(--pano-yesil); }
+}
+
+// ── Boş durum ─────────────────────────────────────────────────────────────────────────────────
+.pano-bos {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 28px 12px;
+  color: var(--pano-soluk);
+  font-size: 13px;
+
+  .pano-bos__ikon {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 21px;
+    background: var(--pano-yesil-yumusak);
+    color: var(--pano-yesil);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--pano-yesil-yumusak) 55%, transparent);
+    margin-bottom: 6px;
+
+    &--hata {
+      background: var(--pano-kirmizi-yumusak);
+      color: var(--pano-kirmizi);
+      box-shadow: 0 0 0 6px color-mix(in srgb, var(--pano-kirmizi-yumusak) 55%, transparent);
+    }
+  }
+
+  strong { color: var(--pano-murekkep); font-weight: 600; font-size: 13.5px; }
+}
+
+// ── İskelet yükleme ───────────────────────────────────────────────────────────────────────────
+.pano-iskelet {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--pano-yuzey-2) 0%, var(--pano-cizgi) 50%, var(--pano-yuzey-2) 100%);
+  background-size: 200% 100%;
+  animation: pano-parilti 1.4s ease-in-out infinite;
+}
+
+@keyframes pano-parilti {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pano-iskelet { animation: none; }
+}
+
+// ── Sayı tipografisi ──────────────────────────────────────────────────────────────────────────
+.pano-sayi {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}

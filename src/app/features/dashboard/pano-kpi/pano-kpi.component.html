@@ -1,0 +1,41 @@
+<article class="pano-kart kpi" [attr.data-ton]="ton()" [attr.aria-busy]="yukleniyor()">
+  <div class="kpi__ust">
+    <div class="kpi__metin">
+      <span class="kpi__etiket">{{ etiket() }}</span>
+      @if (yukleniyor()) {
+        <span class="pano-iskelet kpi__iskelet" aria-hidden="true"></span>
+      } @else {
+        <strong class="kpi__deger pano-sayi">{{ sayiMetni() }}</strong>
+      }
+    </div>
+    <span class="kpi__ikon" aria-hidden="true"><i [class]="ikon()"></i></span>
+  </div>
+
+  <div class="kpi__alt">
+    <div class="kpi__durum">
+      @if (!yukleniyor() && degisim(); as d) {
+        <span class="kpi__degisim" [attr.data-ton]="degisimTonu()">
+          <i [class]="degisimIkonu()" aria-hidden="true"></i>{{ degisimMetni() }}
+        </span>
+        <span class="kpi__karsilastirma">{{ karsilastirma() }}</span>
+      } @else if (aciklama()) {
+        <span class="kpi__karsilastirma">{{ aciklama() }}</span>
+      }
+    </div>
+
+    @if (!yukleniyor() && yol().cizgi) {
+      <svg class="kpi__egilim" viewBox="0 0 120 40" preserveAspectRatio="none" role="img"
+        [attr.aria-label]="egilimEtiketi()">
+        <defs>
+          <linearGradient [attr.id]="gradyanKimligi" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <path [attr.d]="yol().alan" [attr.fill]="'url(#' + gradyanKimligi + ')'" />
+        <path [attr.d]="yol().cizgi" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+      </svg>
+    }
+  </div>
+</article>

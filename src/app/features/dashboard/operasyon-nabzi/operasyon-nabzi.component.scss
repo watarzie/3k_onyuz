@@ -1,0 +1,106 @@
+:host {
+  height: 100%;
+}
+
+.nabiz-ozet {
+  display: flex;
+  gap: 22px;
+  margin: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.nabiz-ozet__oge {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+
+  dt {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--pano-soluk);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--pano-murekkep);
+    letter-spacing: -0.01em;
+  }
+}
+
+// Gösterge işaretleri seri biçimini taşır: alan = dolu kare, çizgi = noktalı çizgi.
+.nabiz-isaret {
+  display: inline-block;
+  flex: 0 0 auto;
+
+  &--alan {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: var(--pano-yesil);
+  }
+
+  &--cizgi {
+    position: relative;
+    width: 16px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--pano-mavi);
+
+    &::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--pano-mavi);
+      transform: translate(-50%, -50%);
+    }
+  }
+}
+
+.nabiz-govde {
+  padding-top: 6px;
+  padding-bottom: 8px;
+}
+
+.nabiz-grafik {
+  min-height: 290px;
+  margin: 0 -6px;
+}
+
+// ApexCharts araç ipucu, pano yüzeyine uysun.
+:host ::ng-deep .apexcharts-tooltip {
+  border: 1px solid var(--pano-kenar) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 12px 28px -12px rgba(16, 24, 40, 0.28) !important;
+  font-family: Inter, sans-serif;
+}
+
+:host ::ng-deep .apexcharts-tooltip-title {
+  font-weight: 600 !important;
+  border-bottom-color: var(--pano-kenar) !important;
+}
+
+@media (max-width: 575.98px) {
+  .nabiz-ozet {
+    justify-content: flex-start;
+    gap: 16px;
+  }
+
+  .nabiz-ozet__oge {
+    align-items: flex-start;
+  }
+
+  :host .pano-kart__bas {
+    flex-direction: column;
+  }
+}

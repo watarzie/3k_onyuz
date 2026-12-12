@@ -1,0 +1,71 @@
+<section class="pano-kart" aria-labelledby="nabizBaslik">
+  <header class="pano-kart__bas">
+    <div class="pano-kart__baslik">
+      <span class="pano-kart__ikon" aria-hidden="true"><i class="ri-pulse-line"></i></span>
+      <div>
+        <h3 id="nabizBaslik">{{ t('NABIZ.BASLIK') }}</h3>
+        <p>{{ t('NABIZ.ACIKLAMA') }}</p>
+      </div>
+    </div>
+    <dl class="nabiz-ozet">
+      <div class="nabiz-ozet__oge" data-seri="kapanan">
+        <dt><span class="nabiz-isaret nabiz-isaret--alan" aria-hidden="true"></span>{{ t('NABIZ.KAPANAN') }}</dt>
+        <dd class="pano-sayi">{{ toplamKapanan().toLocaleString('tr-TR') }}</dd>
+      </div>
+      <div class="nabiz-ozet__oge" data-seri="sevk">
+        <dt><span class="nabiz-isaret nabiz-isaret--cizgi" aria-hidden="true"></span>{{ t('NABIZ.SEVK') }}</dt>
+        <dd class="pano-sayi">{{ toplamSevk().toLocaleString('tr-TR') }}</dd>
+      </div>
+      <div class="nabiz-ozet__oge">
+        <dt>{{ t('NABIZ.ORTALAMA') }}</dt>
+        <dd class="pano-sayi">{{ haftalikOrtalama().toLocaleString('tr-TR') }}</dd>
+      </div>
+    </dl>
+  </header>
+
+  <div class="pano-kart__govde nabiz-govde">
+    @if (bos()) {
+      <div class="pano-bos">
+        <span class="pano-bos__ikon" aria-hidden="true"><i class="ri-line-chart-line"></i></span>
+        <strong>{{ t('NABIZ.BOS_BASLIK') }}</strong>
+        <span>{{ t('NABIZ.BOS_METIN') }}</span>
+      </div>
+    } @else {
+      <div class="nabiz-grafik" aria-hidden="true">
+        <apx-chart
+          [series]="series()"
+          [chart]="chart()"
+          [colors]="colors()"
+          [xaxis]="xaxis()"
+          [yaxis]="yaxis()"
+          [stroke]="stroke"
+          [fill]="fill()"
+          [markers]="markers"
+          [grid]="grid()"
+          [legend]="legend"
+          [tooltip]="tooltip()"
+          [dataLabels]="dataLabels"
+        />
+      </div>
+      <table class="visually-hidden">
+        <caption>{{ t('NABIZ.BASLIK') }}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ t('NABIZ.HAFTA') }}</th>
+            <th scope="col">{{ t('NABIZ.KAPANAN') }}</th>
+            <th scope="col">{{ t('NABIZ.SEVK') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of satirlar(); track s.anahtar) {
+            <tr>
+              <th scope="row">{{ s.etiket }}</th>
+              <td>{{ s.kapanan }}</td>
+              <td>{{ s.sevk }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+</section>

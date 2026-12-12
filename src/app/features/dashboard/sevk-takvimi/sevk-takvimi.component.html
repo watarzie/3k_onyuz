@@ -1,0 +1,80 @@
+<section class="pano-kart" aria-labelledby="sevkTakvimiBaslik">
+  <header class="pano-kart__bas">
+    <div class="pano-kart__baslik">
+      <span class="pano-kart__ikon" data-ton="mavi" aria-hidden="true"><i class="ri-calendar-schedule-line"></i></span>
+      <div>
+        <h3 id="sevkTakvimiBaslik">{{ t('SEVK.BASLIK') }}</h3>
+        <p>{{ t('SEVK.ACIKLAMA') }}</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="pano-kart__govde sevk-govde">
+    @if (satirlar().length === 0) {
+      <div class="pano-bos">
+        <span class="pano-bos__ikon" aria-hidden="true"><i class="ri-calendar-check-line"></i></span>
+        <strong>{{ t('SEVK.BOS_BASLIK') }}</strong>
+        <span>{{ t('SEVK.BOS_METIN') }}</span>
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table class="sevk-tablo">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('SEVK.PROJE') }}</th>
+              <th scope="col">{{ t('SEVK.PLANLANAN') }}</th>
+              <th scope="col">{{ t('SEVK.DURUM') }}</th>
+              <th scope="col" class="sevk-tablo__hazirlik">{{ t('SEVK.HAZIRLIK') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of satirlar(); track s.projeId) {
+              <tr>
+                <td>
+                  <div class="sevk-proje">
+                    @if (s.rota) {
+                      <a class="sevk-proje__no" [routerLink]="s.rota">{{ s.projeNo }}</a>
+                    } @else {
+                      <span class="sevk-proje__no">{{ s.projeNo }}</span>
+                    }
+                    <span class="sevk-proje__alt">
+                      <span class="sevk-tip" [attr.data-tip]="s.tip">{{ s.tipAdi }}</span>
+                      <span class="sevk-proje__musteri" [title]="s.musteri">{{ s.musteri }}</span>
+                    </span>
+                  </div>
+                </td>
+                <td class="sevk-tarih">{{ s.tarih }}</td>
+                <td><span class="pano-rozet" [attr.data-ton]="s.zamanTonu">{{ s.zamanMetni }}</span></td>
+                <td class="sevk-tablo__hazirlik">
+                  <div class="hazirlik" [attr.data-ton]="s.hazirlikTonu">
+                    <div class="hazirlik__cubuk" role="progressbar" [attr.aria-valuenow]="s.yuzde" aria-valuemin="0"
+                      aria-valuemax="100" [attr.aria-label]="t('SEVK.HAZIRLIK')">
+                      <span [style.width.%]="s.yuzde"></span>
+                    </div>
+                    <span class="hazirlik__metin pano-sayi">
+                      <strong>%{{ s.yuzde }}</strong>
+                      <small>{{ s.hazir }}/{{ s.toplam }}</small>
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+
+  @if (kalanKayit() > 0 || projelerGorulebilir()) {
+    <footer class="pano-kart__alt">
+      <span>
+        @if (kalanKayit() > 0) {
+          {{ doldur(t('SEVK.DAHA_FAZLA'), kalanKayit()) }}
+        }
+      </span>
+      @if (projelerGorulebilir()) {
+        <a class="pano-baglanti" routerLink="/projeler">{{ t('SEVK.TUM_PROJELER') }} <i class="ri-arrow-right-line"></i></a>
+      }
+    </footer>
+  }
+</section>

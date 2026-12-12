@@ -1,800 +1,345 @@
-<div class="page-title-area mb-4">
-  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-    <div class="sayfa-baslik">
-      <span class="sayfa-ikon" style="--ton: var(--primaryColor)"><i class="ri-dashboard-line" aria-hidden="true"></i></span>
-      <div>
-        <h2 class="fw-bold mb-1">Ana Kontrol Paneli</h2>
-        <p class="dashboard-subtitle">{{ bugunMetni }} · Projelerin, sandıkların ve sevkiyatın anlık özeti</p>
-        <app-breadcrumb [items]="breadcrumb" />
-      </div>
-    </div>
-  </div>
-</div>
-
-<div class="row g-3 mb-4">
-  <div class="col-xl col-sm-6">
-    <app-stat-card [value]="toplamProje()" [label]="'LABELS.TOPLAM_PROJE' | translate" icon="ri-folder-line" color="primary" [loading]="dashboardSummaryLoading()" />
-  </div>
-  <div class="col-xl col-sm-6">
-    <app-stat-card [value]="aktifProje()" label="Hazırlanan Projeler" icon="ri-folder-open-line" color="info" [loading]="dashboardSummaryLoading()" />
-  </div>
-  <div class="col-xl col-sm-6">
-    <app-stat-card [value]="toplamSandik()" [label]="'LABELS.TOPLAM_SANDIK_SAYISI' | translate" icon="ri-archive-line" color="success" [loading]="dashboardSummaryLoading()" />
-  </div>
-  <div class="col-xl col-sm-6">
-    <app-stat-card [value]="depodakiSandik()" [label]="'LABELS.DEPODAKI_SANDIK_SAYISI' | translate" icon="ri-store-2-line" color="secondary" [loading]="dashboardSummaryLoading()" />
-  </div>
-  <div class="col-xl col-sm-6">
-    <app-stat-card [value]="sevkEdilen()" [label]="'LABELS.SEVK_EDILEN_PROJE' | translate" icon="ri-truck-line" color="warning" [loading]="dashboardSummaryLoading()" />
-  </div>
-</div>
-
-<div class="dash-card proje-tipi-panel mb-4">
-  <div class="dash-card-header">
-    <h5 class="fw-semibold mb-0"><i class="ri-layout-grid-line me-2 text-primary"></i>Proje Tipi Özeti</h5>
-    <button type="button"
-            class="btn btn-sm type-filter-all"
-            [class.active]="selectedProjeTipiId() === null"
-            (click)="selectProjeTipi(null)">
-      Tüm Projeler
-    </button>
-  </div>
-  <div class="dash-card-body">
-    @if (dashboardSummaryLoading()) {
-      <div class="proje-type-skeleton" aria-hidden="true">
-        <span></span>
-        <span></span>
-        <span></span>
-      </div>
-    } @else {
-      <div class="proje-type-grid">
-        @for (tip of projeTipiOzetleri(); track tip.projeTipiId) {
-          <button type="button"
-                  class="proje-type-card"
-                  [ngClass]="[getProjeTipiClass(tip.projeTipiId), selectedProjeTipiId() === tip.projeTipiId ? 'active' : '']"
-                  (click)="selectProjeTipi(tip.projeTipiId)">
-            <div class="type-card-top">
-              <span class="type-icon"><i [class]="getProjeTipiIcon(tip.projeTipiId)"></i></span>
-              <span class="type-title">{{ tip.projeTipiMetni }}</span>
-              <span class="type-total">{{ tip.toplamProje }} proje</span>
-            </div>
-
-            <div class="type-metrics">
-              <span><strong>{{ tip.hazirlananProje }}</strong> Hazırlanan</span>
-              <span><strong>{{ tip.sevkEdilenProje }}</strong> Sevk</span>
-              <span><strong>{{ tip.eksikSevkEdilenProje }}</strong> Eksik Sevk</span>
-              <span><strong>{{ tip.tamamlananProje }}</strong> Tamamlanan</span>
-              <span><strong>{{ tip.toplamSandik }}</strong> Sandık</span>
-              <span><strong>{{ tip.toplamDepoSandik }}</strong> Depoda</span>
-              <span><strong>{{ tip.eksikUrunSayisi }}</strong> Eksik</span>
-            </div>
-
-            <div class="type-progress">
-              <div class="type-progress-track">
-                <span [style.width.%]="tip.tamamlanmaYuzdesi"></span>
-              </div>
-              <strong>{{ tip.tamamlanmaYuzdesi }}%</strong>
-            </div>
-          </button>
+<div class="pano">
+  <!-- ═══ Karşılama ═══ -->
+  <section class="hero" aria-labelledby="panoSelam">
+    <div class="hero__sol">
+      <div class="hero__ust">
+        <span class="hero__tarih">{{ tarihMetni() }}</span>
+        @if (genel()) {
+          <span class="hero__canli" [title]="t('HERO.GUNCELLEME')">
+            <span class="hero__nabiz" aria-hidden="true"></span>{{ doldur(t('HERO.GUNCELLENDI'), guncellemeSaati()) }}
+          </span>
         }
       </div>
-    }
-  </div>
-</div>
+      <h1 id="panoSelam" class="hero__selam">
+        {{ selam().selam }}@if (selam().ad) {, <span>{{ selam().ad }}</span>}
+      </h1>
+      <p class="hero__aciklama">{{ t('HERO.ACIKLAMA') }}</p>
 
-<div class="row g-3 mb-4">
-  <div class="col-xl-8">
-    <div class="dash-card h-100">
-      <div class="dash-card-header">
-        <div class="dashboard-title-with-filters">
-          <h5 class="fw-semibold mb-0"><i class="ri-folder-chart-line me-2 text-primary"></i>{{ projelerBaslik() }}</h5>
-          <div class="section-type-tabs">
-            <button type="button"
-                    [class.active]="selectedProjeTipiId() === null"
-                    (click)="selectProjeTipi(null)">
-              Tümü
-            </button>
-            @for (tip of projeTipiOzetleri(); track tip.projeTipiId) {
-              <button type="button"
-                      [class.active]="selectedProjeTipiId() === tip.projeTipiId"
-                      (click)="selectProjeTipi(tip.projeTipiId)">
-                {{ tip.projeTipiMetni }}
-              </button>
-            }
-          </div>
-        </div>
-        <button type="button" class="tz-btn tz-btn--sm" routerLink="/projeler">
-          <i class="ri-add-line tz-ico-primary"></i>Yeni Proje Ekle
-        </button>
-      </div>
-      <div class="dash-card-body p-0">
-        @if ((loading() || loadingProjeler()) && projeler().length === 0) {
-          <div class="text-center py-5"><span class="spinner-border text-primary"></span></div>
-        } @else if (projeler().length === 0) {
-          <div class="text-center py-5 text-muted">Bu kriterde proje bulunmuyor.</div>
-        } @else {
-          <div class="dashboard-scroll-table" (scroll)="onProjelerScroll($event)">
-            <table class="table table-hover align-middle mb-0">
-              <thead>
-                <tr>
-                  <th>Proje No</th>
-                  <th>Sandık Durumları</th>
-                  <th>Lokasyon</th>
-                  <th>Başlama</th>
-                  <th>Durum</th>
-                  <th>Tamamlanma</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (p of projeler(); track p.id) {
-                  <tr>
-                    <td class="fw-semibold">
-                      <span class="proje-dot" [style.background]="getProgressColor(p.tamamlanmaYuzdesi)"></span>
-                      {{ p.projeNo }}
-                    </td>
-                    <td class="project-crate-status-cell">
-                      <div class="project-crate-total">{{ p.sandikSayisi }} toplam</div>
-                      <div class="project-crate-badges">
-                        @for (durum of p.sandikDurumOzetleri ?? []; track durum.durumId) {
-                          @if (durum.sandikSayisi > 0) {
-                            <span [style.--status-color]="getSandikDurumColor(durum.durumId)"
-                                  [title]="durum.durumMetni + ': ' + durum.sandikSayisi">
-                              <i [class]="getSandikDurumIcon(durum.durumId)"></i>
-                              {{ durum.sandikSayisi }} {{ durum.durumMetni }}
-                            </span>
-                          }
-                        }
-                      </div>
-                    </td>
-                    <td><span class="badge bg-soft-secondary text-secondary rounded-pill">{{ p.lokasyon ?? '-' }}</span></td>
-                    <td class="baslama-cell">
-                      <div class="baslama-date">{{ formatBaslamaTarihi(p.baslamaTarihi) }}</div>
-                      <div class="baslama-duration">{{ getCalismaMetni(p) }}</div>
-                    </td>
-                    <td><app-status-badge [status]="p.durumMetni" [label]="p.durumMetni" /></td>
-                    <td style="min-width: 140px;">
-                      <div class="d-flex align-items-center gap-2">
-                        <div class="progress flex-grow-1" style="height: 6px;">
-                          <div class="progress-bar" [style.width.%]="p.tamamlanmaYuzdesi" [style.background]="getProgressColor(p.tamamlanmaYuzdesi)"></div>
-                        </div>
-                        <small class="fw-bold" [style.color]="getProgressColor(p.tamamlanmaYuzdesi)">{{ p.tamamlanmaYuzdesi }}%</small>
-                      </div>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-            @if (loadingProjeler() && projeler().length > 0) {
-              <div class="load-more-row"><span class="spinner-border spinner-border-sm text-primary"></span> Yükleniyor</div>
-            }
-          </div>
-          <div class="dash-card-footer">
-            <span class="text-muted small">{{ projeler().length }} / {{ projelerTotal() }} proje gösteriliyor</span>
-            @if (projelerHasMore()) {
-              <button type="button" class="tz-btn tz-btn--sm ms-auto" (click)="loadProjeler()" [disabled]="loadingProjeler()"><i class="ri-arrow-down-line"></i>Daha Fazla</button>
-            }
-          </div>
-        }
-      </div>
-    </div>
-  </div>
-
-  <div class="col-xl-4">
-    <div class="dash-card mb-3">
-      <div class="dash-card-header">
-        <h6 class="fw-semibold mb-0"><i class="ri-error-warning-line me-2 text-danger"></i>Kritik Eksikler</h6>
-      </div>
-      <div class="dash-card-body p-0">
-        @if (loadingKritik() && kritikProjeler().length === 0) {
-          <div class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary"></span></div>
-        } @else if (kritikProjeler().length === 0) {
-          <div class="text-center py-4 text-muted small">Eksik proje yok.</div>
-        } @else {
-          <div class="kritik-list virtual-list" (scroll)="onKritikScroll($event)">
-            @for (k of kritikProjeler(); track k.projeNo) {
-              <div class="kritik-item">
-                <div class="d-flex align-items-center gap-2">
-                  <span class="kritik-badge">{{ k.sandik }}</span>
-                  <div>
-                    <div class="fw-semibold small">{{ k.projeNo }}</div>
-                    <div class="text-muted" style="font-size: 11px;">{{ k.toplam }} üründen {{ k.eksik }} eksik</div>
-                  </div>
-                </div>
-                <span class="badge bg-danger bg-opacity-10 text-danger fw-bold">{{ k.eksik }}</span>
-              </div>
-            }
-            @if (loadingKritik()) {
-              <div class="load-more-row"><span class="spinner-border spinner-border-sm text-primary"></span> Yükleniyor</div>
-            }
-          </div>
-        }
-      </div>
-    </div>
-
-    <div class="dash-card">
-      <div class="dash-card-header">
-        <h6 class="fw-semibold mb-0"><i class="ri-pie-chart-line me-2 text-primary"></i>{{ projeOzetiBaslik() }}</h6>
-        <span class="summary-filter-chip">{{ selectedProjeTipiOzet()?.projeTipiMetni ?? 'Tüm Projeler' }}</span>
-      </div>
-      <div class="dash-card-body">
-        @if (dashboardSummaryLoading()) {
-          <div class="dashboard-summary-skeleton" aria-hidden="true">
-            <div class="summary-skeleton-row">
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-            </div>
-            <div class="summary-skeleton-progress"></div>
-            <div class="summary-skeleton-legend">
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-            </div>
-          </div>
-        } @else {
-          <div class="ozet-row">
-            <div class="ozet-item">
-              <div class="ozet-number text-mavi">{{ projeOzetiHazirlanan() }}</div>
-              <div class="ozet-label">Hazırlanıyor</div>
-            </div>
-            <div class="ozet-item">
-              <div class="ozet-number text-success">{{ projeOzetiSevkEdilen() }}</div>
-              <div class="ozet-label">Sevk Edilen</div>
-            </div>
-            <div class="ozet-item">
-              <div class="ozet-number text-warning">{{ projeOzetiEksikSevk() }}</div>
-              <div class="ozet-label">Eksik Sevk Edilen</div>
-            </div>
-            <div class="ozet-item">
-              <div class="ozet-number text-info">{{ projeOzetiTamamlanan() }}</div>
-              <div class="ozet-label">Tamamlanan</div>
-            </div>
-          </div>
-          <div class="mt-3">
-            <div class="mini-progress-row">
-              <span class="small text-muted">Durum Dağılımı</span>
-              <div class="progress" style="height: 8px;">
-                @if (projeOzetiToplam() > 0) {
-                  <div class="progress-bar bg-mavi" [style.width.%]="(projeOzetiHazirlanan() / projeOzetiToplam()) * 100"></div>
-                  <div class="progress-bar bg-success" [style.width.%]="(projeOzetiSevkEdilen() / projeOzetiToplam()) * 100"></div>
-                  <div class="progress-bar bg-warning" [style.width.%]="(projeOzetiEksikSevk() / projeOzetiToplam()) * 100"></div>
-                  <div class="progress-bar bg-info" [style.width.%]="(projeOzetiTamamlanan() / projeOzetiToplam()) * 100"></div>
-                }
-              </div>
-              <div class="d-flex gap-3 mt-2 flex-wrap">
-                <span class="mini-legend"><span class="legend-dot bg-mavi"></span> Hazırlanıyor</span>
-                <span class="mini-legend"><span class="legend-dot bg-success"></span> Sevk</span>
-                <span class="mini-legend"><span class="legend-dot bg-warning"></span> Eksik Sevk</span>
-                <span class="mini-legend"><span class="legend-dot bg-info"></span> Tamamlanan</span>
-              </div>
-            </div>
-          </div>
-        }
-      </div>
-    </div>
-  </div>
-</div>
-
-<div class="dash-card sandik-durum-panel mb-4">
-  <div class="dash-card-header">
-    <h5 class="fw-semibold mb-0"><i class="ri-archive-stack-line me-2 text-success"></i>{{ sandikDurumBaslik() }}</h5>
-    <span class="summary-filter-chip">{{ selectedProjeTipiOzet()?.projeTipiMetni ?? 'Tüm Projeler' }}</span>
-  </div>
-  <div class="dash-card-body">
-    <div class="sandik-summary-label"><i class="ri-bar-chart-grouped-line"></i>Genel Özet</div>
-    @if (dashboardSummaryLoading()) {
-      <div class="sandik-status-skeleton" aria-hidden="true">
-        <span></span><span></span><span></span><span></span>
-      </div>
-    } @else {
-      <div class="sandik-status-grid">
-        @for (durum of sandikDurumOzetleri(); track durum.durumId) {
-          <div class="sandik-status-card" [style.--status-color]="getSandikDurumColor(durum.durumId)">
-            <span class="sandik-status-icon"><i [class]="getSandikDurumIcon(durum.durumId)"></i></span>
-            <div>
-              <strong>{{ durum.sandikSayisi }}</strong>
-              <span>{{ durum.durumMetni }}</span>
-            </div>
-          </div>
-        }
-      </div>
-    }
-
-    <div class="project-crate-breakdown">
-      <div class="project-crate-breakdown-header">
-        <div>
-          <h6><i class="ri-folder-chart-line"></i>Proje Bazlı Kırılım</h6>
-          <span>Yalnızca seçtiğiniz projenin sandık durumları yüklenir.</span>
-        </div>
-        <div class="dashboard-project-filter">
-          <i class="ri-search-line filter-search-icon"></i>
-          <input type="search"
-                 [value]="sandikDurumProjeSearch()"
-                 placeholder="Proje ara..."
-                 autocomplete="off"
-                 (focus)="onSandikDurumProjeFilterFocus()"
-                 (blur)="closeSandikDurumProjeDropdown()"
-                 (input)="onSandikDurumProjeSearch($event)" />
-          @if (selectedSandikDurumProje()) {
-            <button type="button" class="filter-clear-button" title="Proje filtresini temizle" (click)="clearSandikDurumProjeFilter()">
-              <i class="ri-close-line"></i>
-            </button>
+      @if (gununOzeti().length > 0) {
+        <ul class="hero__ozet" [attr.aria-label]="t('HERO.GUNUN_OZETI')">
+          @for (p of gununOzeti(); track p.anahtar) {
+            <li [attr.data-ton]="p.ton"><i [class]="p.ikon" aria-hidden="true"></i>{{ p.metin }}</li>
           }
-          @if (sandikDurumProjeDropdownOpen()) {
-            <div class="dashboard-project-options">
-              <div class="project-options-header">
-                <span>Proje seçin</span>
-                <small>En fazla 30 sonuç</small>
-              </div>
-              @if (loadingSandikDurumProjeOptions()) {
-                <div class="filter-loading"><span class="spinner-border spinner-border-sm"></span> Projeler aranıyor</div>
-              } @else if (sandikDurumProjeSecenekleri().length === 0) {
-                <div class="filter-empty">Eşleşen proje bulunamadı.</div>
-              } @else {
-                @for (option of sandikDurumProjeSecenekleri(); track option.id) {
-                  <button type="button" class="project-option" (mousedown)="$event.preventDefault()" (click)="selectSandikDurumProje(option)">
-                    <span class="project-option-icon"><i [class]="getProjeTipiIcon(option.projeTipiId)"></i></span>
-                    <span class="project-option-copy">
-                      <strong>{{ option.projeNo }}</strong>
-                      <small>{{ option.musteri || 'Müşteri bilgisi yok' }}</small>
-                    </span>
-                    <i class="ri-arrow-right-s-line project-option-arrow"></i>
-                  </button>
-                }
-              }
-            </div>
+        </ul>
+      }
+    </div>
+
+    <div class="hero__sag">
+      @if (hizliErisimler().length > 0) {
+        <nav class="hero__kisayollar" [attr.aria-label]="t('HERO.KISAYOLLAR')">
+          @for (h of hizliErisimler(); track h.rota) {
+            <a class="kisayol" [routerLink]="h.rota">
+              <span class="kisayol__ikon" aria-hidden="true"><i [class]="h.ikon"></i></span>
+              <span>{{ t(h.anahtar) }}</span>
+              <i class="ri-arrow-right-up-line kisayol__ok" aria-hidden="true"></i>
+            </a>
           }
-        </div>
-      </div>
+        </nav>
+      }
+      <button type="button" class="tz-btn tz-btn--sm hero__yenile" (click)="yukle()" [disabled]="yenileniyor()"
+        [attr.aria-label]="t('HERO.YENILE')">
+        <i class="ri-refresh-line tz-ico-primary" [class.donuyor]="yenileniyor()" aria-hidden="true"></i>{{ t('HERO.YENILE') }}
+      </button>
+    </div>
+  </section>
 
-      @if (loadingProjeSandikDurum()) {
-        <div class="project-breakdown-loading"><span class="spinner-border spinner-border-sm text-primary"></span> Proje kırılımı yükleniyor</div>
-      } @else if (projeSandikDurumDetay(); as detay) {
-        <div class="selected-project-summary">
-          <div class="selected-project-heading">
-            <div>
-              <strong>{{ detay.projeNo }}</strong>
-              <span>{{ detay.musteri }}</span>
-            </div>
-            <span class="summary-filter-chip">{{ detay.toplamSandik }} sandık</span>
-          </div>
-          <div class="project-status-grid">
-            @for (durum of detay.sandikDurumOzetleri; track durum.durumId) {
-              <button type="button"
-                      class="project-status-item"
-                      [class.is-clickable]="canOpenSandikDurumDetay(durum)"
-                      [class.is-selected]="selectedSandikDurumDetay()?.durumId === durum.durumId"
-                      [disabled]="!canOpenSandikDurumDetay(durum)"
-                      [attr.aria-expanded]="selectedSandikDurumDetay()?.durumId === durum.durumId"
-                      aria-controls="sandikDurumDetayPanel"
-                      [title]="durum.sandikSayisi > 0 ? 'Bu durumdaki sandıkları görüntüle' : 'Bu durumda sandık bulunmuyor'"
-                      [style.--status-color]="getSandikDurumColor(durum.durumId)"
-                      (click)="toggleSandikDurumDetay(durum)">
-                <i [class]="getSandikDurumIcon(durum.durumId) + ' status-main-icon'"></i>
-                <div><strong>{{ durum.sandikSayisi }}</strong><span>{{ durum.durumMetni }}</span></div>
-                @if (durum.sandikSayisi > 0) {
-                  <i class="ri-arrow-down-s-line status-open-icon"></i>
-                }
-              </button>
-            }
-          </div>
-
-          @if (selectedSandikDurumDetay(); as seciliDurum) {
-            <section id="sandikDurumDetayPanel"
-                     class="sandik-status-drilldown"
-                     aria-live="polite"
-                     aria-labelledby="sandikDurumDetayBaslik"
-                     [attr.aria-busy]="loadingSandikDurumDetay()"
-                     [style.--status-color]="getSandikDurumColor(seciliDurum.durumId)">
-              <header class="drilldown-header">
-                <div class="drilldown-title">
-                  <span class="drilldown-title-icon"><i [class]="getSandikDurumIcon(seciliDurum.durumId)"></i></span>
-                  <div>
-                    <h6 id="sandikDurumDetayBaslik">{{ seciliDurum.durumMetni }} Durumundaki Sandıklar</h6>
-                    <p>
-                      <strong>{{ detay.projeNo }}</strong>
-                      @if (detay.musteri) { <span>• {{ detay.musteri }}</span> }
-                    </p>
-                  </div>
-                </div>
-                <button type="button" class="drilldown-close" title="Sandık listesini kapat"
-                        aria-label="Sandık listesini kapat" (click)="closeSandikDurumDetay()">
-                  <i class="ri-close-line"></i>
-                </button>
-              </header>
-
-              <div class="drilldown-toolbar">
-                <div class="drilldown-search">
-                  <i class="ri-search-line"></i>
-                  <input type="search"
-                         [value]="sandikDurumDetaySearch()"
-                         aria-label="Sandık numarası ara"
-                         placeholder="Sandık numarası ara..."
-                         autocomplete="off"
-                         (input)="onSandikDurumDetaySearch($event)" />
-                  @if (sandikDurumDetaySearch()) {
-                    <button type="button" title="Aramayı temizle" aria-label="Aramayı temizle"
-                            (click)="clearSandikDurumDetaySearch()">
-                      <i class="ri-close-line"></i>
-                    </button>
-                  }
-                </div>
-                <span class="drilldown-count">
-                  <strong>{{ sandikDurumDetayTotal() }}</strong> sandık
-                </span>
-              </div>
-
-              <div class="drilldown-content">
-                @if (loadingSandikDurumDetay() && sandikDurumDetaylari().length === 0) {
-                  <div class="drilldown-skeleton" role="status" aria-label="Sandıklar yükleniyor">
-                    <p class="visually-hidden">Sandıklar yükleniyor.</p>
-                    @for (item of [1, 2, 3, 4]; track item) {
-                      <span><i></i><i></i><i></i></span>
-                    }
-                  </div>
-                } @else if (sandikDurumDetayError() && sandikDurumDetaylari().length === 0) {
-                  <div class="drilldown-state is-error">
-                    <i class="ri-error-warning-line"></i>
-                    <strong>Sandık listesi yüklenemedi</strong>
-                    <span>{{ sandikDurumDetayError() }}</span>
-                    <button type="button" (click)="loadSandikDurumDetay(true)">
-                      <i class="ri-refresh-line"></i> Yeniden dene
-                    </button>
-                  </div>
-                } @else if (sandikDurumDetaylari().length === 0) {
-                  <div class="drilldown-state">
-                    <i class="ri-inbox-archive-line"></i>
-                    <strong>Sandık bulunamadı</strong>
-                    <span>
-                      {{ sandikDurumDetaySearch() ? 'Arama kriteriyle eşleşen sandık yok.' : 'Bu durumda listelenecek sandık bulunmuyor.' }}
-                    </span>
-                  </div>
-                } @else {
-                  <div class="drilldown-crate-grid">
-                    @for (sandik of sandikDurumDetaylari(); track sandik.sandikId) {
-                      <article class="drilldown-crate-card">
-                        <span class="crate-card-icon"><i class="ri-archive-line"></i></span>
-                        <div class="crate-card-copy">
-                          <strong>Sandık {{ sandik.sandikNo }}</strong>
-                          @if (sandik.sandikAdi) { <span>{{ sandik.sandikAdi }}</span> }
-                          @if (sandik.depoLokasyonMetni) {
-                            <small>
-                              <span><i class="ri-map-pin-line"></i>{{ sandik.depoLokasyonMetni }}</span>
-                            </small>
-                          }
-                        </div>
-                      </article>
-                    }
-                  </div>
-
-                  @if (sandikDurumDetayError()) {
-                    <div class="drilldown-inline-error">
-                      <i class="ri-error-warning-line"></i>{{ sandikDurumDetayError() }}
-                    </div>
-                  }
-                }
-              </div>
-
-              @if (sandikDurumDetaylari().length > 0) {
-                <footer class="drilldown-footer">
-                  <span>{{ sandikDurumDetaylari().length }} / {{ sandikDurumDetayTotal() }} sandık gösteriliyor</span>
-                  @if (sandikDurumDetayHasMore()) {
-                    <button type="button" (click)="loadSandikDurumDetay()" [disabled]="loadingSandikDurumDetay()">
-                      @if (loadingSandikDurumDetay()) {
-                        <span class="spinner-border spinner-border-sm"></span> Yükleniyor
-                      } @else {
-                        <i class="ri-add-line"></i> Daha fazla göster
-                      }
-                    </button>
-                  }
-                </footer>
-              }
-            </section>
-          }
+  @if (hata()) {
+    <div class="pano-kart">
+      @if (yetkisiz()) {
+        <div class="pano-bos pano-bos--genis">
+          <span class="pano-bos__ikon" aria-hidden="true"><i class="ri-lock-line"></i></span>
+          <strong>{{ t('YETKI_YOK_BASLIK') }}</strong>
+          <span>{{ t('YETKI_YOK_METIN') }}</span>
         </div>
       } @else {
-        <div class="project-breakdown-placeholder">
-          <i class="ri-cursor-line"></i>
-          Proje bazlı sandık kırılımını görmek için bir proje seçin.
+        <div class="pano-bos pano-bos--genis" role="alert">
+          <span class="pano-bos__ikon pano-bos__ikon--hata" aria-hidden="true"><i class="ri-error-warning-line"></i></span>
+          <strong>{{ t('HATA_BASLIK') }}</strong>
+          <span>{{ hataMetni() }}</span>
+          <button type="button" class="tz-btn tz-btn--sm mt-2" (click)="yukle()">
+            <i class="ri-refresh-line tz-ico-primary" aria-hidden="true"></i>{{ t('HERO.YENILE') }}
+          </button>
         </div>
       }
     </div>
-  </div>
-</div>
+  } @else if (!genel()) {
+    <!-- İlk yükleme iskeleti -->
+    <div class="row g-3 mb-3" aria-hidden="true">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="col-xxl-3 col-xl-3 col-sm-6"><span class="pano-iskelet iskelet-kpi"></span></div>
+      }
+      <div class="col-xxl-8 col-xl-7"><span class="pano-iskelet iskelet-buyuk"></span></div>
+      <div class="col-xxl-4 col-xl-5"><span class="pano-iskelet iskelet-buyuk"></span></div>
+    </div>
+  } @else if (hicBolumYok()) {
+    <div class="pano-kart">
+      <div class="pano-bos pano-bos--genis">
+        <span class="pano-bos__ikon" aria-hidden="true"><i class="ri-dashboard-3-line"></i></span>
+        <strong>{{ t('BOS_BASLIK') }}</strong>
+        <span>{{ t('BOS_METIN') }}</span>
+      </div>
+    </div>
+  } @else {
+    <!-- ═══ KPI ═══ -->
+    @if (operasyon(); as o) {
+      <div class="row g-3 mb-3">
+        <div class="col-xxl-3 col-xl-3 col-sm-6">
+          <app-pano-kpi
+            [etiket]="t('KPI.AKTIF_PROJE')"
+            [deger]="o.aktifProje"
+            ikon="ri-folder-chart-line"
+            ton="mor"
+            [aciklama]="doldur(t('KPI.YAKLASAN_SEVK'), o.yaklasanSevk)" />
+        </div>
+        <div class="col-xxl-3 col-xl-3 col-sm-6">
+          <app-pano-kpi
+            [etiket]="t('KPI.SEVKE_HAZIR')"
+            [deger]="sevkeHazirSandik()"
+            ikon="ri-inbox-archive-line"
+            ton="turuncu"
+            [aciklama]="t('KPI.SEVKE_HAZIR_ACIKLAMA')" />
+        </div>
+        <div class="col-xxl-3 col-xl-3 col-sm-6">
+          <app-pano-kpi
+            [etiket]="t('KPI.BU_HAFTA_KAPANAN')"
+            [deger]="o.buHaftaKapananSandik"
+            ikon="ri-lock-2-line"
+            ton="yesil"
+            [aciklama]="gecenHaftaMetni()"
+            [egilim]="kapananEgilim()"
+            [egilimEtiketi]="t('KPI.EGILIM_8_HAFTA')" />
+        </div>
+        <div class="col-xxl-3 col-xl-3 col-sm-6">
+          <app-pano-kpi
+            [etiket]="t('KPI.SON_30_GUN_SEVK')"
+            [deger]="o.son30GunSevkEdilenSandik"
+            ikon="ri-truck-line"
+            ton="mavi"
+            [degisim]="sevkDegisimi()"
+            [karsilastirma]="t('KPI.ONCEKI_30_GUNE_GORE')"
+            [egilim]="sevkEgilim()"
+            [egilimEtiketi]="t('KPI.EGILIM_8_HAFTA')" />
+        </div>
+      </div>
 
-<div class="dash-card saha-transfer-panel mb-4">
-  <div class="dash-card-header">
-    <h5 class="fw-semibold mb-0"><i class="ri-route-line me-2 text-primary"></i>Sahaya Aktarılan Sandıklar</h5>
-    <div class="transfer-panel-actions">
-      <div class="dashboard-project-filter transfer-project-filter">
-        <i class="ri-search-line filter-search-icon"></i>
-        <input type="search"
-               [value]="transferProjeSearch()"
-               placeholder="Kaynak veya hedef proje ara..."
-               autocomplete="off"
-               (focus)="onTransferProjeFilterFocus()"
-               (blur)="closeTransferProjeDropdown()"
-               (input)="onTransferProjeSearch($event)" />
-        @if (selectedTransferProje()) {
-          <button type="button" class="filter-clear-button" title="Proje filtresini temizle" (click)="clearTransferProjeFilter()">
-            <i class="ri-close-line"></i>
-          </button>
-        }
-        @if (transferProjeDropdownOpen()) {
-          <div class="dashboard-project-options">
-            <div class="project-options-header">
-              <span>Aktarım projesi seçin</span>
-              <small>Kaynak veya hedef</small>
-            </div>
-            <button type="button" class="all-projects-option" (mousedown)="$event.preventDefault()" (click)="clearTransferProjeFilter()">
-              <span class="project-option-icon"><i class="ri-route-line"></i></span>
-              <span class="project-option-copy">
-                <strong>Tüm Aktarımlar</strong>
-                <small>Proje filtresini kaldır</small>
-              </span>
-              <i class="ri-arrow-right-s-line project-option-arrow"></i>
-            </button>
-            @if (loadingTransferProjeOptions()) {
-              <div class="filter-loading"><span class="spinner-border spinner-border-sm"></span> Projeler aranıyor</div>
-            } @else if (transferProjeSecenekleri().length === 0) {
-              <div class="filter-empty">Eşleşen aktarım projesi bulunamadı.</div>
-            } @else {
-              @for (option of transferProjeSecenekleri(); track option.id) {
-                <button type="button" class="project-option" (mousedown)="$event.preventDefault()" (click)="selectTransferProje(option)">
-                  <span class="project-option-icon"><i [class]="getProjeTipiIcon(option.projeTipiId)"></i></span>
-                  <span class="project-option-copy">
-                    <strong>{{ option.projeNo }}</strong>
-                    <small>{{ option.musteri || 'Müşteri bilgisi yok' }}</small>
-                  </span>
-                  <i class="ri-arrow-right-s-line project-option-arrow"></i>
-                </button>
+      <!-- ═══ Nabız + Sandık akışı ═══ -->
+      <div class="row g-3 mb-3">
+        <div class="col-xxl-8 col-xl-7">
+          <app-operasyon-nabzi [egilim]="o.haftalikEgilim" />
+        </div>
+        <div class="col-xxl-4 col-xl-5">
+          <section class="pano-kart" aria-labelledby="akisBaslik">
+            <header class="pano-kart__bas">
+              <div class="pano-kart__baslik">
+                <span class="pano-kart__ikon" aria-hidden="true"><i class="ri-archive-stack-line"></i></span>
+                <div>
+                  <h3 id="akisBaslik">{{ t('AKIS.BASLIK') }}</h3>
+                  <p>{{ t('AKIS.ACIKLAMA') }}</p>
+                </div>
+              </div>
+            </header>
+            <div class="pano-kart__govde">
+              <div class="akis-ozet">
+                <strong class="pano-sayi">{{ akisToplam().toLocaleString('tr-TR') }}</strong>
+                <span>{{ t('AKIS.TOPLAM') }}</span>
+                <span class="pano-rozet" data-ton="success">{{ doldur(t('AKIS.HAZIR'), akisHazirYuzde()) }}</span>
+              </div>
+
+              @if (akisToplam() > 0) {
+                <div class="akis-cubuk" role="img" [attr.aria-label]="t('AKIS.BASLIK')">
+                  @for (a of akis(); track a.durumId) {
+                    @if (a.sayi > 0) {
+                      <span [attr.data-kademe]="a.kademe" [style.flex-grow]="a.sayi" [title]="a.durumMetni + ': ' + a.sayi"></span>
+                    }
+                  }
+                </div>
               }
+
+              <ul class="akis-liste">
+                @for (a of akis(); track a.durumId) {
+                  <li>
+                    <span class="akis-liste__isaret" [attr.data-kademe]="a.kademe" aria-hidden="true"></span>
+                    <span class="akis-liste__ad">{{ a.durumMetni }}</span>
+                    <span class="akis-liste__sayi pano-sayi">{{ a.sayi.toLocaleString('tr-TR') }}</span>
+                    <span class="akis-liste__pay pano-sayi">%{{ a.pay.toLocaleString('tr-TR') }}</span>
+                  </li>
+                }
+              </ul>
+
+              <div class="depo">
+                <div class="depo__bas">
+                  <h4>{{ t('DEPO.BASLIK') }}</h4>
+                  @if (ozetYukleniyor()) {
+                    <span class="pano-iskelet depo__iskelet-sayi"></span>
+                  } @else {
+                    <span class="pano-sayi">{{ doldur(t('DEPO.TOPLAM'), depoToplam().toLocaleString('tr-TR')) }}</span>
+                  }
+                </div>
+                @if (ozetYukleniyor()) {
+                  @for (i of [1, 2, 3]; track i) { <span class="pano-iskelet depo__iskelet"></span> }
+                } @else if (ozetHata()) {
+                  <p class="depo__bos depo__bos--hata" role="alert"><i class="ri-error-warning-line" aria-hidden="true"></i> {{ ozetHata() }}</p>
+                } @else if (depolar().length === 0) {
+                  <p class="depo__bos">{{ t('DEPO.BOS') }}</p>
+                } @else {
+                  <ul class="depo__liste">
+                    @for (d of depolar(); track d.id) {
+                      <li>
+                        <span class="depo__ad">{{ d.ad }}</span>
+                        <span class="depo__cubuk" aria-hidden="true"><span [attr.data-depo-renk]="d.renk" [style.width.%]="d.oran"></span></span>
+                        <span class="depo__sayi pano-sayi">{{ d.sayi.toLocaleString('tr-TR') }}</span>
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            </div>
+            @if (permissions.hasAccess(izin.DEPO_DURUMU)) {
+              <footer class="pano-kart__alt">
+                <span></span>
+                <a class="pano-baglanti" routerLink="/depo-durumu">{{ t('DEPO.GIT') }} <i class="ri-arrow-right-line"></i></a>
+              </footer>
             }
+          </section>
+        </div>
+      </div>
+    }
+
+    <!-- ═══ Sevk takvimi + Bekleyen işlerim ═══ -->
+    @if (genel()?.sevkTakvimi || genel()?.onaylar) {
+      <div class="row g-3 mb-3">
+        @if (genel()?.sevkTakvimi; as takvim) {
+          <div [class]="genel()?.onaylar ? 'col-xxl-8 col-xl-7' : 'col-12'">
+            <app-sevk-takvimi [takvim]="takvim" />
           </div>
         }
-      </div>
-      <span class="summary-filter-chip">{{ sahaSandikTotal() }} sandık</span>
-    </div>
-  </div>
-  <div class="dash-card-body p-0">
-    @if (loadingSahaSandiklari() && sahayaAktarilanSandiklar().length === 0) {
-      <div class="text-center py-5"><span class="spinner-border text-primary"></span></div>
-    } @else if (sahayaAktarilanSandiklar().length === 0) {
-      <div class="saha-transfer-empty">
-        <i class="ri-inbox-archive-line"></i>
-        <span>Henüz sahaya aktarılmış sandık bulunmuyor.</span>
-      </div>
-    } @else {
-      <div class="dashboard-scroll-table saha-transfer-table" (scroll)="onSahaSandikScroll($event)">
-        <table class="table table-hover align-middle mb-0">
-          <thead>
-            <tr>
-              <th>Kaynak Proje / Sandık</th>
-              <th>Hedef Saha / Sandık</th>
-              <th>Sandık Durumu</th>
-              <th>İçerik</th>
-              <th>Aktarım Durumu</th>
-              <th>Aktarım Tarihi</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (sandik of sahayaAktarilanSandiklar(); track sandik.sahaAktarimId + '-' + sandik.kaynakSandikId + '-' + sandik.sahaSandikId) {
-              <tr>
-                <td>
-                  <div class="transfer-project-cell source">
-                    <span class="transfer-direction-icon"><i class="ri-folder-upload-line"></i></span>
-                    <div>
-                      <strong>{{ sandik.kaynakProjeNo }}</strong>
-                      <span>Sandık {{ sandik.kaynakSandikNo }}</span>
-                    </div>
-                  </div>
-                </td>
-                <td>
-                  <div class="transfer-project-cell target">
-                    <span class="transfer-direction-icon"><i class="ri-map-pin-add-line"></i></span>
-                    <div>
-                      <strong>{{ sandik.sahaProjeNo }}</strong>
-                      <span>Sandık {{ sandik.sahaSandikNo }}</span>
-                    </div>
-                  </div>
-                </td>
-                <td>
-                  <span class="transfer-crate-status" [style.--status-color]="getSandikDurumColor(sandik.sandikDurumId)">
-                    <i [class]="getSandikDurumIcon(sandik.sandikDurumId)"></i>
-                    {{ sandik.sandikDurumMetni }}
-                  </span>
-                </td>
-                <td>
-                  <div class="transfer-content-cell">
-                    <strong>{{ sandik.toplamUrunSayisi }} ürün</strong>
-                    <span>{{ formatAktarimMiktari(sandik.toplamMiktar) }} toplam miktar</span>
-                  </div>
-                </td>
-                <td>
-                  <div class="transfer-status-list">
-                    @for (durum of sandik.aktarimDurumlari; track durum.durumId) {
-                      <span [style.--status-color]="getSahaAktarimDurumColor(durum.durumId)">
-                        {{ durum.durumMetni }} <strong>{{ durum.urunSayisi }}</strong>
-                      </span>
-                    }
-                  </div>
-                </td>
-                <td class="transfer-date-cell">
-                  <strong>{{ formatAktarimTarihi(sandik.aktarimTarihi) }}</strong>
-                  @if (sandik.sevkTarihi) {
-                    <span>Sevk: {{ formatAktarimTarihi(sandik.sevkTarihi) }}</span>
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-        @if (loadingSahaSandiklari()) {
-          <div class="load-more-row"><span class="spinner-border spinner-border-sm text-primary"></span> Yükleniyor</div>
-        }
-      </div>
-      <div class="dash-card-footer">
-        <span class="text-muted small">{{ sahayaAktarilanSandiklar().length }} / {{ sahaSandikTotal() }} sandık gösteriliyor</span>
-        @if (sahaSandikHasMore()) {
-          <button type="button" class="tz-btn tz-btn--sm ms-auto" (click)="loadSahayaAktarilanSandiklar()" [disabled]="loadingSahaSandiklari()"><i class="ri-arrow-down-line"></i>Daha Fazla</button>
+        @if (genel()?.onaylar; as onaylar) {
+          <div [class]="genel()?.sevkTakvimi ? 'col-xxl-4 col-xl-5' : 'col-12'">
+            <app-bekleyen-islerim [onaylar]="onaylar" [simdi]="simdi()" />
+          </div>
         }
       </div>
     }
-  </div>
-</div>
 
-<div class="row g-3 mb-4">
-  <div class="col-xl-4">
-    <div class="dash-card h-100">
-      <div class="dash-card-header">
-        <h6 class="fw-semibold mb-0"><i class="ri-map-pin-line me-2 text-success"></i>{{ depoGrafikBaslik() }}</h6>
-        <div class="depo-chart-filters">
-          <button type="button" [class.active]="selectedProjeTipiId() === null" (click)="selectProjeTipi(null)">Tümü</button>
-          @for (tip of projeTipiOzetleri(); track tip.projeTipiId) {
-            <button type="button" [class.active]="selectedProjeTipiId() === tip.projeTipiId" (click)="selectProjeTipi(tip.projeTipiId)">
-              {{ tip.projeTipiMetni }}
-            </button>
-          }
-        </div>
-      </div>
-      <div class="dash-card-body">
-        @if (dashboardDepoChartLoading()) {
-          <div class="dashboard-chart-skeleton" aria-hidden="true">
-            <div class="dashboard-donut-skeleton"></div>
-            <div class="dashboard-legend-skeleton">
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-            </div>
-          </div>
-        } @else {
-          <div class="depo-chart">
-            <div class="depo-donut">
-              <svg viewBox="0 0 36 36" class="donut-svg">
-                <circle class="donut-track" cx="18" cy="18" r="15.9" />
-                @if (toplamDepoSandik() > 0) {
-                  @for (segment of positiveDepoSegments(); track segment.id; let i = $index) {
-                    <circle class="donut-segment" cx="18" cy="18" r="15.9"
-                      [attr.stroke-dasharray]="getDonutPercentage(segment.count, toplamDepoSandik()) + ' ' + (100 - getDonutPercentage(segment.count, toplamDepoSandik()))"
-                      [attr.stroke-dashoffset]="getDonutOffset(i)"
-                      [attr.stroke]="segment.color" />
-                  }
+    <!-- ═══ Proje portföyü + Son hareketler ═══ -->
+    @if (projeVerisiVar() || genel()?.sonHareketler) {
+      <div class="row g-3 mb-3">
+        @if (projeVerisiVar()) {
+          <div [class]="genel()?.sonHareketler ? 'col-xxl-5 col-xl-6' : 'col-12'">
+            <section class="pano-kart" aria-labelledby="portfoyBaslik">
+              <header class="pano-kart__bas">
+                <div class="pano-kart__baslik">
+                  <span class="pano-kart__ikon" data-ton="mor" aria-hidden="true"><i class="ri-pie-chart-2-line"></i></span>
+                  <div>
+                    <h3 id="portfoyBaslik">{{ t('PORTFOY.BASLIK') }}</h3>
+                    <p>{{ t('PORTFOY.ACIKLAMA') }}</p>
+                  </div>
+                </div>
+                @if (!ozetYukleniyor() && !ozetHata() && portfoy().toplam > 0) {
+                  <span class="pano-rozet" data-ton="success">{{ doldur(t('PORTFOY.SEVK_ORANI'), portfoy().sevkYuzde) }}</span>
                 }
-              </svg>
-              <div class="donut-center">
-                <span class="donut-total">{{ toplamDepoSandik() }}</span>
-                <span class="donut-label">Toplam</span>
+              </header>
+              <div class="pano-kart__govde">
+                @if (ozetYukleniyor()) {
+                  <span class="pano-iskelet portfoy-iskelet portfoy-iskelet--ozet"></span>
+                  @for (i of [1, 2, 3]; track i) { <span class="pano-iskelet portfoy-iskelet"></span> }
+                } @else if (ozetHata()) {
+                  <div class="pano-bos" role="alert">
+                    <span class="pano-bos__ikon pano-bos__ikon--hata" aria-hidden="true"><i class="ri-error-warning-line"></i></span>
+                    <strong>{{ t('PORTFOY.HATA') }}</strong>
+                    <span>{{ ozetHata() }}</span>
+                    <button type="button" class="tz-btn tz-btn--sm" (click)="ozetYukle()">
+                      <i class="ri-refresh-line tz-ico-primary" aria-hidden="true"></i>{{ t('HERO.YENILE') }}
+                    </button>
+                  </div>
+                } @else if (portfoy().toplam === 0) {
+                  <div class="pano-bos">
+                    <span class="pano-bos__ikon" aria-hidden="true"><i class="ri-folder-open-line"></i></span>
+                    <strong>{{ t('PORTFOY.BOS_BASLIK') }}</strong>
+                    <span>{{ t('PORTFOY.BOS_METIN') }}</span>
+                  </div>
+                } @else {
+                  <dl class="portfoy-ozet">
+                    <div>
+                      <dt>{{ t('PORTFOY.TOPLAM') }}</dt>
+                      <dd class="pano-sayi">{{ portfoy().toplam.toLocaleString('tr-TR') }}</dd>
+                    </div>
+                    <div>
+                      <dt>{{ t('PORTFOY.DEVAM_EDEN') }}</dt>
+                      <dd class="pano-sayi">{{ portfoy().devamEden.toLocaleString('tr-TR') }}</dd>
+                    </div>
+                    <div>
+                      <dt>{{ t('PORTFOY.SEVK_EDILEN') }}</dt>
+                      <dd class="pano-sayi">{{ portfoy().sevkEdilen.toLocaleString('tr-TR') }}</dd>
+                    </div>
+                    @if (ozet(); as oz) {
+                      <div>
+                        <dt>{{ t('PORTFOY.ACIK_EKSIK') }}</dt>
+                        <dd class="pano-sayi" [class.portfoy-ozet__uyari]="oz.eksikUrunSayisi > 0">{{ oz.eksikUrunSayisi.toLocaleString('tr-TR') }}</dd>
+                      </div>
+                    }
+                  </dl>
+
+                  <ul class="portfoy-lejant" [attr.aria-label]="t('PORTFOY.LEJANT')">
+                    @for (d of portfoyAciklamasi; track d.anahtar) {
+                      <li><span class="portfoy-lejant__isaret" [attr.data-durum-renk]="d.renk" aria-hidden="true"></span>{{ t(d.etiket) }}</li>
+                    }
+                  </ul>
+
+                  <ul class="portfoy-liste">
+                    @for (s of portfoy().satirlar; track s.tipId) {
+                      <li class="portfoy">
+                        <div class="portfoy__ust">
+                          <strong>{{ s.ad }}</strong>
+                          <span class="pano-sayi">{{ doldur(t('PORTFOY.PROJE'), s.toplam.toLocaleString('tr-TR')) }}</span>
+                        </div>
+                        @if (s.toplam > 0) {
+                          <div class="portfoy__cubuk" role="img" [attr.aria-label]="s.ad">
+                            @for (d of s.dilimler; track d.anahtar) {
+                              @if (d.sayi > 0) {
+                                <span [attr.data-durum-renk]="d.renk" [style.flex-grow]="d.sayi"
+                                  [title]="t(d.etiket) + ': ' + d.sayi + ' (%' + d.pay + ')'"></span>
+                              }
+                            }
+                          </div>
+                          <ul class="portfoy__sayilar">
+                            @for (d of s.dilimler; track d.anahtar) {
+                              @if (d.sayi > 0) {
+                                <li [title]="t(d.etiket)">
+                                  <span class="portfoy-lejant__isaret" [attr.data-durum-renk]="d.renk" aria-hidden="true"></span>
+                                  <span class="visually-hidden">{{ t(d.etiket) }}:</span>
+                                  <span class="pano-sayi">{{ d.sayi.toLocaleString('tr-TR') }}</span>
+                                </li>
+                              }
+                            }
+                          </ul>
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
               </div>
-            </div>
-            <div class="depo-legend">
-              @for (segment of depoSegments(); track segment.id) {
-                <div class="depo-legend-item">
-                  <span class="legend-dot" [style.background]="segment.color"></span>
-                  {{ segment.label }} <strong>{{ segment.count }}</strong>
-                </div>
+              @if (permissions.hasAccess(izin.PROJE.AKTIF_PROJELER)) {
+                <footer class="pano-kart__alt">
+                  <span></span>
+                  <a class="pano-baglanti" routerLink="/projeler">{{ t('PORTFOY.GIT') }} <i class="ri-arrow-right-line"></i></a>
+                </footer>
               }
-            </div>
+            </section>
+          </div>
+        }
+        @if (genel()?.sonHareketler; as hareketler) {
+          <div [class]="projeVerisiVar() ? 'col-xxl-7 col-xl-6' : 'col-12'">
+            <app-son-hareketler [hareketler]="hareketler" [simdi]="simdi()" />
           </div>
         }
       </div>
-    </div>
-  </div>
+    }
 
-  <div class="col-xl-4">
-    <div class="dash-card h-100">
-      <div class="dash-card-header">
-        <h6 class="fw-semibold mb-0"><i class="ri-bar-chart-box-line me-2 text-info"></i>Sandık Tip Dağılımı</h6>
-      </div>
-      <div class="dash-card-body">
-        @if (dashboardSummaryLoading()) {
-          <div class="dashboard-tip-skeleton" aria-hidden="true">
-            <span></span>
-            <span></span>
-            <span></span>
-            <div class="dashboard-circle-skeletons">
-              <i></i>
-              <i></i>
-            </div>
-          </div>
-        } @else {
-          <div class="tip-bars">
-            <div class="tip-bar-row">
-              <div class="tip-bar-label"><i class="ri-folder-line text-mavi me-1"></i> Normal</div>
-              <div class="tip-bar-track">
-                <div class="tip-bar-fill bg-mavi" [style.width.%]="toplamSandik() > 0 ? (normalSandik() / toplamSandik()) * 100 : 0"></div>
-              </div>
-              <div class="tip-bar-val">{{ normalSandik() }}</div>
-            </div>
-            <div class="tip-bar-row">
-              <div class="tip-bar-label"><i class="ri-map-pin-line text-success me-1"></i> Saha</div>
-              <div class="tip-bar-track">
-                <div class="tip-bar-fill bg-success" [style.width.%]="toplamSandik() > 0 ? (sahaSandik() / toplamSandik()) * 100 : 0"></div>
-              </div>
-              <div class="tip-bar-val">{{ sahaSandik() }}</div>
-            </div>
-            <div class="tip-bar-row">
-              <div class="tip-bar-label"><i class="ri-shield-star-line text-warning me-1"></i> Yedek</div>
-              <div class="tip-bar-track">
-                <div class="tip-bar-fill bg-warning" [style.width.%]="toplamSandik() > 0 ? (yedekSandik() / toplamSandik()) * 100 : 0"></div>
-              </div>
-              <div class="tip-bar-val">{{ yedekSandik() }}</div>
-            </div>
-          </div>
-
-          <div class="yuzde-circles mt-4">
-            <div class="yuzde-item">
-              <div class="yuzde-circle" [style.background]="'conic-gradient(#22c55e ' + sahaYuzde() * 3.6 + 'deg, #e2e8f0 0deg)'">
-                <span>{{ sahaYuzde() }}%</span>
-              </div>
-              <div class="yuzde-label">Saha Tamamlanma</div>
-            </div>
-            <div class="yuzde-item">
-              <div class="yuzde-circle" [style.background]="'conic-gradient(#f59e0b ' + yedekYuzde() * 3.6 + 'deg, #e2e8f0 0deg)'">
-                <span>{{ yedekYuzde() }}%</span>
-              </div>
-              <div class="yuzde-label">Yedek Tamamlanma</div>
-            </div>
-          </div>
-        }
-      </div>
-    </div>
-  </div>
-
-  <div class="col-xl-4">
-    <div class="dash-card h-100">
-      <div class="dash-card-header">
-        <h6 class="fw-semibold mb-0"><i class="ri-bar-chart-horizontal-line me-2 text-danger"></i>Eksik Sıralaması</h6>
-      </div>
-      <div class="dash-card-body">
-        @if (loadingEksik() && topEksikProje().length === 0) {
-          <div class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary"></span></div>
-        } @else if (topEksikProje().length === 0) {
-          <div class="text-center py-4 text-muted small">Eksik yok.</div>
-        } @else {
-          <div class="eksik-ranking virtual-list" (scroll)="onEksikScroll($event)">
-            @for (e of topEksikProje(); track e.projeNo; let i = $index) {
-              <div class="eksik-rank-item">
-                <span class="rank-num" [ngClass]="{'rank-1': i===0, 'rank-2': i===1, 'rank-3': i===2}">{{ i + 1 }}</span>
-                <div class="flex-grow-1">
-                  <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="fw-semibold small">{{ e.projeNo }}</span>
-                    <span class="badge bg-danger bg-opacity-10 text-danger small">{{ e.eksikAdet }} eksik</span>
-                  </div>
-                  <div class="progress" style="height: 4px;">
-                    <div class="progress-bar bg-danger" [style.width.%]="e.eksikYuzde"></div>
-                  </div>
-                </div>
-              </div>
-            }
-            @if (loadingEksik()) {
-              <div class="load-more-row"><span class="spinner-border spinner-border-sm text-primary"></span> Yükleniyor</div>
-            }
-          </div>
-        }
-      </div>
-    </div>
-  </div>
+    <!-- ═══ Operasyon detayları ═══ -->
+    @if (projeVerisiVar()) {
+      <app-operasyon-detaylari [ozet]="ozet()" [ozetYukleniyor]="ozetYukleniyor()"
+        [gorunenTipler]="genel()?.gorunenProjeTipleri ?? []" />
+    }
+  }
 </div>

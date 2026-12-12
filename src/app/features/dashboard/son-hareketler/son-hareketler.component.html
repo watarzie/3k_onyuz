@@ -1,0 +1,40 @@
+<section class="pano-kart" aria-labelledby="hareketBaslik">
+  <header class="pano-kart__bas">
+    <div class="pano-kart__baslik">
+      <span class="pano-kart__ikon" data-ton="mor" aria-hidden="true"><i class="ri-history-line"></i></span>
+      <div>
+        <h3 id="hareketBaslik">{{ t('HAREKET.BASLIK') }}</h3>
+        <p>{{ t('HAREKET.ACIKLAMA') }}</p>
+      </div>
+    </div>
+    <a class="pano-baglanti" routerLink="/hareket-gecmisi">{{ t('HAREKET.TUMU') }} <i class="ri-arrow-right-line"></i></a>
+  </header>
+
+  <div class="pano-kart__govde">
+    @if (satirlar().length === 0) {
+      <div class="pano-bos">
+        <span class="pano-bos__ikon" aria-hidden="true"><i class="ri-history-line"></i></span>
+        <strong>{{ t('HAREKET.BOS_BASLIK') }}</strong>
+        <span>{{ t('HAREKET.BOS_METIN') }}</span>
+      </div>
+    } @else {
+      <ol class="akis">
+        @for (h of satirlar(); track h.id) {
+          <li class="akis__oge" [attr.data-ton]="h.ton">
+            <time class="akis__saat" [attr.title]="h.saat">{{ h.zaman }}</time>
+            <div class="akis__icerik">
+              <span class="akis__baslik">
+                <strong>{{ h.projeNo }}</strong>
+                <span>{{ h.islem }}</span>
+              </span>
+              @if (h.ayrinti) {
+                <span class="akis__ayrinti" [title]="h.ayrinti">{{ h.ayrinti }}</span>
+              }
+              <span class="akis__kisi"><i class="ri-user-3-line" aria-hidden="true"></i>{{ h.kullanici }}</span>
+            </div>
+          </li>
+        }
+      </ol>
+    }
+  </div>
+</section>
