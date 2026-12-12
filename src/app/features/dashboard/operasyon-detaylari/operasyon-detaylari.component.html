@@ -1,0 +1,445 @@
+<section class="pano-kart detay" aria-labelledby="detayBaslik">
+  <header class="pano-kart__bas detay__bas">
+    <div class="pano-kart__baslik">
+      <span class="pano-kart__ikon" aria-hidden="true"><i class="ri-stack-line"></i></span>
+      <div>
+        <h3 id="detayBaslik">{{ t('BASLIK') }}</h3>
+        <p>{{ t('ACIKLAMA') }}</p>
+      </div>
+    </div>
+
+    <div class="detay-sekmeler" role="tablist" [attr.aria-label]="t('BASLIK')">
+      <button type="button" role="tab" id="sekme-projeler" aria-controls="panel-projeler"
+        [attr.aria-selected]="sekme() === 'projeler'" [class.aktif]="sekme() === 'projeler'"
+        (click)="sekmeSec('projeler')">
+        <i class="ri-folder-chart-line" aria-hidden="true"></i>{{ t('SEKME_PROJELER') }}
+      </button>
+      <button type="button" role="tab" id="sekme-sandik" aria-controls="panel-sandik"
+        [attr.aria-selected]="sekme() === 'sandik'" [class.aktif]="sekme() === 'sandik'"
+        (click)="sekmeSec('sandik')">
+        <i class="ri-archive-stack-line" aria-hidden="true"></i>{{ t('SEKME_SANDIK') }}
+      </button>
+      @if (sahaSekmesiVar()) {
+        <button type="button" role="tab" id="sekme-saha" aria-controls="panel-saha"
+          [attr.aria-selected]="sekme() === 'saha'" [class.aktif]="sekme() === 'saha'"
+          (click)="sekmeSec('saha')">
+          <i class="ri-route-line" aria-hidden="true"></i>{{ t('SEKME_SAHA') }}
+        </button>
+      }
+    </div>
+  </header>
+
+  <!-- Proje tipi süzgeci: tip kartları (yalnız kullanıcının okuyabildiği tipler) -->
+  @if (sekme() !== 'saha') {
+    <div class="tip-seridi" role="group" [attr.aria-label]="t('TIP_SUZGECI')">
+      <button type="button" class="tip-karti tip-karti--tumu" [class.aktif]="seciliTip() === null"
+        [attr.aria-pressed]="seciliTip() === null" (click)="tipSec(null)">
+        <span class="tip-karti__ust">
+          <span class="tip-karti__ikon" aria-hidden="true"><i class="ri-apps-2-line"></i></span>
+          <span class="tip-karti__ad">{{ t('TUMU') }}</span>
+        </span>
+        <strong class="pano-sayi">{{ toplamProje().toLocaleString('tr-TR') }}</strong>
+        <small>{{ t('PROJE') }}</small>
+      </button>
+      @for (tip of tipOzetleri(); track tip.projeTipiId) {
+        <button type="button" class="tip-karti" [attr.data-tip]="tip.projeTipiId"
+          [class.aktif]="seciliTip() === tip.projeTipiId" [attr.aria-pressed]="seciliTip() === tip.projeTipiId"
+          (click)="tipSec(tip.projeTipiId)">
+          <span class="tip-karti__ust">
+            <span class="tip-karti__ikon" aria-hidden="true"><i [class]="tipIkonu(tip.projeTipiId)"></i></span>
+            <span class="tip-karti__ad">{{ tip.projeTipiMetni }}</span>
+          </span>
+          <strong class="pano-sayi">{{ tip.toplamProje.toLocaleString('tr-TR') }}</strong>
+          <small>
+            {{ doldur(t('TIP_SANDIK'), tip.toplamSandik.toLocaleString('tr-TR')) }} ·
+            {{ doldur(t('TIP_EKSIK'), tip.eksikUrunSayisi.toLocaleString('tr-TR')) }}
+          </small>
+          <span class="tip-karti__ilerleme" [title]="doldur(t('TIP_TAMAMLANMA'), tip.tamamlanmaYuzdesi)">
+            <span [style.width.%]="tip.tamamlanmaYuzdesi"></span>
+          </span>
+        </button>
+      }
+    </div>
+  }
+
+  <div class="pano-kart__govde detay__govde">
+    <!-- ═══ Projeler ═══ -->
+    @if (sekme() === 'projeler') {
+      <div id="panel-projeler" role="tabpanel" aria-labelledby="sekme-projeler">
+        @if (projelerYukleniyor() && projeler().length === 0) {
+          <div class="detay-iskelet" aria-hidden="true">
+            @for (i of [1, 2, 3, 4, 5]; track i) { <span class="pano-iskelet"></span> }
+          </div>
+        } @else if (projelerHata()) {
+          <div class="pano-bos" role="alert">
+            <span class="pano-bos__ikon pano-bos__ikon--hata" aria-hidden="true"><i class="ri-error-warning-line"></i></span>
+            <strong>{{ t('YUKLENEMEDI') }}</strong>
+            <span>{{ projelerHata() }}</span>
+            <button type="button" class="tz-btn tz-btn--sm" (click)="projeleriYukle(true)">
+              <i class="ri-refresh-line" aria-hidden="true"></i>{{ t('YENIDEN_DENE') }}
+            </button>
+          </div>
+        } @else if (projeler().length === 0) {
+          <div class="pano-bos">
+            <span class="pano-bos__ikon" aria-hidden="true"><i class="ri-folder-open-line"></i></span>
+            <strong>{{ t('PROJE_YOK_BASLIK') }}</strong>
+            <span>{{ t('PROJE_YOK_METIN') }}</span>
+          </div>
+        } @else {
+          <div class="detay-tablo-kap">
+            <table class="detay-tablo">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('PROJE_NO') }}</th>
+                  <th scope="col">{{ t('SANDIK_DURUMLARI') }}</th>
+                  <th scope="col">{{ t('LOKASYON') }}</th>
+                  <th scope="col">{{ t('BASLAMA') }}</th>
+                  <th scope="col">{{ t('DURUM') }}</th>
+                  <th scope="col" class="detay-tablo__ilerleme">{{ t('TAMAMLANMA') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of projeler(); track p.id) {
+                  <tr>
+                    <td>
+                      <span class="hucre-proje">
+                        <strong>{{ p.projeNo }}</strong>
+                        <small [title]="p.musteri">{{ p.musteri }}</small>
+                      </span>
+                    </td>
+                    <td>
+                      <div class="durum-cipleri">
+                        <span class="durum-cipleri__toplam pano-sayi">{{ doldur(t('TOPLAM_SANDIK'), p.sandikSayisi) }}</span>
+                        @for (d of p.sandikDurumOzetleri; track d.durumId) {
+                          @if (d.sandikSayisi > 0) {
+                            <span class="durum-cip" [attr.data-durum]="d.durumId" [title]="d.durumMetni + ': ' + d.sandikSayisi">
+                              <i [class]="durumIkonu(d.durumId)" aria-hidden="true"></i>{{ d.sandikSayisi }} {{ d.durumMetni }}
+                            </span>
+                          }
+                        }
+                      </div>
+                    </td>
+                    <td>{{ p.lokasyon || '—' }}</td>
+                    <td>
+                      <span class="hucre-iki">
+                        <span class="pano-sayi">{{ tarihMetni(p.baslamaTarihi) }}</span>
+                        <small>{{ calismaMetni(p) }}</small>
+                      </span>
+                    </td>
+                    <td><span class="pano-rozet" data-ton="info">{{ p.durumMetni }}</span></td>
+                    <td class="detay-tablo__ilerleme">
+                      <div class="ilerleme" [attr.data-ton]="projeTonu(p.tamamlanmaYuzdesi)">
+                        <div class="ilerleme__cubuk" role="progressbar" [attr.aria-valuenow]="p.tamamlanmaYuzdesi"
+                          aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="t('TAMAMLANMA')">
+                          <span [style.width.%]="p.tamamlanmaYuzdesi"></span>
+                        </div>
+                        <strong class="pano-sayi">%{{ p.tamamlanmaYuzdesi }}</strong>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="detay-alt">
+            <span>{{ doldur(doldur(t('GOSTERILEN'), projeler().length), projelerToplam()) }}</span>
+            @if (permissions.hasAccess(izin.PROJE.AKTIF_PROJELER)) {
+              <a class="pano-baglanti ms-auto me-3" routerLink="/projeler">{{ t('PROJE_LISTESINE_GIT') }} <i class="ri-arrow-right-line"></i></a>
+            }
+            @if (projelerDahaVar()) {
+              <button type="button" class="tz-btn tz-btn--sm" (click)="projeleriYukle()" [disabled]="projelerYukleniyor()">
+                @if (projelerYukleniyor()) {
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                } @else {
+                  <i class="ri-arrow-down-line tz-ico-primary" aria-hidden="true"></i>
+                }
+                {{ t('DAHA_FAZLA') }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <!-- ═══ Sandık durumu ═══ -->
+    @if (sekme() === 'sandik') {
+      <div id="panel-sandik" role="tabpanel" aria-labelledby="sekme-sandik">
+        <div class="durum-izgara">
+          @for (d of sandikDurumlari(); track d.durumId) {
+            <div class="durum-karti" [attr.data-durum]="d.durumId">
+              <span class="durum-karti__ikon" aria-hidden="true"><i [class]="durumIkonu(d.durumId)"></i></span>
+              <span class="durum-karti__metin">
+                <strong class="pano-sayi">{{ d.sandikSayisi.toLocaleString('tr-TR') }}</strong>
+                <small>{{ d.durumMetni }}</small>
+              </span>
+            </div>
+          }
+        </div>
+
+        <div class="kirilim">
+          <div class="kirilim__bas">
+            <div>
+              <h4>{{ t('KIRILIM_BASLIK') }}</h4>
+              <p>{{ t('KIRILIM_ACIKLAMA') }}</p>
+            </div>
+            <div class="proje-arama">
+              <i class="ri-search-line proje-arama__ikon" aria-hidden="true"></i>
+              <input type="search" [value]="kirilimArama()" [placeholder]="t('PROJE_ARA')" [attr.aria-label]="t('PROJE_ARA')"
+                autocomplete="off" (focus)="kirilimOdak()" (blur)="kirilimKapatGecikmeli()" (input)="kirilimYazildi($event)" />
+              @if (kirilimProje()) {
+                <button type="button" class="proje-arama__temizle" [title]="t('SUZGECI_TEMIZLE')"
+                  [attr.aria-label]="t('SUZGECI_TEMIZLE')" (click)="kirilimTemizle()">
+                  <i class="ri-close-line" aria-hidden="true"></i>
+                </button>
+              }
+              @if (kirilimAcik()) {
+                <div class="proje-secenekleri" role="listbox">
+                  <div class="proje-secenekleri__bas"><span>{{ t('PROJE_SECIN') }}</span><small>{{ t('EN_FAZLA_30') }}</small></div>
+                  @if (kirilimSecenekYukleniyor()) {
+                    <div class="proje-secenekleri__durum"><span class="spinner-border spinner-border-sm"></span>{{ t('ARANIYOR') }}</div>
+                  } @else if (kirilimSecenekleri().length === 0) {
+                    <div class="proje-secenekleri__durum">{{ t('ESLESEN_YOK') }}</div>
+                  } @else {
+                    @for (s of kirilimSecenekleri(); track s.id) {
+                      <button type="button" class="proje-secenegi" role="option" (mousedown)="$event.preventDefault()"
+                        (click)="kirilimProjeSec(s)">
+                        <span class="proje-secenegi__ikon" aria-hidden="true"><i [class]="tipIkonu(s.projeTipiId)"></i></span>
+                        <span class="proje-secenegi__metin"><strong>{{ s.projeNo }}</strong><small>{{ s.musteri || t('MUSTERI_YOK') }}</small></span>
+                        <i class="ri-arrow-right-s-line" aria-hidden="true"></i>
+                      </button>
+                    }
+                  }
+                </div>
+              }
+            </div>
+          </div>
+
+          @if (kirilimDetayYukleniyor()) {
+            <div class="kirilim__yer"><span class="spinner-border spinner-border-sm"></span>{{ t('KIRILIM_YUKLENIYOR') }}</div>
+          } @else if (kirilimHata()) {
+            <div class="kirilim__yer kirilim__yer--hata" role="alert"><i class="ri-error-warning-line" aria-hidden="true"></i>{{ kirilimHata() }}</div>
+          } @else if (kirilimDetay(); as detay) {
+            <div class="kirilim__secili">
+              <div class="kirilim__proje">
+                <strong>{{ detay.projeNo }}</strong>
+                @if (detay.musteri) { <span>{{ detay.musteri }}</span> }
+                <span class="pano-rozet pano-rozet--yalin">{{ doldur(t('TOPLAM_SANDIK'), detay.toplamSandik) }}</span>
+              </div>
+              <div class="durum-izgara durum-izgara--secim">
+                @for (d of detay.sandikDurumOzetleri; track d.durumId) {
+                  <button type="button" class="durum-karti durum-karti--dugme" [attr.data-durum]="d.durumId"
+                    [class.secili]="durumSecili()?.durumId === d.durumId" [disabled]="!durumAcilabilir(d)"
+                    [attr.aria-expanded]="durumSecili()?.durumId === d.durumId" aria-controls="durumSandiklariPaneli"
+                    (click)="durumDegistir(d)">
+                    <span class="durum-karti__ikon" aria-hidden="true"><i [class]="durumIkonu(d.durumId)"></i></span>
+                    <span class="durum-karti__metin">
+                      <strong class="pano-sayi">{{ d.sandikSayisi }}</strong>
+                      <small>{{ d.durumMetni }}</small>
+                    </span>
+                    @if (d.sandikSayisi > 0) { <i class="ri-arrow-down-s-line durum-karti__ok" aria-hidden="true"></i> }
+                  </button>
+                }
+              </div>
+
+              @if (durumSecili(); as secili) {
+                <section id="durumSandiklariPaneli" class="durum-paneli" aria-live="polite" [attr.aria-busy]="durumYukleniyor()"
+                  [attr.data-durum]="secili.durumId">
+                  <header class="durum-paneli__bas">
+                    <h5>{{ doldur(t('DURUMDAKI_SANDIKLAR'), secili.durumMetni) }}</h5>
+                    <div class="durum-paneli__arac">
+                      <div class="proje-arama proje-arama--kucuk">
+                        <i class="ri-search-line proje-arama__ikon" aria-hidden="true"></i>
+                        <input type="search" [value]="durumArama()" maxlength="100" [placeholder]="t('SANDIK_ARA')" [attr.aria-label]="t('SANDIK_ARA')"
+                          autocomplete="off" (input)="durumAramaYazildi($event)" />
+                        @if (durumArama()) {
+                          <button type="button" class="proje-arama__temizle" [attr.aria-label]="t('ARAMAYI_TEMIZLE')"
+                            (click)="durumAramaTemizle()"><i class="ri-close-line" aria-hidden="true"></i></button>
+                        }
+                      </div>
+                      <button type="button" class="tz-btn tz-btn--sm tz-btn--icon" [attr.aria-label]="t('KAPAT')" [title]="t('KAPAT')"
+                        (click)="durumKapat()"><i class="ri-close-line" aria-hidden="true"></i></button>
+                    </div>
+                  </header>
+
+                  @if (durumYukleniyor() && durumSandiklari().length === 0) {
+                    <div class="sandik-izgara" aria-hidden="true">
+                      @for (i of [1, 2, 3, 4]; track i) { <span class="pano-iskelet sandik-iskelet"></span> }
+                    </div>
+                  } @else if (durumHata() && durumSandiklari().length === 0) {
+                    <div class="pano-bos">
+                      <span class="pano-bos__ikon pano-bos__ikon--hata" aria-hidden="true"><i class="ri-error-warning-line"></i></span>
+                      <strong>{{ t('SANDIK_LISTE_HATA') }}</strong>
+                      <span>{{ durumHata() }}</span>
+                      <button type="button" class="tz-btn tz-btn--sm" (click)="durumSandiklariniYukle(true)">
+                        <i class="ri-refresh-line" aria-hidden="true"></i>{{ t('YENIDEN_DENE') }}
+                      </button>
+                    </div>
+                  } @else if (durumSandiklari().length === 0) {
+                    <div class="pano-bos">
+                      <span class="pano-bos__ikon" aria-hidden="true"><i class="ri-inbox-archive-line"></i></span>
+                      <strong>{{ t('SANDIK_YOK') }}</strong>
+                    </div>
+                  } @else {
+                    <div class="sandik-izgara">
+                      @for (s of durumSandiklari(); track s.sandikId) {
+                        <article class="sandik-kutusu">
+                          <span class="sandik-kutusu__ikon" aria-hidden="true"><i class="ri-archive-line"></i></span>
+                          <span class="sandik-kutusu__metin">
+                            <strong>{{ doldur(t('SANDIK_NO'), s.sandikNo) }}</strong>
+                            @if (s.sandikAdi) { <small>{{ s.sandikAdi }}</small> }
+                            @if (s.depoLokasyonMetni) { <small><i class="ri-map-pin-line" aria-hidden="true"></i>{{ s.depoLokasyonMetni }}</small> }
+                          </span>
+                        </article>
+                      }
+                    </div>
+                    @if (durumHata()) { <p class="durum-paneli__hata"><i class="ri-error-warning-line"></i>{{ durumHata() }}</p> }
+                    <footer class="detay-alt">
+                      <span>{{ doldur(doldur(t('SANDIK_GOSTERILEN'), durumSandiklari().length), durumToplam()) }}</span>
+                      @if (durumDahaVar()) {
+                        <button type="button" class="tz-btn tz-btn--sm" (click)="durumSandiklariniYukle()" [disabled]="durumYukleniyor()">
+                          @if (durumYukleniyor()) { <span class="spinner-border spinner-border-sm"></span> } @else { <i class="ri-add-line tz-ico-primary"></i> }
+                          {{ t('DAHA_FAZLA') }}
+                        </button>
+                      }
+                    </footer>
+                  }
+                </section>
+              }
+            </div>
+          } @else {
+            <div class="kirilim__yer"><i class="ri-cursor-line" aria-hidden="true"></i>{{ t('KIRILIM_YER') }}</div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- ═══ Sahaya aktarılan ═══ -->
+    @if (sekme() === 'saha') {
+      <div id="panel-saha" role="tabpanel" aria-labelledby="sekme-saha">
+        <div class="saha-arac">
+          <div class="proje-arama">
+            <i class="ri-search-line proje-arama__ikon" aria-hidden="true"></i>
+            <input type="search" [value]="sahaArama()" [placeholder]="t('SAHA_PROJE_ARA')" [attr.aria-label]="t('SAHA_PROJE_ARA')"
+              autocomplete="off" (focus)="sahaOdak()" (blur)="sahaKapatGecikmeli()" (input)="sahaYazildi($event)" />
+            @if (sahaProje()) {
+              <button type="button" class="proje-arama__temizle" [attr.aria-label]="t('SUZGECI_TEMIZLE')" (click)="sahaTemizle()">
+                <i class="ri-close-line" aria-hidden="true"></i>
+              </button>
+            }
+            @if (sahaAcik()) {
+              <div class="proje-secenekleri" role="listbox">
+                <div class="proje-secenekleri__bas"><span>{{ t('AKTARIM_PROJESI_SECIN') }}</span><small>{{ t('KAYNAK_VEYA_HEDEF') }}</small></div>
+                <button type="button" class="proje-secenegi" role="option" (mousedown)="$event.preventDefault()" (click)="sahaTemizle()">
+                  <span class="proje-secenegi__ikon" aria-hidden="true"><i class="ri-route-line"></i></span>
+                  <span class="proje-secenegi__metin"><strong>{{ t('TUM_AKTARIMLAR') }}</strong><small>{{ t('SUZGECI_KALDIR') }}</small></span>
+                  <i class="ri-arrow-right-s-line" aria-hidden="true"></i>
+                </button>
+                @if (sahaSecenekYukleniyor()) {
+                  <div class="proje-secenekleri__durum"><span class="spinner-border spinner-border-sm"></span>{{ t('ARANIYOR') }}</div>
+                } @else if (sahaSecenekleri().length === 0) {
+                  <div class="proje-secenekleri__durum">{{ t('ESLESEN_AKTARIM_YOK') }}</div>
+                } @else {
+                  @for (s of sahaSecenekleri(); track s.id) {
+                    <button type="button" class="proje-secenegi" role="option" (mousedown)="$event.preventDefault()" (click)="sahaProjeSec(s)">
+                      <span class="proje-secenegi__ikon" aria-hidden="true"><i [class]="tipIkonu(s.projeTipiId)"></i></span>
+                      <span class="proje-secenegi__metin"><strong>{{ s.projeNo }}</strong><small>{{ s.musteri || t('MUSTERI_YOK') }}</small></span>
+                      <i class="ri-arrow-right-s-line" aria-hidden="true"></i>
+                    </button>
+                  }
+                }
+              </div>
+            }
+          </div>
+          <span class="pano-rozet pano-rozet--yalin">{{ doldur(t('TOPLAM_SANDIK'), sahaToplam()) }}</span>
+        </div>
+
+        @if (sahaYukleniyor() && sahaKayitlari().length === 0) {
+          <div class="detay-iskelet" aria-hidden="true">
+            @for (i of [1, 2, 3, 4]; track i) { <span class="pano-iskelet"></span> }
+          </div>
+        } @else if (sahaHata()) {
+          <div class="pano-bos" role="alert">
+            <span class="pano-bos__ikon pano-bos__ikon--hata" aria-hidden="true"><i class="ri-error-warning-line"></i></span>
+            <strong>{{ t('YUKLENEMEDI') }}</strong>
+            <span>{{ sahaHata() }}</span>
+            <button type="button" class="tz-btn tz-btn--sm" (click)="sahaKayitlariniYukle(true)">
+              <i class="ri-refresh-line" aria-hidden="true"></i>{{ t('YENIDEN_DENE') }}
+            </button>
+          </div>
+        } @else if (sahaKayitlari().length === 0) {
+          <div class="pano-bos">
+            <span class="pano-bos__ikon" aria-hidden="true"><i class="ri-route-line"></i></span>
+            <strong>{{ t('SAHA_YOK_BASLIK') }}</strong>
+            <span>{{ t('SAHA_YOK_METIN') }}</span>
+          </div>
+        } @else {
+          <div class="detay-tablo-kap">
+            <table class="detay-tablo">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('KAYNAK') }}</th>
+                  <th scope="col">{{ t('HEDEF') }}</th>
+                  <th scope="col">{{ t('SANDIK_DURUMU') }}</th>
+                  <th scope="col">{{ t('ICERIK') }}</th>
+                  <th scope="col">{{ t('AKTARIM_DURUMU') }}</th>
+                  <th scope="col">{{ t('AKTARIM_TARIHI') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (k of sahaKayitlari(); track k.sahaAktarimId + '-' + k.kaynakSandikId + '-' + k.sahaSandikId) {
+                  <tr>
+                    <td>
+                      <span class="aktarim-hucre">
+                        <span class="aktarim-hucre__ikon" aria-hidden="true"><i class="ri-folder-upload-line"></i></span>
+                        <span class="hucre-iki"><strong>{{ k.kaynakProjeNo }}</strong><small>{{ doldur(t('SANDIK_NO'), k.kaynakSandikNo) }}</small></span>
+                      </span>
+                    </td>
+                    <td>
+                      <span class="aktarim-hucre aktarim-hucre--hedef">
+                        <span class="aktarim-hucre__ikon" aria-hidden="true"><i class="ri-map-pin-add-line"></i></span>
+                        <span class="hucre-iki"><strong>{{ k.sahaProjeNo }}</strong><small>{{ doldur(t('SANDIK_NO'), k.sahaSandikNo) }}</small></span>
+                      </span>
+                    </td>
+                    <td>
+                      <span class="durum-cip" [attr.data-durum]="k.sandikDurumId">
+                        <i [class]="durumIkonu(k.sandikDurumId)" aria-hidden="true"></i>{{ k.sandikDurumMetni }}
+                      </span>
+                    </td>
+                    <td>
+                      <span class="hucre-iki">
+                        <strong>{{ doldur(t('URUN_SAYISI'), k.toplamUrunSayisi) }}</strong>
+                        <small>{{ doldur(t('TOPLAM_MIKTAR'), miktarMetni(k.toplamMiktar)) }}</small>
+                      </span>
+                    </td>
+                    <td>
+                      <div class="durum-cipleri">
+                        @for (d of k.aktarimDurumlari; track d.durumId) {
+                          <span class="durum-cip durum-cip--aktarim" [attr.data-aktarim]="d.durumId">{{ d.durumMetni }} <strong>{{ d.urunSayisi }}</strong></span>
+                        }
+                      </div>
+                    </td>
+                    <td>
+                      <span class="hucre-iki">
+                        <span class="pano-sayi">{{ tarihMetni(k.aktarimTarihi, true) }}</span>
+                        @if (k.sevkTarihi) { <small>{{ doldur(t('SEVK_TARIHI'), tarihMetni(k.sevkTarihi, true)) }}</small> }
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="detay-alt">
+            <span>{{ doldur(doldur(t('SANDIK_GOSTERILEN'), sahaKayitlari().length), sahaToplam()) }}</span>
+            @if (sahaDahaVar()) {
+              <button type="button" class="tz-btn tz-btn--sm" (click)="sahaKayitlariniYukle()" [disabled]="sahaYukleniyor()">
+                @if (sahaYukleniyor()) { <span class="spinner-border spinner-border-sm"></span> } @else { <i class="ri-arrow-down-line tz-ico-primary"></i> }
+                {{ t('DAHA_FAZLA') }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+</section>

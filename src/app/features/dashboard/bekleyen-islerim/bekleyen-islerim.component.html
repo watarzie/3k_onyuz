@@ -1,0 +1,56 @@
+<section class="pano-kart" aria-labelledby="bekleyenBaslik">
+  <header class="pano-kart__bas">
+    <div class="pano-kart__baslik">
+      <span class="pano-kart__ikon" data-ton="turuncu" aria-hidden="true"><i class="ri-checkbox-multiple-line"></i></span>
+      <div>
+        <h3 id="bekleyenBaslik">{{ t('ONAY.BASLIK') }}</h3>
+        <p>{{ t('ONAY.ACIKLAMA') }}</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="pano-kart__govde">
+    <div class="onay-ozet">
+      <div class="onay-ozet__ana">
+        <strong class="pano-sayi">{{ onaylar().bekleyenSayisi.toLocaleString('tr-TR') }}</strong>
+        <span>{{ t('ONAY.KARARINIZI_BEKLEYEN') }}</span>
+      </div>
+      <div class="onay-ozet__yan">
+        <strong class="pano-sayi">{{ onaylar().taleplerimBekleyen.toLocaleString('tr-TR') }}</strong>
+        <span>{{ t('ONAY.TALEPLERIM') }}</span>
+      </div>
+    </div>
+
+    @if (kayitlar().length === 0) {
+      <div class="pano-bos onay-bos">
+        <span class="pano-bos__ikon" aria-hidden="true"><i class="ri-check-double-line"></i></span>
+        <strong>{{ t('ONAY.BOS_BASLIK') }}</strong>
+        <span>{{ t('ONAY.BOS_METIN') }}</span>
+      </div>
+    } @else {
+      <ul class="onay-liste">
+        @for (k of kayitlar(); track k.id) {
+          <li class="onay-oge">
+            <span class="onay-oge__nokta" [class.onay-oge__nokta--uzun]="k.uzunBekliyor" aria-hidden="true"></span>
+            <div class="onay-oge__metin">
+              <span class="onay-oge__aciklama" [title]="k.aciklama">{{ k.aciklama }}</span>
+              <span class="onay-oge__alt">{{ k.talepEden }}</span>
+            </div>
+            <span class="onay-oge__zaman" [class.onay-oge__zaman--uzun]="k.uzunBekliyor">
+              <i class="ri-time-line" aria-hidden="true"></i>{{ k.bekleme }}
+            </span>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+
+  <footer class="pano-kart__alt">
+    <span>
+      @if (kalan() > 0) {
+        {{ doldur(t('ONAY.DAHA_FAZLA'), kalan()) }}
+      }
+    </span>
+    <a class="pano-baglanti" routerLink="/onay-merkezi">{{ t('ONAY.MERKEZE_GIT') }} <i class="ri-arrow-right-line"></i></a>
+  </footer>
+</section>

@@ -1,0 +1,106 @@
+:host {
+  height: 100%;
+}
+
+.onay-ozet {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--pano-yuzey-2);
+
+    strong {
+      font-size: 24px;
+      line-height: 1.15;
+      font-weight: 700;
+      color: var(--pano-murekkep);
+      letter-spacing: -0.02em;
+    }
+
+    span {
+      font-size: 12px;
+      color: var(--pano-soluk);
+    }
+  }
+
+  .onay-ozet__ana {
+    background: var(--pano-turuncu-yumusak);
+
+    strong { color: var(--pano-turuncu); }
+  }
+}
+
+.onay-bos {
+  padding: 18px 8px 6px;
+}
+
+.onay-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.onay-oge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--pano-kenar);
+
+  &:last-child { border-bottom: 0; padding-bottom: 0; }
+}
+
+.onay-oge__nokta {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pano-mavi);
+  box-shadow: 0 0 0 4px var(--pano-mavi-yumusak);
+
+  &--uzun {
+    background: var(--pano-turuncu);
+    box-shadow: 0 0 0 4px var(--pano-turuncu-yumusak);
+  }
+}
+
+.onay-oge__metin {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.onay-oge__aciklama {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--pano-murekkep);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.onay-oge__alt {
+  font-size: 12px;
+  color: var(--pano-soluk);
+}
+
+.onay-oge__zaman {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--pano-soluk);
+  white-space: nowrap;
+
+  &--uzun { color: var(--pano-turuncu); font-weight: 500; }
+}
