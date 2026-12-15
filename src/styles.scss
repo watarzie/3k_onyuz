@@ -600,6 +600,64 @@ h6, .h6, h5, .h5, h4, .h4, h3, .h3, h2, .h2, h1, .h1 {
   }
 }
 
+// ===== Tablo satır seçimi ve ürün adı (bütün seçimli ürün tabloları) =====
+// <th|td class="tz-secim-hucresi" (click)="$event.stopPropagation()"><label class="tz-secim-alani"><input type="checkbox"
+// class="form-check-input" …></label></td>: etiket hücrenin tamamını kaplar, hücrenin neresine dokunulsa kutu
+// işaretlenir ve satır tıklaması (panel açma) tetiklenmez. Dokunmatik ekranda hücre ve kutu büyür.
+// Örnekler: uck/uck-urunler, grid/grid-urunler, sandik-yonetimi/sandik-detay.
+.tz-secim-hucresi {
+  position: relative;
+  width: 44px;
+  min-width: 44px;
+}
+.tz-secim-alani {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  cursor: pointer;
+
+  .form-check-input {
+    margin: 0;
+    cursor: pointer;
+  }
+
+  &:has(.form-check-input:disabled) {
+    cursor: not-allowed;
+
+    .form-check-input { cursor: not-allowed; }
+  }
+}
+@media (pointer: coarse) {
+  .tz-secim-hucresi {
+    width: 52px;
+    min-width: 52px;
+  }
+  .tz-secim-alani .form-check-input {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+// Ürün adı: tek satırda kesilmez, 3 satıra kadar sarılır; daha uzunu 3. satır sonunda "…" ile biter (tam ad
+// hücrenin title ipucundadır). Hücreye genişlik sınırı için tz-urun-adi-hucresi verilir.
+.tz-urun-adi-hucresi {
+  min-width: 200px;
+  max-width: 260px;
+}
+.tz-urun-adi {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 // Utilities
 .fw-semibold { font-weight: 600; }
 .text-purple { color: var(--purpleColor); }

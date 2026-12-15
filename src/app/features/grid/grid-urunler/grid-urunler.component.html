@@ -216,8 +216,10 @@
         <thead>
           <tr>
             @if (canSelectRows) {
-            <th style="width:40px"><input type="checkbox" class="form-check-input" [checked]="allSelected"
-                (change)="toggleSelectAll()" [disabled]="!hasSelectableRows" /></th>
+            <th class="tz-secim-hucresi" (click)="$event.stopPropagation()">
+              <label class="tz-secim-alani"><input type="checkbox" class="form-check-input" [checked]="allSelected"
+                  (change)="toggleSelectAll()" [disabled]="!hasSelectableRows" /></label>
+            </th>
             }
             <th style="width:45px">#</th>
             <th>Barkod</th>
@@ -252,16 +254,18 @@
               [attr.data-ceki-satiri-id]="u.cekiSatiriId"
               class="cursor-pointer" (click)="onRowClick(u, $event)">
             @if (canSelectRows) {
-            <td><input type="checkbox" class="form-check-input" [checked]="isSelected(u)"
-                (change)="toggleSelect(u)" [disabled]="isCheckboxDisabled(u)" /></td>
+            <td class="tz-secim-hucresi" (click)="$event.stopPropagation()">
+              <label class="tz-secim-alani"><input type="checkbox" class="form-check-input" [checked]="isSelected(u)"
+                  (change)="toggleSelect(u)" [disabled]="isCheckboxDisabled(u)" /></label>
+            </td>
             }
             <td class="text-muted">{{ u.siraNo }}</td>
             <td><code class="barkod">{{ u.barkodNo }}</code></td>
             <td>{{ u.olcuResmiPozNo || '-' }}</td>
-            <td class="fw-medium" style="max-width:200px" [title]="u.aciklama">
+            <td class="fw-medium tz-urun-adi-hucresi" [title]="u.aciklama">
               <div class="product-cell">
-                <div class="d-flex align-items-center gap-1">
-                  <span class="text-truncate">{{ u.aciklama }}</span>
+                <div class="d-flex align-items-start gap-1">
+                  <span class="tz-urun-adi">{{ u.aciklama }}</span>
                   @if (isSahaManuelIcerik(u)) {
                   <span class="badge bg-secondary-subtle text-secondary" style="font-size:10px">Manuel</span>
                   }

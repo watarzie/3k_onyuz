@@ -294,7 +294,7 @@
           <thead>
             <tr>
               @if (canWriteSandik()) {
-                <th class="bulk-select-cell"><input type="checkbox" class="form-check-input" [checked]="tumTasimaIcerikleriSecili()" [indeterminate]="topluTasimaUrunleri().length > 0 && !tumTasimaIcerikleriSecili()" [disabled]="isSandikTasimayaKilitli() || !tasinabilirIcerikler().length" (change)="tumTasimaSeciminiDegistir()" [attr.aria-label]="'BULK_CRATE_MOVE.SELECT_ALL' | translate" /></th>
+                <th class="tz-secim-hucresi" (click)="$event.stopPropagation()"><label class="tz-secim-alani"><input type="checkbox" class="form-check-input" [checked]="tumTasimaIcerikleriSecili()" [indeterminate]="topluTasimaUrunleri().length > 0 && !tumTasimaIcerikleriSecili()" [disabled]="isSandikTasimayaKilitli() || !tasinabilirIcerikler().length" (change)="tumTasimaSeciminiDegistir()" [attr.aria-label]="'BULK_CRATE_MOVE.SELECT_ALL' | translate" /></label></th>
               }
               <th>{{ 'LABELS.URUN' | translate }}</th>
               <th>{{ 'LABELS.MIKTAR' | translate }}</th>
@@ -310,7 +310,7 @@
             @for (item of sandik()!.icerikler; track item.id) {
               <tr (click)="selectUrun(item)" class="cursor-pointer" [class.bulk-selected]="seciliTasimaIcerikleri().has(item.id)">
                 @if (canWriteSandik()) {
-                  <td class="bulk-select-cell" (click)="$event.stopPropagation()"><input type="checkbox" class="form-check-input" [checked]="seciliTasimaIcerikleri().has(item.id)" [disabled]="isSandikTasimayaKilitli() || isSahadaTakipte(item) || getSandikMiktari(item) <= 0" (change)="tasimaSeciminiDegistir(item)" [attr.aria-label]="('BULK_CRATE_MOVE.SELECT_ROW' | translate) + ' #' + item.id" /></td>
+                  <td class="tz-secim-hucresi" (click)="$event.stopPropagation()"><label class="tz-secim-alani"><input type="checkbox" class="form-check-input" [checked]="seciliTasimaIcerikleri().has(item.id)" [disabled]="isSandikTasimayaKilitli() || isSahadaTakipte(item) || getSandikMiktari(item) <= 0" (change)="tasimaSeciminiDegistir(item)" [attr.aria-label]="('BULK_CRATE_MOVE.SELECT_ROW' | translate) + ' #' + item.id" /></label></td>
                 }
                 <td>
                   <div class="d-flex align-items-center gap-2">
