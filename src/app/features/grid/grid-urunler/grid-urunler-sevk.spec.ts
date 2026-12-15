@@ -248,6 +248,72 @@ describe('Grid ürün yeniden sevk uygunluğu', () => {
     expect(gonderilen).toEqual(jasmine.objectContaining({ gridGelenAdet: 2, sevkMiktari: 2 }));
   });
 
+  it('tamamı geri gönderilip Grid Bekliyor olan satırı yeniden sevk için Tam Geldi ile açar', () => {
+    // PA578-02: 3 adet teslim alındı, hepsi geri gönderildi; Grid'e gelen 0, borç 3.
+    const panelComponent = panelComponentOlustur();
+    const row = urun({
+      gridDurumuId: GridDurum.Bekliyor,
+      gridDurumuMetni: 'Bekliyor',
+      gridGelenAdet: 0,
+      gridSevkDurumuId: GridSevkDurum.YenidenSevkGerekli,
+      gridSevkDurumuMetni: 'Yeniden Sevk Gerekli',
+      gridSevkMiktari: 3,
+      yenidenSevkGerekliAdet: 3,
+      gelenMiktar: 0,
+      kalanMiktar: 3,
+      ucKDurumuId: UcKDurum.GeriGonderildi,
+      gridYenidenSevkEdilebilirMi: true,
+      gridYenidenSevkUstSiniri: 3,
+    });
+    let gonderilen: GridDurumGuncelleDto | undefined;
+    (panelComponent as any).gridService = {
+      durumGuncelle: (dto: GridDurumGuncelleDto) => {
+        gonderilen = dto;
+        return NEVER;
+      },
+    };
+
+    panelComponent.openPanel(row);
+
+    expect(component.isGeriGonderimleGridBekleyenUrun(row)).toBeTrue();
+    expect(panelComponent.panelDurum()).toBe('Tam Geldi');
+    expect(panelComponent.panelSevkDurumu()).toBe('Sevk Edildi');
+    expect(panelComponent.panelSevkAdet()).toBe(3);
+
+    panelComponent.savePanel();
+
+    expect(panelComponent.panelError()).toBe('');
+    expect(gonderilen).toEqual(jasmine.objectContaining({
+      yeniDurumId: GridDurum.TamGeldi,
+      gridSevkDurumuId: GridSevkDurum.SevkEdildi,
+      sevkMiktari: 3,
+    }));
+  });
+
+  it('parçalı geri gönderimde Eksik Geldi satırını kendi durumuyla yeniden sevke açar', () => {
+    const panelComponent = panelComponentOlustur();
+    const row = urun({
+      gridDurumuId: GridDurum.EksikGeldi,
+      gridDurumuMetni: 'Eksik Geldi',
+      gridGelenAdet: 2,
+      gridSevkDurumuId: GridSevkDurum.YenidenSevkGerekli,
+      gridSevkDurumuMetni: 'Yeniden Sevk Gerekli',
+      gridSevkMiktari: 3,
+      yenidenSevkGerekliAdet: 1,
+      gelenMiktar: 2,
+      kalanMiktar: 1,
+      ucKDurumuId: UcKDurum.GeriGonderildi,
+      gridYenidenSevkEdilebilirMi: true,
+      gridYenidenSevkUstSiniri: 1,
+    });
+
+    panelComponent.openPanel(row);
+
+    expect(component.isGeriGonderimleGridBekleyenUrun(row)).toBeFalse();
+    expect(panelComponent.panelDurum()).toBe('Eksik Geldi');
+    expect(panelComponent.panelSevkAdet()).toBe(1);
+  });
+
   it('çok sandıklı satırda Grid sevk gösterimi ve 3K işlem kontrolü satır geleniyle yapılır', () => {
     // Sandık 11 boş (gelen 0) fakat satırda 1 adet 3K'ya ulaşmış: satır 3K işlemli sayılır.
     const row = urun({

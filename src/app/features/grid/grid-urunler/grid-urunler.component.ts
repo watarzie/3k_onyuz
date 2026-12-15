@@ -1009,7 +1009,8 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
     }
 
     this.panelUrun.set(urun);
-    if (this.isGridYenidenSevkAcikUrun(urun) && this.isParcaliEksikYenidenSevkUrun(urun)) {
+    if (this.isGridYenidenSevkAcikUrun(urun) &&
+      (this.isParcaliEksikYenidenSevkUrun(urun) || this.isGeriGonderimleGridBekleyenUrun(urun))) {
       this.panelDurum.set('Tam Geldi');
       this.panelGelenAdet.set(this.getAnaIstenenAdet(urun));
       this.panelTrafoSevkAdet.set(0);
@@ -1499,6 +1500,16 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
       u.gridSevkDurumuId === GridSevkDurum.SevkEdildi &&
       (u.gridSevkMiktari ?? 0) > 0 &&
       this.getSatirKalan(u) > 0;
+  }
+
+  /**
+   * Geri gönderimle bütün Grid payı fabrikaya dönmüş satır: Grid durumu Bekliyor, yeniden sevk borcu açık. Sevk
+   * için panel Tam Geldi ile açılır; Grid'e geleni ve durumu sunucu yeniden sevke göre kendisi kurar.
+   */
+  isGeriGonderimleGridBekleyenUrun(u: GridUrunDto | null | undefined): boolean {
+    return !!u &&
+      u.gridDurumuId === GridDurum.Bekliyor &&
+      (u.yenidenSevkGerekliAdet ?? 0) > 0;
   }
 
   isBackendYenidenSevkAcikUrun(u: GridUrunDto | null | undefined): boolean {
