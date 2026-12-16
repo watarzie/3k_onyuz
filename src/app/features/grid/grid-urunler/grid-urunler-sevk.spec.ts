@@ -259,6 +259,7 @@ describe('Grid ürün yeniden sevk uygunluğu', () => {
       gridSevkDurumuMetni: 'Yeniden Sevk Gerekli',
       gridSevkMiktari: 3,
       yenidenSevkGerekliAdet: 3,
+      geriGonderilenMiktar: 3,
       gelenMiktar: 0,
       kalanMiktar: 3,
       ucKDurumuId: UcKDurum.GeriGonderildi,
@@ -277,7 +278,10 @@ describe('Grid ürün yeniden sevk uygunluğu', () => {
 
     expect(component.isGeriGonderimleGridBekleyenUrun(row)).toBeTrue();
     expect(panelComponent.panelDurum()).toBe('Tam Geldi');
-    expect(panelComponent.panelSevkDurumu()).toBe('Sevk Edildi');
+    expect(panelComponent.panelSevkDurumu()).toBe('Sevk Edilmedi');
+    expect(panelComponent.panelSevkAdet()).toBe(0);
+
+    panelComponent.onSevkDurumChange('Sevk Edildi');
     expect(panelComponent.panelSevkAdet()).toBe(3);
 
     panelComponent.savePanel();
@@ -300,6 +304,7 @@ describe('Grid ürün yeniden sevk uygunluğu', () => {
       gridSevkDurumuMetni: 'Yeniden Sevk Gerekli',
       gridSevkMiktari: 3,
       yenidenSevkGerekliAdet: 1,
+      geriGonderilenMiktar: 1,
       gelenMiktar: 2,
       kalanMiktar: 1,
       ucKDurumuId: UcKDurum.GeriGonderildi,
@@ -311,6 +316,68 @@ describe('Grid ürün yeniden sevk uygunluğu', () => {
 
     expect(component.isGeriGonderimleGridBekleyenUrun(row)).toBeFalse();
     expect(panelComponent.panelDurum()).toBe('Eksik Geldi');
+    expect(panelComponent.panelSevkDurumu()).toBe('Sevk Edilmedi');
+    expect(panelComponent.panelSevkAdet()).toBe(0);
+  });
+
+  it('geri gönderim yeniden sevkinde Sevk Edildi seçilince adet borçla dolar, seçilmeden kaydetmez', () => {
+    // Canlı ekran: 20 istenen, Grid gelen 12 (Eksik Geldi), 8 adet geri gönderilmiş ve yeniden sevk gerekli.
+    const panelComponent = panelComponentOlustur();
+    const row = urun({
+      istenenAdet: 20,
+      gridDurumuId: GridDurum.EksikGeldi,
+      gridDurumuMetni: 'Eksik Geldi',
+      gridGelenAdet: 12,
+      gridSevkDurumuId: GridSevkDurum.YenidenSevkGerekli,
+      gridSevkDurumuMetni: 'Yeniden Sevk Gerekli',
+      gridSevkMiktari: 20,
+      yenidenSevkGerekliAdet: 8,
+      geriGonderilenMiktar: 8,
+      gelenMiktar: 12,
+      kalanMiktar: 8,
+      ucKDurumuId: UcKDurum.GeriGonderildi,
+      gridYenidenSevkEdilebilirMi: true,
+      gridYenidenSevkUstSiniri: 8,
+    });
+    let gonderildi = false;
+    (panelComponent as any).gridService = {
+      durumGuncelle: () => {
+        gonderildi = true;
+        return NEVER;
+      },
+    };
+
+    panelComponent.openPanel(row);
+    panelComponent.savePanel();
+
+    expect(gonderildi).toBeFalse();
+    expect(panelComponent.panelError()).toBe('Yeniden sevk için Grid sevk durumu Sevk Edildi seçilmelidir.');
+
+    panelComponent.onSevkDurumChange('Sevk Edildi');
+
+    expect(panelComponent.panelSevkAdet()).toBe(8);
+  });
+
+  it('geri gönderim olmayan yeniden sevk borcunu eskisi gibi Sevk Edildi ve borç adediyle açar', () => {
+    // 3K Eksik Geldi ile açılan borç: geri gönderim yok, varsayılan değişmez.
+    const panelComponent = panelComponentOlustur();
+    const row = urun({
+      gridSevkDurumuId: GridSevkDurum.YenidenSevkGerekli,
+      gridSevkDurumuMetni: 'Yeniden Sevk Gerekli',
+      gridSevkMiktari: 3,
+      yenidenSevkGerekliAdet: 1,
+      geriGonderilenMiktar: 0,
+      gelenMiktar: 2,
+      kalanMiktar: 1,
+      ucKDurumuId: UcKDurum.EksikGeldi,
+      gridYenidenSevkEdilebilirMi: true,
+      gridYenidenSevkUstSiniri: 1,
+    });
+
+    panelComponent.openPanel(row);
+
+    expect(component.isGeriGonderimYenidenSevkUrun(row)).toBeFalse();
+    expect(panelComponent.panelSevkDurumu()).toBe('Sevk Edildi');
     expect(panelComponent.panelSevkAdet()).toBe(1);
   });
 

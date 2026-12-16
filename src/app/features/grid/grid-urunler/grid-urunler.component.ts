@@ -1019,7 +1019,12 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
       this.panelGelenAdet.set(urun.gridGelenAdet);
       this.panelTrafoSevkAdet.set(urun.trafoSevkAdet);
     }
-    if (this.isGridYenidenSevkAcikUrun(urun)) {
+    if (this.isGeriGonderimYenidenSevkUrun(urun)) {
+      // Geri gönderilen ürün fabrikadan dönünce sevk edilir: panel öbür satırlar gibi Sevk Edilmedi açılır,
+      // Sevk Edildi seçilince adet yeniden sevk gereken miktarla dolar (onSevkDurumChange).
+      this.panelSevkDurumu.set('Sevk Edilmedi');
+      this.panelSevkAdet.set(0);
+    } else if (this.isGridYenidenSevkAcikUrun(urun)) {
       this.panelSevkDurumu.set('Sevk Edildi');
       this.panelSevkAdet.set(this.getYenidenSevkLimit(urun));
     } else {
@@ -1187,6 +1192,10 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
     const u = this.panelUrun()!;
     const d = this.panelDurum();
     const satirIstenen = this.getAnaIstenenAdet(u);
+
+    if (this.isGeriGonderimYenidenSevkUrun(u) && this.panelSevkDurumu() !== 'Sevk Edildi') {
+      return 'Yeniden sevk için Grid sevk durumu Sevk Edildi seçilmelidir.';
+    }
 
     if (d === 'Eksik Geldi') {
       if (this.panelGelenAdet() <= 0) return 'Gelen adet girilmelidir.';
@@ -1506,6 +1515,16 @@ export class GridUrunlerComponent implements OnInit, OnDestroy {
    * Geri gönderimle bütün Grid payı fabrikaya dönmüş satır: Grid durumu Bekliyor, yeniden sevk borcu açık. Sevk
    * için panel Tam Geldi ile açılır; Grid'e geleni ve durumu sunucu yeniden sevke göre kendisi kurar.
    */
+  /**
+   * 3K'nın geri gönderdiği ürünün yeniden sevki: backend yeniden sevke açmış, borç Yeniden Sevk Gerekli ve satırda
+   * geri gönderim var. Yalnız bu satırda panel Sevk Edilmedi ile açılır; öbür yeniden sevk türleri değişmez.
+   */
+  isGeriGonderimYenidenSevkUrun(u: GridUrunDto | null | undefined): boolean {
+    return this.isGridYenidenSevkAcikUrun(u) &&
+      this.isYenidenSevkGerekliUrun(u) &&
+      (u?.geriGonderilenMiktar ?? 0) > 0;
+  }
+
   isGeriGonderimleGridBekleyenUrun(u: GridUrunDto | null | undefined): boolean {
     return !!u &&
       u.gridDurumuId === GridDurum.Bekliyor &&
